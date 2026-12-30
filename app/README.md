@@ -59,6 +59,24 @@ Bibliotecas utilizadas via CDN:
 - Custos de insumo da demonstração são **estimativas** — substituir pelos
   valores reais das notas de compra para o CMV refletir a operação.
 
+## Importação do cardápio do iFood (v4)
+- Botão **Importar do iFood** nas telas **Cardápio Digital** e
+  **Configurações**: aplica com um clique o cardápio capturado da página
+  pública da loja no iFood em 29/12/2026 (41 itens: 10 hambúrgueres,
+  2 tortilhas, 20 adicionais, 9 bebidas; pedido mínimo R$ 20).
+- Itens que já existiam têm o **preço atualizado** para o do iFood e ganham
+  **selo iFood**; itens novos (adicionais e bebidas) entram no cardápio com
+  ficha simples. Itens locais sem correspondente no iFood (Seu Vegano,
+  Seu Apimentado, combos, Seu Balde, porções, chopp) são **mantidos**, assim
+  como fichas técnicas e CMV existentes.
+- **Voltar aos preços locais** (Configurações) desfaz os preços importados.
+- Diferenças principais (local → iFood): Clássico R$ 20 → R$ 25, Leve
+  R$ 25 → R$ 30, Sonho R$ 55 → R$ 65, Gourmet R$ 45 → R$ 49, Monstro
+  R$ 45 → R$ 47, tortilhas +R$ 5; Brabo, Pesadelo e Veg iguais. Comparação
+  completa em `cardapio-ifood-2026-12-29.md` (workspace do Seu Burguer).
+  Fotos dos itens permanecem no iFood (não incorporadas ao repositório).
+- Decisão pendente do Renato: quais preços valem no cardápio digital próprio.
+
 ## Como abrir/testar
 1. Abra `index.html` no navegador (ou sirva a pasta: `python3 -m http.server`).
    Para os gráficos/fonte carregarem, é preciso internet (CDN).

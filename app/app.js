@@ -34,6 +34,64 @@ const CARDAPIO = [
  {id:'chopp300',nome:'Chopp da casa 300ml',preco:10,cat:'Bebidas',desc:'Chopp artesanal da casa',ficha:{chopp:300}},
 ];
 
+// Cardápio importado da página pública do iFood em 29/12/2026 (loja fechada,
+// endereço antigo, pedido mínimo R$ 20). Ver cardapio-ifood-2026-12-29.md.
+// Fotos ficam no iFood (static.ifood-static.com.br) — não incorporadas aqui.
+const IFOOD_IMPORT = {
+  fonte:'iFood', data:'29/12/2026', pedidoMinimo:20,
+  // id local -> preço no iFood (itens que já existem no cardápio)
+  precos:{brabo:36,classico:25,crocante:36,gourmet:49,leve:30,monstro:47,pesadelo:15,
+    queridinho:32,sonho:65,veg:30,'tort-mex':20,'tort-trad':15},
+  // itens novos que só existem no iFood (adicionais e bebidas)
+  novos:[
+    {id:'add-bacon-cubos',nome:'Adicional: Bacon em cubos',preco:8,cat:'Adicionais',desc:'Adicional importado do iFood',ficha:{bacon:2},origem:'iFood'},
+    {id:'add-cebola-caramelizada',nome:'Adicional: Cebola caramelizada',preco:5,cat:'Adicionais',desc:'Adicional importado do iFood',ficha:{cebolaCaramelizada:20},origem:'iFood'},
+    {id:'add-cebola-roxa',nome:'Adicional: Cebola roxa',preco:3,cat:'Adicionais',desc:'Adicional importado do iFood',ficha:{cebolaRoxa:15},origem:'iFood'},
+    {id:'add-cenoura',nome:'Adicional: Cenoura ralada',preco:4,cat:'Adicionais',desc:'Adicional importado do iFood',ficha:{cenoura:25},origem:'iFood'},
+    {id:'add-chedar',nome:'Adicional: Chedar',preco:8,cat:'Adicionais',desc:'Adicional importado do iFood (grafia original)',ficha:{cheddar:1},origem:'iFood'},
+    {id:'add-geleia-pimenta',nome:'Adicional: Geleia de pimenta',preco:5,cat:'Adicionais',desc:'Adicional importado do iFood',ficha:{geleiaPimenta:15},origem:'iFood'},
+    {id:'add-hamburguer-carne',nome:'Adicional: Hambúrguer de carne',preco:12,cat:'Adicionais',desc:'Adicional importado do iFood',ficha:{carne:150},origem:'iFood'},
+    {id:'add-hamburguer-smash',nome:'Adicional: Hambúrguer Smash',preco:8,cat:'Adicionais',desc:'Adicional importado do iFood',ficha:{carne:100},origem:'iFood'},
+    {id:'add-maionese-alho',nome:'Adicional: Maionese alho confitado e bacon',preco:4,cat:'Adicionais',desc:'Adicional importado do iFood',ficha:{maioneseAlho:20},origem:'iFood'},
+    {id:'add-maionese-casa',nome:'Adicional: Maionese da casa',preco:3,cat:'Adicionais',desc:'Adicional importado do iFood',ficha:{maionese:20},origem:'iFood'},
+    {id:'add-maionese-verde',nome:'Adicional: Maionese verde',preco:3,cat:'Adicionais',desc:'Adicional importado do iFood',ficha:{maioneseVerde:20},origem:'iFood'},
+    {id:'add-barbecue',nome:'Adicional: Molho barbecue',preco:3,cat:'Adicionais',desc:'Adicional importado do iFood',ficha:{barbecue:15},origem:'iFood'},
+    {id:'add-mussarela',nome:'Adicional: Mussarela',preco:5,cat:'Adicionais',desc:'Adicional importado do iFood',ficha:{mussarela:1},origem:'iFood'},
+    {id:'add-onion-ring',nome:'Adicional: Onion ring',preco:4,cat:'Adicionais',desc:'Adicional importado do iFood',ficha:{onionRing:1},origem:'iFood'},
+    {id:'add-peperone',nome:'Adicional: Peperone',preco:8,cat:'Adicionais',desc:'Adicional importado do iFood (pepperoni)',ficha:{pepperoni:4},origem:'iFood'},
+    {id:'add-queijo-cheddar',nome:'Adicional: Queijo cheddar',preco:5,cat:'Adicionais',desc:'Adicional importado do iFood',ficha:{cheddar:1},origem:'iFood'},
+    {id:'add-repolho',nome:'Adicional: Repolho',preco:4,cat:'Adicionais',desc:'Adicional importado do iFood',ficha:{repolho:25},origem:'iFood'},
+    {id:'add-rucula',nome:'Adicional: Rúcula',preco:6,cat:'Adicionais',desc:'Adicional importado do iFood',ficha:{rucula:20},origem:'iFood'},
+    {id:'add-tomate',nome:'Adicional: Tomate fatiado',preco:4,cat:'Adicionais',desc:'Adicional importado do iFood',ficha:{tomate:30},origem:'iFood'},
+    {id:'add-tomate-seco',nome:'Adicional: Tomate seco',preco:8,cat:'Adicionais',desc:'Adicional importado do iFood',ficha:{tomateSeco:15},origem:'iFood'},
+    {id:'agua-sem-gas',nome:'Água sem gás 500ml',preco:5,cat:'Bebidas',desc:'Importado do iFood',ficha:{agua:1},origem:'iFood'},
+    {id:'agua-com-gas',nome:'Água com gás 500ml',preco:7,cat:'Bebidas',desc:'Importado do iFood',ficha:{},origem:'iFood'},
+    {id:'tonica350',nome:'Tônica 350ml',preco:8,cat:'Bebidas',desc:'Importado do iFood',ficha:{},origem:'iFood'},
+    {id:'fanta-laranja200',nome:'Fanta Laranja 200ml',preco:5,cat:'Bebidas',desc:'Importado do iFood',ficha:{refri200:1},origem:'iFood'},
+    {id:'fanta-laranja350',nome:'Fanta Laranja 350ml',preco:8,cat:'Bebidas',desc:'Importado do iFood',ficha:{refriLata:1},origem:'iFood'},
+    {id:'fanta-uva350',nome:'Fanta Uva 350ml',preco:8,cat:'Bebidas',desc:'Importado do iFood',ficha:{refriLata:1},origem:'iFood'},
+    {id:'coca350',nome:'Coca-Cola 350ml',preco:8,cat:'Bebidas',desc:'Importado do iFood',ficha:{refriLata:1},origem:'iFood'},
+    {id:'coca-zero350',nome:'Coca Zero 350ml',preco:8,cat:'Bebidas',desc:'Importado do iFood',ficha:{refriLata:1},origem:'iFood'},
+    {id:'sprite350',nome:'Sprite 350ml',preco:7,cat:'Bebidas',desc:'Importado do iFood',ficha:{refriLata:1},origem:'iFood'},
+  ],
+};
+function aplicarItensIfood(){IFOOD_IMPORT.novos.forEach(p=>{if(!CARDAPIO.find(x=>x.id===p.id))CARDAPIO.push(p);});}
+function origemDe(p){return p.origem||(DB.origens&&DB.origens[p.id])||null;}
+function importarIfood(){
+  if(!confirm('Aplicar os preços e itens do iFood (captura de 29/12/2026) ao cardápio digital? Itens locais sem correspondente no iFood são mantidos, e fichas técnicas/CMV não são apagados.'))return;
+  aplicarItensIfood();
+  DB.origens=DB.origens||{};
+  Object.entries(IFOOD_IMPORT.precos).forEach(([id,preco])=>{DB.precos[id]=preco;DB.origens[id]='iFood';});
+  DB.ifood={aplicado:true,data:IFOOD_IMPORT.data,pedidoMinimo:IFOOD_IMPORT.pedidoMinimo};
+  salvar();toast('Cardápio do iFood aplicado: preços atualizados e '+IFOOD_IMPORT.novos.length+' itens novos');render();
+}
+function desfazerImportacaoIfood(){
+  if(!confirm('Voltar aos preços do cardápio local? Os itens novos do iFood continuam no cardápio.'))return;
+  Object.keys(IFOOD_IMPORT.precos).forEach(id=>{delete DB.precos[id];if(DB.origens)delete DB.origens[id];});
+  DB.ifood={aplicado:false,data:IFOOD_IMPORT.data,pedidoMinimo:IFOOD_IMPORT.pedidoMinimo};
+  salvar();toast('Preços locais restaurados');render();
+}
+
 const INSUMOS_SEED = [
  // id, nome, unidade, qtd, minimo, custo unitário (estimativa p/ demo — editar com custos reais), fornecedor
  ['pao','Pão de hambúrguer','un',120,40,1.50,'Padaria parceira (demo)'],['paoFolha','Pão folha (tortilha)','un',60,20,1.00,'Distribuidora (demo)'],
@@ -88,13 +146,14 @@ function seed(){
   const config={lojaAberta:true,delivery:true,retirada:true,balcao:true,taxaEntrega:0,tempoPreparo:25,
     canais:{'Balcão':true,'Cardápio Digital':true,'WhatsApp':true,'iFood':true,'99Food':true,'Keeta':true}};
   const movimentacoes=Object.values(insumos).map(i=>({id:'m'+(++seq),data:agora(),insumoId:i.id,tipo:'estoque inicial',qtd:i.qtd,saldo:i.qtd,motivo:'Saldo inicial da demonstração'}));
-  return {insumos,pedidos,seq,config,movimentacoes,precos:{},fichas:{}};
+  return {insumos,pedidos,seq,config,movimentacoes,precos:{},fichas:{},origens:{},ifood:null};
 }
 let DB;
 try{DB=JSON.parse(localStorage.getItem('seuburguer-mvp'))||null;}catch(e){DB=null;}
 if(!DB||!DB.config){DB=seed();salvar();}else{seq=DB.seq||1000;
   // migração de versões anteriores da demo
-  DB.movimentacoes=DB.movimentacoes||[];DB.precos=DB.precos||{};DB.fichas=DB.fichas||{};
+  DB.movimentacoes=DB.movimentacoes||[];DB.precos=DB.precos||{};DB.fichas=DB.fichas||{};DB.origens=DB.origens||{};
+  if(DB.ifood&&DB.ifood.aplicado)aplicarItensIfood();
   INSUMOS_SEED.forEach(([id,nome,un,qtd,min,custo,fornecedor])=>{
     if(!DB.insumos[id])DB.insumos[id]={id,nome,un,qtd,min,custo,fornecedor:fornecedor||''};
     else if(DB.insumos[id].fornecedor===undefined)DB.insumos[id].fornecedor=fornecedor||'';});
@@ -345,7 +404,7 @@ function gradeProdutos(carrinho,fn){
     const itens=CARDAPIO.filter(p=>p.cat===cat&&(!q||p.nome.toLowerCase().includes(q)));
     if(!itens.length)return '';
     return `<h2 class="cat-title">${cat}</h2><div class="produtos">
-    ${itens.map(p=>`<div class="produto"><h4>${p.nome}</h4><p>${p.desc}</p>
+    ${itens.map(p=>`<div class="produto"><h4>${p.nome}${origemDe(p)?` <span class="badge ch-ifood" title="Preço/item importado do iFood em ${IFOOD_IMPORT.data}">iFood</span>`:''}</h4><p>${p.desc}</p>
       <div class="row"><span class="preco">${fmt(precoDe(p))}</span>
       ${carrinho[p.id]?`<span class="qty"><button onclick="${fn}('${p.id}',-1)" aria-label="Diminuir">−</button>${carrinho[p.id]}<button onclick="${fn}('${p.id}',1)" aria-label="Aumentar">+</button></span>`
         :`<button class="btn btn-sm btn-gold" onclick="${fn}('${p.id}',1)">Adicionar</button>`}
@@ -381,7 +440,9 @@ function fecharPDV(){
 function addDigital(id,d){carrinhoDigital[id]=Math.max(0,(carrinhoDigital[id]||0)+d);render();}
 function telaCardapio(){
   const r=resumoCarrinho(carrinhoDigital);
-  app().innerHTML=head('Cardápio Digital','Reabertura 05/01/2027 · delivery e retirada · 11h às 23h · Rua Tuiuti, 2083')
+  app().innerHTML=head('Cardápio Digital','Reabertura 05/01/2027 · delivery e retirada · 11h às 23h · Rua Tuiuti, 2083',
+    `<button class="btn" onclick="importarIfood()">Importar do iFood</button>`)
+  +(DB.ifood&&DB.ifood.aplicado?`<div class="card" style="margin-bottom:14px"><strong>Preços importados do iFood</strong> <span class="small muted">(captura de ${IFOOD_IMPORT.data}; itens com selo iFood). Para voltar aos preços locais, use Configurações.</span></div>`:'')
   +(!DB.config.lojaAberta?'<div class="card" style="border-color:#ead9a0;background:var(--gold-soft);margin-bottom:14px"><strong>Loja fechada no momento.</strong> Você pode ver o cardápio e voltar no horário de funcionamento.</div>':'')
   +`<div class="layout2"><div>${gradeProdutos(carrinhoDigital,'addDigital')}</div>
   <div class="card carrinho"><h3>Seu pedido</h3>${r.html}
@@ -724,6 +785,15 @@ function telaConfig(){
         <label class="switch"><input type="checkbox" ${c.canais[canal]?'checked':''}
           onchange="DB.config.canais['${canal}']=this.checked;salvar();toast('Canal ${canal} '+(this.checked?'ativado':'desativado'))"><span></span></label></div>`).join('')}
     </div>
+  </div>
+  <div class="card" style="margin-top:16px"><h3>Importar do iFood</h3>
+    <p class="small muted">Cardápio capturado da página pública da loja no iFood em ${IFOOD_IMPORT.data}: 41 itens (10 hambúrgueres, 2 tortilhas, 20 adicionais, 9 bebidas), pedido mínimo ${fmt(IFOOD_IMPORT.pedidoMinimo)}. Aplicar atualiza os preços dos itens correspondentes, adiciona os itens novos com selo iFood e mantém itens locais sem correspondente (Vegano, Apimentado, combos, porções, chopp) e as fichas técnicas/CMV.</p>
+    <div class="linha"><span>Status</span><strong>${DB.ifood&&DB.ifood.aplicado?'Preços do iFood aplicados':'Preços do cardápio local'}</strong></div>
+    <p style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn btn-gold" onclick="importarIfood()">Importar do iFood</button>
+      ${DB.ifood&&DB.ifood.aplicado?'<button class="btn" onclick="desfazerImportacaoIfood()">Voltar aos preços locais</button>':''}
+    </p>
+    <p class="small muted">Diferenças principais (local → iFood): Clássico R$ 20 → R$ 25 · Leve R$ 25 → R$ 30 · Sonho R$ 55 → R$ 65 · Gourmet R$ 45 → R$ 49 · Tortilhas +R$ 5 · Brabo, Pesadelo e Veg iguais. Decida quais preços valem no cardápio próprio.</p>
   </div>
   <div class="card" style="margin-top:16px"><h3>Dados da loja</h3>
     <div class="linha"><span>Nome</span><strong>Seu Burguer</strong></div>

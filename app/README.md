@@ -250,3 +250,37 @@ do aparelho.
   XXE, CSV `;`/`,` com decimal em vírgula e linhas com erro, XLSX real,
   custo médio/último custo, conversão kg→g, destino sugerido,
   movimentações) + teste de fumaça da tela (prévia, escape, confirmar).
+
+## Gestor de Pedidos em kanban (v9)
+Pedido do Renato (30/12/2026), a partir de uma referência de gestor de
+pedidos (padrão de UX, sem copiar marca/código): a tela **Pedidos** virou
+**Gestor de Pedidos** em quadro kanban, na identidade verde/dourado.
+
+- **Desktop**: 5 colunas coloridas — **AGUARDANDO** (vermelho),
+  **EM PRODUÇÃO** (laranja), **SAIU / PRONTO** (roxo), **ENTREGUE**
+  (verde) e **CANCELADO** (cinza) — com quantidade e total em R$ no
+  cabeçalho de cada coluna e rolagem horizontal quando precisar.
+  Coluna vazia mostra **NENHUM PEDIDO**.
+- **Cards**: selo do canal (iFood, 99Food, Keeta, WhatsApp, Balcão,
+  Cardápio Digital), número do pedido no app + número interno, data/hora,
+  cliente, selo **DELIVERY / RETIRADA / BALCÃO**, aviso **ENTREGA
+  PARCEIRA** nos apps, itens, botão de status colorido, total, ícone de
+  imprimir comanda e botão de avançar. Clicar abre o detalhe existente.
+- **Arrastar e soltar** (desktop): arraste o card para outra coluna para
+  mudar o status (soltar em Cancelado estorna os insumos, como no botão).
+  Entregue/cancelado não arrastam. No celular, use o botão de avançar.
+- **Mobile reformulado**: as colunas viram **abas coloridas com contador**
+  no topo e a lista de cards ocupa a largura toda, com botões grandes
+  para o toque.
+- **Topo**: período **Hoje / Ontem / 7 dias / Mais** (30 dias ou todos),
+  busca por **número, nome ou telefone**, filtro por canal e os botões
+  **Automatizar Pedidos** (aceite automático, imprimir ao aceitar, aviso
+  de atraso — configuração de demonstração), **Gerar Notas em Lote**
+  (seleção dos entregues; NFC-e real exige certificado/backend),
+  **Mesas** (12 mesas, livre/ocupada, abre venda no caixa ou o pedido),
+  **iFood** (configurações de canais) e **+ NOVO PEDIDO** (caixa/PDV).
+- Status internos inalterados: aguardando=`novo`, produção=`preparando`,
+  saiu/pronto=`pronto`+`saiu` (selo diferencia), entregue e cancelado.
+  KDS, detalhe, comanda e relatórios seguem como estavam.
+- Lógica de agrupamento/filtro/período/transições testada em Node
+  (20 casos) + teste de fumaça da tela e do KDS.

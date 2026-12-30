@@ -169,6 +169,49 @@ function resumoPagamentos(pagamentos){
   if(!lista.length)return 'A receber';
   return lista.map(x=>x.forma).filter((v,i,a)=>a.indexOf(v)===i).join(' + ');}
 // === fim da lógica pura ===
+// === lógica pura: kanban de pedidos (testada em Node) ===
+const COLUNAS_KANBAN=[
+ {id:'aguardando',titulo:'AGUARDANDO',cor:'#c0392b',status:['novo']},
+ {id:'producao',titulo:'EM PRODUÇÃO',cor:'#e67e22',status:['preparando']},
+ {id:'saiu-pronto',titulo:'SAIU / PRONTO',cor:'#7d3c98',status:['pronto','saiu']},
+ {id:'entregue',titulo:'ENTREGUE',cor:'#1e8449',status:['entregue']},
+ {id:'cancelado',titulo:'CANCELADO',cor:'#616a6b',status:['cancelado']}];
+function colunaDoPedido(p){const c=COLUNAS_KANBAN.find(c=>c.status.includes(p.status));return c?c.id:'aguardando';}
+function noPeriodo(criado,periodo,agoraMs){
+  const t=new Date(criado).getTime();if(isNaN(t))return false;
+  const d=new Date(agoraMs);const inicioDia=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
+  if(periodo==='hoje')return t>=inicioDia;
+  if(periodo==='ontem')return t>=inicioDia-86400000&&t<inicioDia;
+  if(periodo==='7dias')return t>=inicioDia-6*86400000;
+  if(periodo==='30dias')return t>=inicioDia-29*86400000;
+  return true;}
+function filtrarPedidosKanban(pedidos,op,agoraMs){
+  op=op||{};const q=String(op.busca||'').trim().toLowerCase();const qd=q.replace(/\D/g,'');
+  return (pedidos||[]).filter(p=>{
+    if(op.canal&&op.canal!=='Todos'&&p.canal!==op.canal)return false;
+    if(!noPeriodo(p.criado,op.periodo||'hoje',agoraMs))return false;
+    if(!q)return true;
+    const tel=String(p.telefone||'').replace(/\D/g,'');
+    return String(p.id).includes(q)||String(p.numeroCanal||'').includes(q)
+      ||String(p.cliente||'').toLowerCase().includes(q)
+      ||String(p.canal||'').toLowerCase().includes(q)
+      ||(qd.length>=3&&tel.includes(qd));});}
+function agruparKanban(pedidos){
+  const g={};COLUNAS_KANBAN.forEach(c=>g[c.id]={coluna:c,pedidos:[],qtd:0,total:0});
+  (pedidos||[]).forEach(p=>{const k=colunaDoPedido(p);g[k].pedidos.push(p);g[k].qtd++;g[k].total=arred(g[k].total+(p.total||0));});
+  Object.values(g).forEach(x=>x.pedidos.sort((a,b)=>new Date(b.criado)-new Date(a.criado)));
+  return g;}
+// status ao soltar um card numa coluna (null = não mover)
+function statusAoSoltar(p,colunaId){
+  if(!p||['entregue','cancelado'].includes(p.status))return null;
+  if(colunaDoPedido(p)===colunaId)return null;
+  return {aguardando:'novo',producao:'preparando','saiu-pronto':'pronto',
+    entregue:'entregue',cancelado:'cancelado'}[colunaId]||null;}
+function proximoStatus(p){
+  return {novo:'preparando',preparando:'pronto',
+    pronto:p.tipo==='delivery'?'saiu':'entregue',saiu:'entregue'}[p.status]||null;}
+// === fim kanban ===
+
 const pagamentosDe=p=>(p.pagamentos&&p.pagamentos.length)?p.pagamentos
   :(p.pagamento?[{forma:p.pagamento,valor:p.total}]:[]);
 const descontoDe=p=>p.descontoValor||0;
@@ -199,6 +242,8 @@ function seed(){
     mk('Balcão','Balcão (demo)',[['tort-mex',1],['refri200',1]],'Dinheiro','entregue','balcao',95),
     mk('WhatsApp','Juliana T. (demo)',[['veg',1],['batata300',1]],'Cartão na entrega','entregue','delivery',140),
     mk('99Food','Rafael D. (demo)',[['crocante',1],['monster',1]],'Pago online (99Food)','entregue','delivery',180),
+    mk('Balcão','Balcão (demo)',[['classico',1]],'Dinheiro','cancelado','retirada',55),
+    mk('iFood','Maria S. (demo)',[['leve',1],['refri-lata',1]],'Pago online (iFood)','entregue','delivery',1500),
   ];
   const config={lojaAberta:true,delivery:true,retirada:true,balcao:true,taxaEntrega:0,tempoPreparo:25,
     canais:{'Balcão':true,'Cardápio Digital':true,'WhatsApp':true,'iFood':true,'99Food':true,'Keeta':true}};
@@ -208,7 +253,9 @@ function seed(){
     'Juliana T. (demo)':'cli-7','Rafael D. (demo)':'cli-8'};
   pedidos.forEach(p=>{p.subtotal=p.total;p.desconto=null;p.descontoValor=0;
     p.pagamentos=[{forma:p.pagamento,valor:p.total}];p.motoboyId=null;p.taxaEntrega=0;
-    p.clienteId=vinculoSeed[p.cliente]||null;p.pontosGanhos=0;p.pontosUsados=0;});
+    p.clienteId=vinculoSeed[p.cliente]||null;p.pontosGanhos=0;p.pontosUsados=0;
+    p.numeroCanal=['iFood','99Food','Keeta'].includes(p.canal)?p.id+4000:null;
+    p.entregaParceira=['iFood','99Food','Keeta'].includes(p.canal)&&p.tipo==='delivery';});
   const emDias=d=>new Date(Date.now()+d*86400000).toISOString().slice(0,10);
   const motoboys=[
     {id:'moto-1',nome:'Lucas (demo)',telefone:'(55) 99999-0001',veiculo:'Moto própria',taxaPadrao:7,ativo:true},
@@ -245,7 +292,9 @@ function seed(){
   const fidelidade={pontosPorReal:1,pontosResgate:100,valorResgate:10,historico:[
     {data:agora(),cliente:'Maria S. (demo)',pontos:132,motivo:'Saldo inicial da demonstração'},
     {data:agora(),cliente:'Carlos M. (demo)',pontos:48,motivo:'Saldo inicial da demonstração'}]};
-  return {insumos,produtosEstoque:{},importacoes:[],pedidos,seq,config,movimentacoes,precos:{},fichas:{},origens:{},canaisCfg,precosCanal,motoboys,contas,cupons,clientes,fidelidade,ifood:{aplicado:true,data:IFOOD_IMPORT.data,pedidoMinimo:IFOOD_IMPORT.pedidoMinimo}};
+  return {insumos,produtosEstoque:{},importacoes:[],pedidos,seq,config,mesas:{total:12},
+    automacao:{aceitarAutomatico:false,imprimirAoAceitar:true,avisarAtraso:true},
+    notasLote:{emitirAoEntregar:false,serie:'1'},movimentacoes,precos:{},fichas:{},origens:{},canaisCfg,precosCanal,motoboys,contas,cupons,clientes,fidelidade,ifood:{aplicado:true,data:IFOOD_IMPORT.data,pedidoMinimo:IFOOD_IMPORT.pedidoMinimo}};
 }
 let DB;
 try{DB=JSON.parse(localStorage.getItem('seuburguer-mvp'))||null;}catch(e){DB=null;}
@@ -253,6 +302,10 @@ if(!DB||!DB.config){DB=seed();aplicarItensIfood();salvar();}else{seq=DB.seq||100
   // migração de versões anteriores da demo
   DB.movimentacoes=DB.movimentacoes||[];DB.precos=DB.precos||{};DB.fichas=DB.fichas||{};DB.origens=DB.origens||{};
   DB.produtosEstoque=DB.produtosEstoque||{};DB.importacoes=DB.importacoes||[];
+  DB.mesas=DB.mesas||{total:12};DB.automacao=DB.automacao||{aceitarAutomatico:false,imprimirAoAceitar:true,avisarAtraso:true};
+  DB.notasLote=DB.notasLote||{emitirAoEntregar:false,serie:'1'};
+  DB.pedidos.forEach(p=>{if(p.numeroCanal===undefined)p.numeroCanal=['iFood','99Food','Keeta'].includes(p.canal)?p.id+4000:null;
+    if(p.entregaParceira===undefined)p.entregaParceira=['iFood','99Food','Keeta'].includes(p.canal)&&p.tipo==='delivery';});
   {const novo=seed(); // completa módulos novos em demos antigas sem apagar dados
    DB.motoboys=DB.motoboys||novo.motoboys;DB.contas=DB.contas||novo.contas;
    DB.cupons=DB.cupons||novo.cupons;DB.clientes=DB.clientes||novo.clientes;
@@ -455,6 +508,7 @@ function head(titulo,sub,acoes=''){return `<div class="page-head"><div><h1>${tit
 
 // ---------- navegação / login ----------
 let tela='dashboard',filtroCanal='Todos',filtroStatus='Todos',pedidoAberto=null,buscaGlobal='';
+let periodoPedidos='hoje',buscaPedidos='',colunaMobile='aguardando',painelPedidos=null,mesaSelecionada=null;
 let carrinhoPDV={},carrinhoDigital={},chat=[],charts=[];
 function montarMenu(){
   document.getElementById('menu').innerHTML=NAV.map(([sec,itens])=>
@@ -550,19 +604,129 @@ function tabelaPedidos(lista){
     <td><button class="btn btn-sm" onclick="abrirPedido(${p.id})">Abrir</button></td></tr>`).join('')}</tbody></table></div>`;
 }
 
-// ---------- pedidos ----------
+// ---------- pedidos (Gestor de Pedidos · kanban) ----------
+const ROTULO_STATUS={novo:'AGUARDANDO',preparando:'EM PRODUÇÃO',pronto:'PRONTO',saiu:'SAIU PARA ENTREGA',entregue:'ENTREGUE',cancelado:'CANCELADO'};
+const ROTULO_AVANCAR={novo:'Aceitar · produzir',preparando:'Marcar pronto',pronto:'Avançar',saiu:'Confirmar entrega'};
+function tipoSelo(p){return p.tipo==='delivery'?'<span class="tipo-selo tipo-delivery">DELIVERY</span>'
+  :p.tipo==='retirada'?'<span class="tipo-selo tipo-retirada">RETIRADA</span>'
+  :'<span class="tipo-selo tipo-balcao">BALCÃO / MESA</span>';}
+function dataHoraCurta(iso){const d=new Date(iso);
+  return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+', '+hora(iso);}
+function cardPedido(p){
+  const prox=proximoStatus(p);
+  const rotulo=p.status==='pronto'?(p.tipo==='delivery'?'Saiu p/ entrega':'Entregar / retirar'):ROTULO_AVANCAR[p.status];
+  const arrastavel=!['entregue','cancelado'].includes(p.status);
+  const cli=p.clienteId?clientePorId(p.clienteId):null;
+  return `<article class="ped-card" ${arrastavel?'draggable="true"':''}
+    ondragstart="arrastarPedido(event,${p.id})" onclick="abrirPedido(${p.id})" tabindex="0"
+    onkeydown="if(event.key==='Enter')abrirPedido(${p.id})" aria-label="Pedido ${p.id}, ${esc(p.cliente)}">
+    ${p.entregaParceira&&!['entregue','cancelado'].includes(p.status)?'<div class="ped-parceira">ENTREGA PARCEIRA</div>':''}
+    <div class="ped-topo">${canalBadge(p.canal)}<span class="ped-data">${dataHoraCurta(p.criado)}</span></div>
+    <div class="ped-num">${p.numeroCanal?'#'+p.numeroCanal+' <span class="muted">Interno #'+p.id+'</span>':'#'+p.id}</div>
+    <div class="ped-cliente">${esc(p.cliente)} ${tipoSelo(p)}</div>
+    <div class="ped-itens">${p.itens.map(i=>i.q+'x '+esc(prod(i.pid).nome)).join(' · ')}</div>
+    ${cli&&cli.telefone?'<div class="small muted">'+esc(cli.telefone)+'</div>':''}
+    <div class="ped-rodape">
+      <span class="ped-status stc-${colunaDoPedido(p)}">${ROTULO_STATUS[p.status]||p.status}</span>
+      <button class="icon-btn ped-print" title="Imprimir comanda" aria-label="Imprimir comanda do pedido ${p.id}"
+        onclick="event.stopPropagation();imprimirComanda(${p.id})">🖨</button>
+      <strong class="ped-total">${fmt(p.total)}</strong>
+    </div>
+    ${prox?`<button class="btn btn-sm btn-gold ped-avancar" onclick="event.stopPropagation();mudarStatus(${p.id},'${prox}')">${rotulo} →</button>`:''}
+  </article>`;}
+function arrastarPedido(ev,id){ev.dataTransfer.setData('text/plain',String(id));ev.dataTransfer.effectAllowed='move';}
+function soltarPedido(ev,colunaId){
+  ev.preventDefault();ev.currentTarget.classList.remove('drop-ativo');
+  const id=+ev.dataTransfer.getData('text/plain');
+  const p=DB.pedidos.find(x=>x.id===id);const st=statusAoSoltar(p,colunaId);
+  if(!st){if(p)toast('Pedido #'+id+' não pode ir para essa coluna');return;}
+  mudarStatus(id,st);}
+function painelPedidosHTML(grupos){
+  if(painelPedidos==='automatizar'){
+    const a=DB.automacao;const sw=(key,label,desc)=>`<div class="switch-row"><div><strong>${label}</strong><div class="small muted">${desc}</div></div>
+      <label class="switch"><input type="checkbox" ${a[key]?'checked':''} onchange="DB.automacao.${key}=this.checked;salvar();toast('Automação salva (demonstração)')"><span></span></label></div>`;
+    return `<div class="card" style="margin-bottom:14px"><h3>Automatizar Pedidos</h3>
+      <p class="small muted">Configuração de demonstração: vale para o fluxo simulado. Aceite automático e impressão de verdade exigem as integrações oficiais dos apps (ver plano de integrações).</p>
+      ${sw('aceitarAutomatico','Aceitar pedidos dos apps automaticamente','Novo pedido de iFood/99Food/Keeta já entra em produção')}
+      ${sw('imprimirAoAceitar','Imprimir comanda ao aceitar','Comanda 80mm sai assim que o pedido é aceito')}
+      ${sw('avisarAtraso','Avisar pedidos atrasados','Destaca no quadro quem passou do tempo de preparo ('+DB.config.tempoPreparo+' min)')}
+      <p style="margin-top:10px"><button class="btn btn-sm" onclick="painelPedidos=null;render()">Fechar</button></p></div>`;}
+  if(painelPedidos==='notas'){
+    const entregues=grupos.entregue.pedidos;
+    return `<div class="card" style="margin-bottom:14px"><h3>Gerar Notas em Lote</h3>
+      <p class="small muted">Demonstração: aqui você seleciona os pedidos entregues do período para emitir a NFC-e em lote. A emissão fiscal real exige certificado digital, credenciamento na SEFAZ-RS e o emissor integrado ao backend.</p>
+      ${entregues.length?entregues.map(p=>`<label class="linha" style="cursor:pointer"><span><input type="checkbox" checked style="width:auto"> Pedido #${p.id} · ${esc(p.cliente)} · ${p.canal}</span><strong>${fmt(p.total)}</strong></label>`).join('')
+        :'<p class="muted">Nenhum pedido entregue no período selecionado.</p>'}
+      <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+        <button class="btn btn-gold btn-sm" onclick="toast('Demonstração: emissão de NFC-e em lote entra na versão com backend e certificado')">Emitir notas selecionadas</button>
+        <button class="btn btn-sm" onclick="painelPedidos=null;render()">Fechar</button></p></div>`;}
+  if(painelPedidos==='mesas'){
+    const total=DB.mesas.total||12;
+    const ocupada=n=>DB.pedidos.find(p=>p.tipo==='balcao'&&!['entregue','cancelado'].includes(p.status)
+      &&new RegExp('^mesa\\s*'+n+'\\b','i').test(p.cliente||''));
+    return `<div class="card" style="margin-bottom:14px"><h3>Mesas</h3>
+      <p class="small muted">Toque numa mesa livre para abrir a venda no caixa já identificada; mesa ocupada abre o pedido. (Salão em breve — hoje a operação é delivery.)</p>
+      <div class="mesas-grid">${Array.from({length:total},(_,i)=>i+1).map(n=>{const p=ocupada(n);
+        return `<button class="mesa ${p?'mesa-ocupada':''}" onclick="${p?'abrirPedido('+p.id+')':'abrirMesa('+n+')'}">
+          <strong>Mesa ${n}</strong><small>${p?'Pedido #'+p.id+' · '+fmt(p.total):'Livre'}</small></button>`;}).join('')}</div>
+      <p style="margin-top:12px"><button class="btn btn-sm" onclick="painelPedidos=null;render()">Fechar</button></p></div>`;}
+  return '';}
+function abrirMesa(n){mesaSelecionada=n;ir('pdv');
+  const el=document.getElementById('pdv-cliente');if(el)el.value='Mesa '+n;
+  toast('Mesa '+n+' selecionada no caixa');}
+function buscaPedidosInput(el){
+  buscaPedidos=el.value;const pos=el.selectionStart;render();
+  const novo=document.getElementById('busca-pedidos');
+  if(novo){novo.focus();try{novo.setSelectionRange(pos,pos);}catch(e){}}}
 function telaPedidos(){
-  const lista=filtraBusca(DB.pedidos.filter(p=>(filtroCanal==='Todos'||p.canal===filtroCanal)&&(filtroStatus==='Todos'||p.status===filtroStatus)));
-  app().innerHTML=head('Pedidos','Fila unificada: balcão, cardápio digital, WhatsApp, iFood, 99Food e Keeta',
-    `<button class="btn btn-gold" onclick="simularPedido()">Simular pedido chegando</button>`)
-  +`<div class="chips" style="margin-bottom:12px">${['Todos',...CANAIS].map(c=>
+  const lista=filtrarPedidosKanban(DB.pedidos,
+    {periodo:periodoPedidos,busca:buscaPedidos,canal:filtroCanal},Date.now());
+  const grupos=agruparKanban(lista);
+  const periodos=[['hoje','Hoje'],['ontem','Ontem'],['7dias','7 dias']];
+  app().innerHTML=head('Gestor de Pedidos','Quadro de pedidos de todos os canais · arraste os cards entre as colunas (desktop) ou use o botão de avançar',
+    `<button class="btn" onclick="painelPedidos=painelPedidos==='automatizar'?null:'automatizar';render()">⚡ Automatizar Pedidos</button>
+     <button class="btn" onclick="painelPedidos=painelPedidos==='notas'?null:'notas';render()">Gerar Notas em Lote</button>
+     <button class="btn" onclick="painelPedidos=painelPedidos==='mesas'?null:'mesas';render()">Mesas</button>
+     <button class="btn" onclick="ir('config')">${canalBadge('iFood')}</button>
+     <button class="btn btn-gold" onclick="ir('pdv')">+ NOVO PEDIDO</button>`)
+  +`<div class="ped-toolbar">
+      <div class="segmentos" role="tablist" aria-label="Período">
+        ${periodos.map(([id,label])=>`<button class="${periodoPedidos===id?'ativo':''}" onclick="periodoPedidos='${id}';render()">${label}</button>`).join('')}
+        <select aria-label="Mais períodos" onchange="if(this.value){periodoPedidos=this.value;render()}">
+          <option value="" ${['hoje','ontem','7dias'].includes(periodoPedidos)?'selected':''}>Mais ▾</option>
+          <option value="30dias" ${periodoPedidos==='30dias'?'selected':''}>30 dias</option>
+          <option value="todos" ${periodoPedidos==='todos'?'selected':''}>Todos</option>
+        </select>
+      </div>
+      <div class="search ped-busca"><input id="busca-pedidos" placeholder="Número, nome ou telefone"
+        value="${esc(buscaPedidos)}" oninput="buscaPedidosInput(this)"></div>
+      <button class="btn btn-sm" onclick="simularPedido()">Simular pedido chegando</button>
+      <span class="muted small">${lista.length} pedido(s) no período · apps simulados nesta demo</span>
+    </div>
+    <div class="chips" style="margin-bottom:12px">${['Todos',...CANAIS].map(c=>
       `<button class="chip ${c===filtroCanal?'ativo':''}" onclick="filtroCanal='${c}';render()">${c}</button>`).join('')}</div>
-  <div class="toolbar">
-    <select onchange="filtroStatus=this.value;render()" aria-label="Filtrar por status">
-      ${['Todos',...STATUS].map(s=>`<option ${s===filtroStatus?'selected':''}>${s}</option>`).join('')}</select>
-    <span class="muted small">${lista.length} pedido(s) · pedidos dos apps são simulados nesta demo</span>
-  </div>
-  ${tabelaPedidos(lista)}
+    ${painelPedidosHTML(grupos)}
+    <div class="kanban" aria-label="Quadro de pedidos">
+      ${COLUNAS_KANBAN.map(c=>{const g=grupos[c.id];return `<section class="kan-col"
+        ondragover="event.preventDefault();this.classList.add('drop-ativo')"
+        ondragleave="this.classList.remove('drop-ativo')" ondrop="soltarPedido(event,'${c.id}')">
+        <header class="kan-head" style="background:${c.cor}"><strong>${c.titulo}</strong>
+          <small>Qtd: ${g.qtd} · Total: ${fmt(g.total)}</small></header>
+        <div class="kan-cards">${g.pedidos.length?g.pedidos.map(cardPedido).join('')
+          :'<div class="kan-vazio">▢<br>NENHUM PEDIDO</div>'}</div>
+      </section>`;}).join('')}
+    </div>
+    <div class="ped-mobile">
+      <div class="ped-abas" role="tablist" aria-label="Colunas de pedidos">
+        ${COLUNAS_KANBAN.map(c=>`<button role="tab" class="${colunaMobile===c.id?'ativo':''}"
+          style="--cor:${c.cor}" onclick="colunaMobile='${c.id}';render()">
+          ${c.titulo}<span class="ped-aba-qtd">${grupos[c.id].qtd}</span></button>`).join('')}
+      </div>
+      <p class="small muted" style="margin:10px 2px">${grupos[colunaMobile].qtd} pedido(s) · Total ${fmt(grupos[colunaMobile].total)}</p>
+      <div class="ped-lista">${grupos[colunaMobile].pedidos.length
+        ?grupos[colunaMobile].pedidos.map(cardPedido).join('')
+        :'<div class="card empty">NENHUM PEDIDO nesta coluna.</div>'}</div>
+    </div>
   <div id="detalhe">${pedidoAberto?detalhePedido(pedidoAberto):''}</div>`;
 }
 function abrirPedido(id){pedidoAberto=id;if(tela!=='pedidos'){tela='pedidos';montarMenu();}render();

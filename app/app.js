@@ -520,7 +520,7 @@ function telaDashboard(){
     <div class="card"><h3>Pedidos por status</h3><div class="chart-box"><canvas id="ch-status"></canvas></div></div>
   </div>
   <h2>Pedidos recentes</h2>${tabelaPedidos(filtraBusca(DB.pedidos).slice(0,6))}
-  ${alertas.length?`<h2>Alertas de estoque</h2><div class="card">${alertas.map(i=>`<div class="linha"><span>${i.nome}</span><span class="alerta">${i.qtd} ${i.un} · mínimo ${i.min}</span></div>`).join('')}
+  ${alertas.length?`<h2>Alertas de estoque</h2><div class="card">${alertas.map(i=>`<div class="linha"><span>${esc(i.nome)}</span><span class="alerta">${i.qtd} ${esc(i.un)} · mínimo ${i.min}</span></div>`).join('')}
     <p style="margin-top:12px"><button class="btn btn-sm" onclick="ir('insumos')">Gerenciar insumos</button></p></div>`:''}`;
   desenharGraficosDashboard(hj);
 }
@@ -674,7 +674,7 @@ function gradeProdutos(carrinho,fn,canal='Balcão'){
     const itens=CARDAPIO.filter(p=>p.cat===cat&&(!q||p.nome.toLowerCase().includes(q)));
     if(!itens.length)return '';
     return `<h2 class="cat-title">${cat}</h2><div class="produtos">
-    ${itens.map(p=>`<div class="produto"><h4>${p.nome}${origemDe(p)?` <span class="badge ch-ifood" title="Preço/item importado do iFood em ${IFOOD_IMPORT.data}">iFood</span>`:''}</h4><p>${p.desc}</p>
+    ${itens.map(p=>`<div class="produto"><h4>${esc(p.nome)}${origemDe(p)?` <span class="badge ch-ifood" title="Preço/item importado do iFood em ${IFOOD_IMPORT.data}">iFood</span>`:''}</h4><p>${esc(p.desc)}</p>
       <div class="row"><span class="preco">${fmt(precoCanal(p,canal))}</span>
       ${carrinho[p.id]?`<span class="qty"><button onclick="${fn}('${p.id}',-1)" aria-label="Diminuir">−</button>${carrinho[p.id]}<button onclick="${fn}('${p.id}',1)" aria-label="Aumentar">+</button></span>`
         :`<button class="btn btn-sm btn-gold" onclick="${fn}('${p.id}',1)">Adicionar</button>`}
@@ -833,7 +833,7 @@ function telaEstoque(){
     return {...p,pode:pode===Infinity?0:pode};});
   app().innerHTML=head('Estoque de produtos','Quantas unidades de cada item dá para produzir com os insumos atuais (ficha técnica)')
   +`<div class="table-wrap"><table><thead><tr><th>Produto</th><th>Categoria</th><th>Preço</th><th>Dá para fazer</th><th>Status</th></tr></thead><tbody>
-  ${produtos.map(p=>`<tr><td><strong>${p.nome}</strong></td><td>${p.cat}</td><td>${fmt(precoDe(p))}</td><td><strong>${p.pode}</strong></td>
+  ${produtos.map(p=>`<tr><td><strong>${esc(p.nome)}</strong></td><td>${esc(p.cat)}</td><td>${fmt(precoDe(p))}</td><td><strong>${p.pode}</strong></td>
     <td>${p.pode===0?'<span class="alerta">Esgotado</span>':p.pode<10?'<span class="warn">Acabando</span>':'<span class="ok">OK</span>'}</td></tr>`).join('')}
   </tbody></table></div>`;
 }
@@ -854,7 +854,7 @@ function telaInsumos(){
     ${kpiCard(`<span style="color:${alertas.length?'var(--danger)':'var(--ok)'}">${alertas.length}</span>`,'Abaixo do estoque mínimo')}
     ${kpiCard(DB.movimentacoes.length,'Movimentações registradas')}
   </div>
-  ${alertas.length?`<div class="card" style="margin-top:14px;border-color:#f0c9c6"><strong class="alerta">Repor:</strong> ${alertas.map(i=>`${i.nome} (${i.qtd} ${i.un} · mín. ${i.min})`).join(' · ')}</div>`:''}
+  ${alertas.length?`<div class="card" style="margin-top:14px;border-color:#f0c9c6"><strong class="alerta">Repor:</strong> ${alertas.map(i=>`${esc(i.nome)} (${i.qtd} ${esc(i.un)} · mín. ${i.min})`).join(' · ')}</div>`:''}
   ${mostrarFormInsumo?`<div class="card" style="margin-top:14px"><h3>Cadastrar insumo</h3>
     <div class="form-grid">
       <label>Nome<input id="ins-nome" placeholder="Ex.: Queijo coalho"></label>
@@ -870,9 +870,9 @@ function telaInsumos(){
   ${lista.map(i=>{const pctN=Math.max(0,Math.min(100,i.min?i.qtd/(i.min*3)*100:100));return `<tr>
     <td><strong>${esc(i.nome)}</strong></td>
     <td><div class="progress"><div class="${i.qtd<i.min?'low':''}" style="width:${pctN}%"></div></div></td>
-    <td><strong>${i.qtd}</strong> ${i.un}</td>
-    <td><input class="input-mini" type="number" step="any" min="0" value="${i.min}" onchange="editarInsumo('${i.id}','min',this.value)" aria-label="Estoque mínimo de ${esc(i.nome)}"> ${i.un}</td>
-    <td>R$ <input class="input-mini" type="number" step="0.001" min="0" value="${i.custo}" onchange="editarInsumo('${i.id}','custo',this.value)" aria-label="Custo unitário de ${esc(i.nome)}">/${i.un}</td>
+    <td><strong>${i.qtd}</strong> ${esc(i.un)}</td>
+    <td><input class="input-mini" type="number" step="any" min="0" value="${i.min}" onchange="editarInsumo('${i.id}','min',this.value)" aria-label="Estoque mínimo de ${esc(i.nome)}"> ${esc(i.un)}</td>
+    <td>R$ <input class="input-mini" type="number" step="0.001" min="0" value="${i.custo}" onchange="editarInsumo('${i.id}','custo',this.value)" aria-label="Custo unitário de ${esc(i.nome)}">/${esc(i.un)}</td>
     <td>${fmt(i.qtd*i.custo)}</td>
     <td><input class="input-forn" value="${esc(i.fornecedor||'')}" placeholder="—" onchange="editarInsumo('${i.id}','fornecedor',this.value)" aria-label="Fornecedor de ${esc(i.nome)}"></td>
     <td>${i.qtd<i.min?'<span class="alerta">Repor</span>':'<span class="ok">OK</span>'}</td>
@@ -906,12 +906,12 @@ function editarInsumo(id,campo,valor){
   const i=DB.insumos[id];
   if(campo==='fornecedor')i.fornecedor=valor.trim();
   else i[campo]=Math.max(0,parseFloat(String(valor).replace(',','.'))||0);
-  salvar();toast(campo==='custo'?`Custo de ${i.nome} atualizado — CMV recalculado`:'Insumo atualizado');render();
+  salvar();toast(campo==='custo'?`Custo de ${esc(i.nome)} atualizado — CMV recalculado`:'Insumo atualizado');render();
 }
 function movimentarInsumo(id,tipo){
   const i=DB.insumos[id];
   const rotulo={entrada:'Entrada (compra/reposição)',saida:'Saída (perda/uso manual)',ajuste:'Ajuste de inventário (novo saldo)'}[tipo];
-  const v=prompt(`${rotulo} — ${i.nome} (saldo atual: ${i.qtd} ${i.un}). Quantidade:`);
+  const v=prompt(`${rotulo} — ${esc(i.nome)} (saldo atual: ${i.qtd} ${esc(i.un)}). Quantidade:`);
   const n=parseFloat((v||'').replace(',','.'));
   if(isNaN(n)||n<0)return;
   const motivo=prompt('Motivo (opcional):')||rotulo;
@@ -921,7 +921,7 @@ function movimentarInsumo(id,tipo){
   else{delta=n-i.qtd;i.qtd=n;}
   i.qtd=Math.round(i.qtd*100)/100;
   registrarMov(id,tipo==='ajuste'?'ajuste de inventário':tipo==='entrada'?'entrada manual':'saída manual',Math.round(delta*100)/100,motivo);
-  salvar();toast(`Movimentação registrada: ${i.nome} agora tem ${i.qtd} ${i.un}`);render();
+  salvar();toast(`Movimentação registrada: ${esc(i.nome)} agora tem ${i.qtd} ${esc(i.un)}`);render();
 }
 function baixarCSV(nome,linhas){
   const csv=linhas.map(l=>l.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(';')).join('\n');
@@ -960,12 +960,12 @@ function telaPrecos(){
   <h2>Preço de cada item por canal</h2>
   <div class="table-wrap"><table><thead><tr><th>Item</th><th>Categoria</th><th>Base (balcão)</th>
     ${CANAIS.slice(1).map(c=>`<th>${c}</th>`).join('')}<th>Custo</th></tr></thead><tbody>
-  ${itens.map(p=>`<tr><td><strong>${p.nome}</strong>${origemDe(p)?' <span class="badge ch-ifood">iFood</span>':''}</td><td>${p.cat}</td>
+  ${itens.map(p=>`<tr><td><strong>${esc(p.nome)}</strong>${origemDe(p)?' <span class="badge ch-ifood">iFood</span>':''}</td><td>${esc(p.cat)}</td>
     <td>R$ <input class="input-mini" type="number" step="0.5" min="0" value="${precoDe(p)}"
-      onchange="editarPreco('${p.id}',this.value)" aria-label="Preço base de ${p.nome}"></td>
+      onchange="editarPreco('${p.id}',this.value)" aria-label="Preço base de ${esc(p.nome)}"></td>
     ${CANAIS.slice(1).map(c=>`<td>R$ <input class="input-mini" type="number" step="0.5" min="0" value="${precoCanal(p,c)}"
       title="${precoManualCanal(p,c)?'Preço manual/importado deste canal':'Base + '+cfgCanal(c).acrescimo+'% (fórmula)'}"
-      onchange="editarPrecoCanal('${p.id}','${c}',this.value)" aria-label="Preço ${c} de ${p.nome}">${precoManualCanal(p,c)?' <span class="muted small" title="manual/importado">●</span>':''}</td>`).join('')}
+      onchange="editarPrecoCanal('${p.id}','${c}',this.value)" aria-label="Preço ${c} de ${esc(p.nome)}">${precoManualCanal(p,c)?' <span class="muted small" title="manual/importado">●</span>':''}</td>`).join('')}
     <td>${fmt(custoPrato(p))}</td></tr>`).join('')}
   </tbody></table></div>
   <p class="small muted" style="margin-top:10px">● = preço manual ou importado do canal (vale sobre a fórmula). Sem ●, o preço é base + acréscimo % do canal e acompanha mudanças no preço base. "Aplicar acréscimo a todos os itens" grava o valor calculado item a item; "Limpar preços manuais" volta para a fórmula.</p>`;
@@ -1035,8 +1035,8 @@ function telaCustos(){
     ${th('nome','Prato')}<th>Categoria</th>${th('preco','Preço de venda')}${th('custo','Custo (ficha técnica)')}
     ${th('margem','Margem bruta')}${th('cmv','CMV do prato')}<th>Semáforo</th><th></th></tr></thead><tbody>
   ${lista.map(({p,preco,custo:c,cmv,margem})=>{const [rot,cls]=semaforo(cmv);return `<tr>
-    <td><strong>${p.nome}</strong></td><td>${p.cat}</td>
-    <td>R$ <input class="input-mini" type="number" step="0.5" min="0" value="${preco}" onchange="editarPreco('${p.id}',this.value)" aria-label="Preço de ${p.nome}"></td>
+    <td><strong>${esc(p.nome)}</strong></td><td>${esc(p.cat)}</td>
+    <td>R$ <input class="input-mini" type="number" step="0.5" min="0" value="${preco}" onchange="editarPreco('${p.id}',this.value)" aria-label="Preço de ${esc(p.nome)}"></td>
     <td><strong>${fmt(c)}</strong></td>
     <td>${fmt(margem)} <span class="muted small">(${pct(preco?margem/preco*100:0)})</span></td>
     <td><strong>${pct(cmv)}</strong></td>
@@ -1078,7 +1078,7 @@ function detalheCusto(p){
   const emb=p.cat==='Bebidas'?0:(DB.insumos.embalagem?.custo||0);
   const c=custoPrato(p),preco=precoDe(p),cmv=cmvPrato(p),[rot,cls]=semaforo(cmv);
   const disponiveis=Object.values(DB.insumos).filter(i=>!(i.id in ficha));
-  return `<h3 style="margin-top:4px">Cálculo aberto — ${p.nome}</h3>
+  return `<h3 style="margin-top:4px">Cálculo aberto — ${esc(p.nome)}</h3>
   <div class="table-wrap"><table><thead><tr><th>Ingrediente</th><th>Quantidade (editável)</th><th>Custo unitário</th><th>Custo no prato</th><th></th></tr></thead>
   <tbody>${linhas}
   ${emb?`<tr><td>Embalagem</td><td>1 un</td><td>${fmt(emb)}/un</td><td><strong>${fmt(emb)}</strong></td><td></td></tr>`:''}
@@ -1244,7 +1244,7 @@ function telaConfig(){
 function atribuirMotoboy(pedidoId,motoboyId){
   const p=DB.pedidos.find(x=>x.id===pedidoId);const m=DB.motoboys.find(x=>x.id===motoboyId);
   p.motoboyId=motoboyId||null;p.taxaEntrega=m?m.taxaPadrao:0;salvar();
-  toast(m?`Pedido #${pedidoId} atribuído a ${m.nome} (taxa ${fmt(m.taxaPadrao)})`:'Motoboy removido do pedido');render();}
+  toast(m?`Pedido #${pedidoId} atribuído a ${esc(m.nome)} (taxa ${fmt(m.taxaPadrao)})`:'Motoboy removido do pedido');render();}
 function adicionarPagamentoPedido(id){
   const p=DB.pedidos.find(x=>x.id===id);
   const forma=document.getElementById('fecha-forma').value;
@@ -1606,7 +1606,7 @@ function cadastrarCliente(){
 function ajustarPontos(id,delta){
   const c=DB.clientes.find(x=>x.id===id);c.pontos=Math.max(0,c.pontos+delta);
   DB.fidelidade.historico.unshift({data:agora(),cliente:c.nome,pontos:delta,motivo:'Ajuste manual'});
-  salvar();toast(`${c.nome}: ${c.pontos} pontos`);render();}
+  salvar();toast(`${esc(c.nome)}: ${c.pontos} pontos`);render();}
 
 // ---------- bot WhatsApp (simulador) ----------
 function telaBot(){

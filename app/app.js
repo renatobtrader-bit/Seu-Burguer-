@@ -610,7 +610,9 @@ const canalClass=c=>({'iFood':'ch-ifood','99Food':'ch-99food','Keeta':'ch-keeta'
 const canalBadge=c=>`<span class="ch ${canalClass(c)}">${c}</span>`;
 const statusBadge=s=>`<span class="badge st-${s}">${s}</span>`;
 let toastTimer;
-function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+function toast(msg,tipo){const t=document.getElementById('toast');
+  t.textContent=(tipo==='sucesso'?'✓ ':'')+msg;
+  t.classList.toggle('toast-sucesso',tipo==='sucesso');t.classList.add('show');
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),3400);}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hora=iso=>new Date(iso).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
@@ -618,7 +620,7 @@ const minutosDesde=iso=>Math.max(0,Math.floor((Date.now()-new Date(iso))/60000))
 function head(titulo,sub,acoes=''){return `<div class="page-head"><div><h1>${titulo}</h1><p class="sub">${sub}</p></div><div style="display:flex;gap:10px;flex-wrap:wrap">${acoes}</div></div>`;}
 
 // ---------- navegação / login ----------
-let tela='dashboard',filtroCanal='Todos',filtroStatus='Todos',pedidoAberto=null,buscaGlobal='';
+let tela='dashboard',telaAnterior=null,pedidoDestaqueId=null,pedidoDestaqueAte=0,filtroCanal='Todos',filtroStatus='Todos',pedidoAberto=null,buscaGlobal='';
 let periodoPedidos='hoje',buscaPedidos='',colunaMobile='aguardando',painelPedidos=null,mesaSelecionada=null;
 let carrinhoPDV={},carrinhoDigital={},chat=[],charts=[];
 function usuarioAtual(){try{return JSON.parse(sessionStorage.getItem('sb-user'))||{};}catch(e){return {};}}
@@ -658,6 +660,10 @@ function render(){
   ({dashboard:telaDashboard,pedidos:telaPedidos,kds:telaKDS,pdv:telaPDV,entregas:telaEntregas,rotas:telaRotas,monitor:telaMonitor,cardapio:telaCardapio,
     salao:telaSalao,garcom:telaGarcom,garcons:telaGarcons,clientes:telaClientes,promocoes:telaPromocoes,fidelidade:telaFidelidade,estoque:telaEstoque,insumos:telaInsumos,importacao:telaImportacao,precos:telaPrecos,
     custos:telaCustos,contas:telaContas,financeiro:telaFinanceiro,bot:telaBot,config:telaConfig}[tela])();
+  // transição só ao trocar de tela (re-render na mesma tela não pisca)
+  if(tela!==telaAnterior){telaAnterior=tela;const el=app();
+    el.classList.remove('tela-entrando');void el.offsetWidth;el.classList.add('tela-entrando');
+    setTimeout(()=>el.classList.remove('tela-entrando'),650);}
 }
 function filtraBusca(lista){
   const q=buscaGlobal.trim().toLowerCase();if(!q)return lista;
@@ -731,8 +737,8 @@ function cardPedido(p){
   const rotulo=p.status==='pronto'?(p.tipo==='delivery'?'Saiu p/ entrega':'Entregar / retirar'):ROTULO_AVANCAR[p.status];
   const arrastavel=!['entregue','cancelado'].includes(p.status);
   const cli=p.clienteId?clientePorId(p.clienteId):null;
-  return `<article class="ped-card" ${arrastavel?'draggable="true"':''}
-    ondragstart="arrastarPedido(event,${p.id})" onclick="abrirPedido(${p.id})" tabindex="0"
+  return `<article class="ped-card${p.id===pedidoDestaqueId&&Date.now()<pedidoDestaqueAte?' ped-destaque':''}" ${arrastavel?'draggable="true"':''}
+    ondragstart="arrastarPedido(event,${p.id})" ondragend="this.classList.remove('arrastando')" onclick="abrirPedido(${p.id})" tabindex="0"
     onkeydown="if(event.key==='Enter')abrirPedido(${p.id})" aria-label="Pedido ${p.id}, ${esc(p.cliente)}">
     ${p.entregaParceira&&!['entregue','cancelado'].includes(p.status)?'<div class="ped-parceira">ENTREGA PARCEIRA</div>':''}
     <div class="ped-topo">${canalBadge(p.canal)}<span class="ped-data">${dataHoraCurta(p.criado)}</span></div>
@@ -749,7 +755,7 @@ function cardPedido(p){
     </div>
     ${prox?`<button class="btn btn-sm btn-gold ped-avancar" onclick="event.stopPropagation();mudarStatus(${p.id},'${prox}')">${rotulo} →</button>`:''}
   </article>`;}
-function arrastarPedido(ev,id){ev.dataTransfer.setData('text/plain',String(id));ev.dataTransfer.effectAllowed='move';}
+function arrastarPedido(ev,id){ev.dataTransfer.setData('text/plain',String(id));ev.dataTransfer.effectAllowed='move';ev.currentTarget.classList.add('arrastando');}
 function soltarPedido(ev,colunaId){
   ev.preventDefault();ev.currentTarget.classList.remove('drop-ativo');
   const id=+ev.dataTransfer.getData('text/plain');
@@ -898,7 +904,8 @@ function mudarStatus(id,st){const p=DB.pedidos.find(x=>x.id===id);
     (DB.rotas||[]).forEach(r=>r.paradas.forEach(par=>{
       if(par.pedidoId===id&&par.status==='pendente'){par.status='entregue';par.entregueEm=agora();}
       finalizarRotaSeCompleta(r);}));}
-  salvar();toast(`Pedido #${id} agora está: ${st}`);render();}
+  salvar();pedidoDestaqueId=id;pedidoDestaqueAte=Date.now()+1600;
+  toast(`Pedido #${id} agora está: ${st}`,st==='entregue'?'sucesso':undefined);render();}
 function simularPedido(){
   const canais=['iFood','99Food','Keeta','WhatsApp'].filter(c=>DB.config.canais[c]);
   const canal=canais[Math.floor(Math.random()*canais.length)]||'iFood';
@@ -919,7 +926,8 @@ function simularPedido(){
       {canalClienteId:canal.toLowerCase()+'-demo-'+(++seq),
        endereco:ends[Math.floor(Math.random()*ends.length)]}).pedido;
   }
-  pedidoAberto=pedido.id;if(tela!=='pedidos')tela='pedidos';montarMenu();render();
+  pedidoAberto=pedido.id;pedidoDestaqueId=pedido.id;pedidoDestaqueAte=Date.now()+2000;
+  if(tela!=='pedidos')tela='pedidos';montarMenu();render();
   toast(`Novo pedido #${pedido.id} pelo ${canal} — ${rotuloCompra(pedido.numeroCompra||1)} (simulação)`);
 }
 function imprimirComanda(id){
@@ -3571,12 +3579,16 @@ function garantirComandaMesaQR(n){
     cobrarServico:true,servicoPct:garcom?garcom.comissaoPct:(DB.config.taxaServicoPadrao??10),
     desconto:null,pagamentos:[]};
   DB.comandas.unshift(c);delete DB.mesasReservas[n];salvar();return c;}
-function fecharModoMesa(){modoMesa=null;document.getElementById('overlay-cliente')?.remove();
+function fecharModoMesa(){modoMesa=null;document.getElementById('overlay-cliente')?.remove();overlayEtapa=null;
   if(location.hash.includes('mesa='))history.replaceState(null,'',location.href.split('#')[0]);render();}
-function overlayCliente(html){
+let overlayEtapa=null;
+function overlayCliente(html,chaveEtapa){
   let el=document.getElementById('overlay-cliente');
-  if(!el){el=document.createElement('div');el.id='overlay-cliente';document.body.appendChild(el);}
-  el.innerHTML=html;el.scrollTop=0;}
+  if(!el){el=document.createElement('div');el.id='overlay-cliente';document.body.appendChild(el);
+    el.classList.add('overlay-entrando');overlayEtapa=null;}
+  el.innerHTML=html;el.scrollTop=0;
+  if(chaveEtapa&&chaveEtapa!==overlayEtapa){overlayEtapa=chaveEtapa;
+    el.firstElementChild?.classList.add('etapa-entrando');}}
 // QR na mesa (v13): mesmo modelo touch do PDV, abas do cliente —
 // Cardápio / Minha comanda / Chamar garçom / Pagar. Sem função interna.
 function mesaSetCat(cat){modoMesa.cat=cat;renderModoMesa();}
@@ -3680,7 +3692,7 @@ function renderModoMesa(){
     </nav>
     ${corpo}
     <p class="small muted" style="text-align:center">Rua Tuiuti, 2083 · 11h às 23h · (55) 99170-1028</p>
-  </div>`);}
+  </div>`,'mesa-'+modoMesa.etapa);}
 function mesaAdd(pid,d){const atual=modoMesa.carrinho[pid]?.q||0;
   modoMesa.carrinho[pid]={q:Math.max(0,atual+d)};renderModoMesa();}
 function mesaEnviarPedido(){
@@ -3736,13 +3748,15 @@ function mesaConfirmarPagamento(forma,valor){
   if(completo&&!pendentes){
     fecharComanda(c.id);
     overlayCliente(`<div class="cliente-wrap" style="text-align:center;padding-top:60px">
-      <h1>Obrigado! 🎩</h1><p>Conta da Mesa ${modoMesa.mesa} paga (${fmt(t.total)}).</p>
+      ${sucessoCheckHTML()}<h1>Obrigado! 🎩</h1><p>Conta da Mesa ${modoMesa.mesa} paga (${fmt(t.total)}).</p>
       <p class="muted">Você merece o extraordinário.</p>
-      <button class="btn btn-gold btn-lg" onclick="fecharModoMesa()">Fechar</button></div>`);
+      <button class="btn btn-gold btn-lg" onclick="fecharModoMesa()">Fechar</button></div>`,'mesa-sucesso');
     return;}
   modoMesa.etapa='comanda';renderModoMesa();
   alert('Pagamento registrado: '+fmt(v)+' no '+forma+'. Obrigado!');}
 
+function sucessoCheckHTML(){return `<div class="sucesso-check" aria-hidden="true">
+  <svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg></div>`;}
 // ---------- modo totem de autoatendimento ----------
 let totem=null,totemTimer=null;
 function entrarTotem(){
@@ -3755,7 +3769,7 @@ function sairTotem(){
   if(pin===null)return;
   if(pin!==String(DB.totem.pinAdmin||'1234')){alert('PIN incorreto.');return;}
   totem=null;clearTimeout(totemTimer);
-  document.getElementById('overlay-cliente')?.remove();render();}
+  document.getElementById('overlay-cliente')?.remove();overlayEtapa=null;render();}
 function reiniciarInatividadeTotem(){
   clearTimeout(totemTimer);
   if(!totem||totem.etapa==='inicio')return;
@@ -3891,7 +3905,7 @@ function renderTotem(){
         ${totemCupomHTML(false)}
       </div>`;
   }else if(totem.etapa==='sucesso'){
-    corpo=`<div class="totem-sucesso"><div class="totem-logo">🎩</div>
+    corpo=`<div class="totem-sucesso">${sucessoCheckHTML()}<div class="totem-logo">🎩</div>
       <h1>Pedido recebido${totem.nome?', '+esc(totem.nome.split(' ')[0]):''}!</h1>
       <p>Sua senha de chamada é</p><div class="totem-senha">${esc(totem.senha)}</div>
       <p class="muted">Pedido #${totem.pedidoId} · ${totem.tipo==='local'?'comer no local':'para levar'} ·
@@ -3901,7 +3915,7 @@ function renderTotem(){
   }
   overlayCliente(`<div class="totem-wrap">
     <button class="totem-sair" onclick="sairTotem()" aria-label="Sair do modo totem (admin)">⚙</button>
-    ${corpo}</div>`);
+    ${corpo}</div>`,'totem-'+totem.etapa+(totem.itemSel?'-item':''));
   const ov=document.getElementById('overlay-cliente');
   if(ov)ov.onclick=()=>reiniciarInatividadeTotem();}
 function totemAbrirItem(pid){totem.itemSel=pid;totem.adicionais={};totem.obsItem='';renderTotem();}
@@ -4399,10 +4413,10 @@ function disponiveisSelecionarTodos(){
   pedidosParaRota().forEach(p=>rotaSelPedidos[p.id]=true);render();}
 
 // ---------- monitor TV (sala de espera dos motoboys) ----------
-let tvAberto=false,tvTimer=null,tvProntosConhecidos=null;
+let tvAberto=false,tvTimer=null,tvProntosConhecidos=null,tvConhecidos=null;
 function cfgTV(){return DB.monitorTV;}
 function entrarMonitorTV(){
-  tvAberto=true;tvProntosConhecidos=null;
+  tvAberto=true;tvProntosConhecidos=null;tvConhecidos=null;
   renderMonitorTV();
   clearInterval(tvTimer);
   tvTimer=setInterval(()=>{if(tvAberto)renderMonitorTV();},5000);
@@ -4427,7 +4441,7 @@ function bipTV(){
     o.frequency.value=880;g.gain.value=0.12;
     o.start();g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+0.6);
     o.stop(ctx.currentTime+0.65);}catch(e){}}
-function tvCardHTML(p,coluna){
+function tvCardHTML(p,coluna,anim){
   const cfg=cfgTV(),cm=canalMonitor(p.canal);
   const min=minutosDesde(p.criado);
   const nivel=nivelEspera(min,cfg.alertaMin);
@@ -4435,7 +4449,7 @@ function tvCardHTML(p,coluna){
   const statusTxt={novo:'AGUARDANDO',preparando:'PREPARANDO',pronto:'PRONTO',
     saiu:'SAIU',entregue:'ENTREGUE'}[p.status]||p.status;
   const atraso=avaliarAtraso(p,DB.atrasosCfg,Date.now());
-  return `<article class="tv-card tv-${coluna} ${atraso?'tv-atraso-'+atraso.responsavel:nivel==='critico'?'tv-critico':nivel==='atencao'?'tv-atencao':''}">
+  return `<article class="tv-card tv-${coluna}${anim?' '+anim:''} ${atraso?'tv-atraso-'+atraso.responsavel:nivel==='critico'?'tv-critico':nivel==='atencao'?'tv-atencao':''}">
     <div class="tv-numero">#${numero}</div>
     <div class="tv-canal" style="background:${cm.cor};color:${cm.texto}">${cm.rotulo}
       ${cm.sub&&cm.rotulo==='PEDIDO PRÓPRIO'?'<small>'+esc(cm.sub)+'</small>':''}</div>
@@ -4455,10 +4469,18 @@ function renderMonitorTV(){
   const prontosAgora=new Set(fila.pronto.map(p=>p.id));
   if(tvProntosConhecidos&&cfg.som
     &&[...prontosAgora].some(id=>!tvProntosConhecidos.has(id)))bipTV();
+  const primeiraVez=!tvConhecidos;
+  const animDe=(p,classe)=>{
+    if(primeiraVez)return '';
+    if(classe==='pronto'&&!tvConhecidos.pronto.has(p.id))return 'tv-ficou-pronto';
+    if(!tvConhecidos.todos.has(p.id))return 'tv-novo';
+    return '';};
+  tvConhecidos={pronto:prontosAgora,
+    todos:new Set([...fila.preparando,...fila.pronto,...fila.saiu].map(p=>p.id))};
   tvProntosConhecidos=prontosAgora;
   const col=(titulo,lista,classe)=>`<section class="tv-col ${classe}">
     <header>${titulo}<span>${lista.length}</span></header>
-    <div class="tv-lista">${lista.length?lista.map(p=>tvCardHTML(p,classe)).join('')
+    <div class="tv-lista">${lista.length?lista.map(p=>tvCardHTML(p,classe,animDe(p,classe))).join('')
       :'<div class="tv-vazio">—</div>'}</div></section>`;
   el.innerHTML=`<div class="tv-wrap">
     <header class="tv-topo">

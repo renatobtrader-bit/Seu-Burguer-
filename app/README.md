@@ -490,3 +490,37 @@ entregues, atraso casa x tele por etapa, atrasos consumados e
 relatório por responsável) + fumaça das telas (dashboard, pedidos,
 KDS, rotas, monitor, entregas, configurações, PDV, salão) e do fluxo
 completo de rota (criar → sair → entregar todas → concluída) e da TV.
+
+## Transições e microanimações (v15)
+
+Pedido do Renato em 30/12/2026 ("dá pra melhorar a transição de telas").
+
+- **Troca de tela** com fade + leve deslize e entrada escalonada de
+  cards/listas (dashboard, kanban, mesas, KDS, PDV). A animação roda
+  **só ao trocar de tela** — digitar na busca, filtrar ou atualizar a
+  mesma tela não pisca nem re-anima.
+- **Feedback de toque** em botões, chips, abas, produtos e mesas
+  (leve escala ao pressionar) e elevação ao passar o mouse no desktop.
+- **Abas** (PDV, totem, QR) com indicador dourado que cresce na aba
+  ativa; chips/segmentos com leve "pop" ao selecionar.
+- **Kanban**: card arrastado fica translúcido/inclinado, coluna de
+  destino acende ao passar por cima e o card que muda de coluna (ou
+  pedido novo) ganha destaque dourado pulsante na chegada.
+- **Modal** do item no totem abre com escala/fade; **totem e QR**
+  animam a troca de etapa (Início → Cardápio → Meu pedido → Pagamento;
+  Cardápio → Comanda → Pagar) com itens escalonados.
+- **Sucesso**: check desenhado na tela de pedido recebido do totem e
+  na conta paga pelo QR; senha do totem entra com "pop"; toast de
+  sucesso (ex.: pedido entregue) com ✓ e borda dourada.
+- **Monitor TV**: pedido novo entra deslizando na coluna e, ao ficar
+  pronto, ganha destaque pulsante dourado (junto do bip opcional).
+- Skeleton leve atrás dos gráficos do dashboard enquanto desenham;
+  menu lateral do celular desliza por `transform`.
+- **Performance e acessibilidade**: só `transform`/`opacity`, durações
+  curtas (0,12–0,55 s) e respeito a `prefers-reduced-motion`
+  (quem pede menos movimento no aparelho vê tudo praticamente sem
+  animação). Impressão sem animações.
+
+Testado com fumaça em Node (29 verificações: entrada animada só na
+troca de tela, destaque do kanban, etapas do totem, check de sucesso,
+TV renderizando e todas as telas principais) + `node --check`.

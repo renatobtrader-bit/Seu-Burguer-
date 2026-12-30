@@ -553,3 +553,154 @@ th.ordenavel:hover{color:var(--green-900)}
   padding:8px 12px;font-size:clamp(18px,2vw,30px);color:#fff}
 .tv-atraso-selo-casa{background:#b3261e}
 .tv-atraso-selo-tele{background:#e67e22}
+
+/* ===== v15: transições e microanimações (pedido do Renato, 30/12/2026) =====
+   Só transform/opacity (leve em celular/tablet simples). A entrada anima
+   apenas na troca de tela/etapa — re-render na mesma tela não pisca. */
+:root{--ease:cubic-bezier(.22,.9,.32,1);--dur:.28s}
+
+/* entrada de tela: fade + leve deslize, filhos escalonados */
+@keyframes telaEntra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes sobeEntra{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.content.tela-entrando{animation:telaEntra .32s var(--ease)}
+.content.tela-entrando>*{animation:sobeEntra .38s var(--ease) both}
+.content.tela-entrando>*:nth-child(2){animation-delay:.04s}
+.content.tela-entrando>*:nth-child(3){animation-delay:.08s}
+.content.tela-entrando>*:nth-child(4){animation-delay:.12s}
+.content.tela-entrando>*:nth-child(5){animation-delay:.16s}
+.content.tela-entrando>*:nth-child(n+6){animation-delay:.2s}
+/* cards/listas escalonados dentro da tela que entra */
+.content.tela-entrando .grid>*,.content.tela-entrando .kan-col,
+.content.tela-entrando .mesas-grade2>*,.content.tela-entrando .kds>*,
+.content.tela-entrando .touch-grade>*,.content.tela-entrando .produtos>*,
+.content.tela-entrando .garcom-mesas>*,.content.tela-entrando .ped-lista>*{
+  animation:sobeEntra .4s var(--ease) both}
+.content.tela-entrando .grid>*:nth-child(2),.content.tela-entrando .kan-col:nth-child(2),
+.content.tela-entrando .mesas-grade2>*:nth-child(2),.content.tela-entrando .kds>*:nth-child(2),
+.content.tela-entrando .touch-grade>*:nth-child(2){animation-delay:.05s}
+.content.tela-entrando .grid>*:nth-child(3),.content.tela-entrando .kan-col:nth-child(3),
+.content.tela-entrando .mesas-grade2>*:nth-child(3),.content.tela-entrando .kds>*:nth-child(3),
+.content.tela-entrando .touch-grade>*:nth-child(3){animation-delay:.1s}
+.content.tela-entrando .grid>*:nth-child(4),.content.tela-entrando .kan-col:nth-child(4),
+.content.tela-entrando .mesas-grade2>*:nth-child(4),.content.tela-entrando .kds>*:nth-child(4),
+.content.tela-entrando .touch-grade>*:nth-child(4){animation-delay:.15s}
+.content.tela-entrando .grid>*:nth-child(n+5),.content.tela-entrando .kan-col:nth-child(n+5),
+.content.tela-entrando .mesas-grade2>*:nth-child(n+5),.content.tela-entrando .kds>*:nth-child(n+5),
+.content.tela-entrando .touch-grade>*:nth-child(n+5){animation-delay:.2s}
+
+/* login e shell */
+.login-card{animation:sobeEntra .45s var(--ease) both}
+.shell{animation:telaEntra .35s var(--ease)}
+
+/* feedback de toque em tudo que é clicável */
+.btn,.chip,.icon-btn,.nav button,.segmentos button,.pdv-aba,.touch-cat,
+.cliente-tabs button,.cliente-abas button,.totem-abas button,.forma-btn,
+.tecla,.qty button,.qtde-btn,.quick button,.ped-abas button{
+  transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease),
+    transform .12s var(--ease),opacity var(--dur) var(--ease)}
+.btn:active:not(:disabled),.chip:active,.icon-btn:active,.nav button:active,
+.segmentos button:active,.pdv-aba:active,.touch-cat:active,.forma-btn:active,
+.tecla:active,.qty button:active,.qtde-btn:active,.quick button:active,
+.cliente-tabs button:active,.cliente-abas button:active,.totem-abas button:active,
+.ped-abas button:active{transform:scale(.96)}
+.touch-produto,.totem-produto,.totem-opcao,.produto,.mesa,.mesa2,.ped-card,
+.kds-card,.cliente-item,.parada{
+  transition:transform var(--dur) var(--ease),box-shadow var(--dur) var(--ease),
+    border-color var(--dur) var(--ease),opacity var(--dur) var(--ease)}
+.touch-produto:active,.totem-produto:active,.totem-opcao:active,.mesa:active,
+.mesa2:active:not(:disabled),.cliente-item:active{transform:scale(.98)}
+@media(hover:hover){
+  .ped-card:hover,.produto:hover,.mesa2:hover:not(:disabled),.kds-card:hover{
+    transform:translateY(-2px);box-shadow:0 14px 30px -14px rgba(6,35,26,.35)}
+  .touch-produto:hover,.totem-produto:hover{transform:translateY(-2px)}
+  tbody tr{transition:background-color .18s var(--ease)}
+}
+
+/* abas: indicador dourado que cresce + leve elevação da ativa */
+.pdv-aba,.cliente-abas button{position:relative;overflow:hidden}
+.pdv-aba::after,.cliente-abas button::after{content:"";position:absolute;left:18%;right:18%;
+  bottom:0;height:4px;border-radius:4px 4px 0 0;background:var(--gold);
+  transform:scaleX(0);transition:transform var(--dur) var(--ease)}
+.pdv-aba.ativo::after,.cliente-abas button.ativo::after{transform:scaleX(1)}
+.chip.ativo,.segmentos button.ativo,.touch-cat.ativo,.forma-btn.ativo,
+.cliente-tabs button.ativo,.ped-abas button.ativo{animation:abaPop .25s var(--ease)}
+@keyframes abaPop{0%{transform:scale(.94)}60%{transform:scale(1.03)}100%{transform:scale(1)}}
+.nav button{transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease),transform .12s var(--ease)}
+.nav .count{animation:abaPop .3s var(--ease)}
+.progress>div{transition:width .5s var(--ease)}
+
+/* kanban: arrastar, soltar e card que mudou de coluna */
+.ped-card.arrastando{opacity:.45;transform:rotate(1.5deg) scale(.98)}
+.kan-col{transition:background-color var(--dur) var(--ease),outline-color var(--dur) var(--ease)}
+.kan-col.drop-ativo{background:#f3ecd4}
+.parada.drop-ativo{transition:outline-color var(--dur) var(--ease)}
+@keyframes destaqueCard{0%{transform:scale(.96);box-shadow:0 0 0 0 rgba(201,162,39,.0)}
+  35%{transform:scale(1.025);box-shadow:0 0 0 4px rgba(201,162,39,.75)}
+  100%{transform:scale(1);box-shadow:0 0 0 0 rgba(201,162,39,0)}}
+.ped-card.ped-destaque{animation:destaqueCard 1.15s var(--ease);border-color:var(--gold)}
+
+/* modal/painéis: fundo esmaece, cartão sobe com escala */
+@keyframes fundoEntra{from{opacity:0}to{opacity:1}}
+@keyframes modalEntra{from{opacity:0;transform:translateY(16px) scale(.96)}
+  to{opacity:1;transform:none}}
+.totem-modal{animation:fundoEntra .22s var(--ease)}
+.totem-modal-card{animation:modalEntra .3s var(--ease) both}
+details.cupom-desconto,details.cupom-mesa{transition:box-shadow var(--dur) var(--ease)}
+
+/* totem / QR: overlay e troca de etapa */
+#overlay-cliente.overlay-entrando{animation:fundoEntra .3s var(--ease)}
+.etapa-entrando{animation:telaEntra .34s var(--ease)}
+.etapa-entrando .touch-grade>*,.etapa-entrando .cliente-itens>*,
+.etapa-entrando .totem-opcoes>*,.etapa-entrando .formas-grade>*{
+  animation:sobeEntra .4s var(--ease) both}
+.etapa-entrando .touch-grade>*:nth-child(2),.etapa-entrando .cliente-itens>*:nth-child(2),
+.etapa-entrando .totem-opcoes>*:nth-child(2){animation-delay:.05s}
+.etapa-entrando .touch-grade>*:nth-child(3),.etapa-entrando .cliente-itens>*:nth-child(3){animation-delay:.1s}
+.etapa-entrando .touch-grade>*:nth-child(n+4),.etapa-entrando .cliente-itens>*:nth-child(n+4){animation-delay:.15s}
+.totem-barra,.cliente-barra-fixa{animation:sobeEntra .35s var(--ease) both}
+.totem-senha{animation:senhaPop .55s var(--ease) both}
+@keyframes senhaPop{0%{opacity:0;transform:scale(.7)}60%{transform:scale(1.06)}100%{opacity:1;transform:scale(1)}}
+
+/* sucesso: check desenhado (pedido enviado / pagamento aprovado) */
+.sucesso-check{width:84px;height:84px;margin:0 auto 6px}
+.sucesso-check svg{width:100%;height:100%;fill:none;stroke:var(--ok);
+  stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.totem-sucesso .sucesso-check svg{stroke:#3ddc84}
+.sucesso-check circle{stroke-dasharray:151;stroke-dashoffset:151;
+  animation:desenha .55s var(--ease) forwards}
+.sucesso-check path{stroke-dasharray:36;stroke-dashoffset:36;
+  animation:desenha .4s var(--ease) .4s forwards}
+@keyframes desenha{to{stroke-dashoffset:0}}
+
+/* toast com variante de sucesso */
+.toast{transition:transform .32s var(--ease),opacity .32s var(--ease)}
+.toast.toast-sucesso{background:var(--green-800);box-shadow:0 16px 40px -12px rgba(6,35,26,.55),
+  inset 0 0 0 2px var(--gold)}
+
+/* skeleton leve atrás dos gráficos enquanto desenham */
+.chart-box{border-radius:10px;background:linear-gradient(100deg,#eef0ea 40%,#f7f8f4 50%,#eef0ea 60%);
+  background-size:200% 100%;animation:skeleton 1.4s linear infinite}
+@keyframes skeleton{to{background-position:-200% 0}}
+
+/* monitor TV: pedido novo entra deslizando, pronto ganha destaque */
+@keyframes tvEntra{from{opacity:0;transform:translateX(-26px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes tvPronto{0%{transform:scale(.95)}45%{transform:scale(1.04);
+  box-shadow:0 0 0 8px rgba(201,162,39,.9)}100%{transform:scale(1)}}
+.tv-card.tv-novo{animation:tvEntra .5s var(--ease) both}
+.tv-card.tv-ficou-pronto{animation:tvPronto .9s var(--ease) both}
+.tv-entregue-item{animation:tvEntra .45s var(--ease) both}
+
+/* menu lateral no celular desliza por transform (mais suave que left) */
+@media(max-width:980px){
+  .sidebar{left:0;transform:translateX(-105%);transition:transform .3s var(--ease)}
+  .sidebar.open{left:0;transform:none}
+}
+
+/* respeita quem prefere menos movimento */
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;
+    transition-duration:.01ms!important;scroll-behavior:auto!important}
+  .totem-toque,.tv-card.tv-critico,.tv-card.tv-atraso-casa{animation:none!important}
+}
+@media print{*,*::before,*::after{animation:none!important;transition:none!important}}

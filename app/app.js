@@ -128,13 +128,13 @@ const CANAIS_BASE = ['Balcão','Cardápio Digital','WhatsApp']; // preço própr
 // Preço por canal (decisão do Renato, 29/12/2026): devido à porcentagem dos
 // apps de delivery, o preço no balcão é diferente do preço nos apps.
 // acrescimo = % sobre o preço base; comissao = % do app sobre a venda.
-// Comissão padrão 0% de propósito: preencher com a taxa real do contrato
-// de cada app (não inventamos taxa oficial). Acréscimos de 99Food/Keeta
-// são sugestão da demonstração, editáveis em Preços por canal.
+// Renato (29/12/2026): considerar 25% nos apps de delivery — acréscimo e
+// comissão padrão de 25% em iFood, 99Food e Keeta, editáveis por canal em
+// Preços por canal (ajustar se o contrato de cada app tiver taxa diferente).
 function canaisCfgPadrao(){return {
   'Balcão':{acrescimo:0,comissao:0},'Cardápio Digital':{acrescimo:0,comissao:0},
-  'WhatsApp':{acrescimo:0,comissao:0},'iFood':{acrescimo:25,comissao:0},
-  '99Food':{acrescimo:20,comissao:0},'Keeta':{acrescimo:20,comissao:0}};}
+  'WhatsApp':{acrescimo:0,comissao:0},'iFood':{acrescimo:25,comissao:25},
+  '99Food':{acrescimo:25,comissao:25},'Keeta':{acrescimo:25,comissao:25}};}
 function precosCanalPadrao(){
   const pc={};
   Object.entries(IFOOD_IMPORT.precos).forEach(([id,preco])=>pc[id]={iFood:preco});
@@ -180,6 +180,9 @@ if(!DB||!DB.config){DB=seed();aplicarItensIfood();salvar();}else{seq=DB.seq||100
   DB.movimentacoes=DB.movimentacoes||[];DB.precos=DB.precos||{};DB.fichas=DB.fichas||{};DB.origens=DB.origens||{};
   DB.canaisCfg=DB.canaisCfg||canaisCfgPadrao();
   CANAIS.forEach(c=>{DB.canaisCfg[c]={acrescimo:0,comissao:0,...(DB.canaisCfg[c]||{})};});
+  ['iFood','99Food','Keeta'].forEach(c=>{
+    if(!DB.canaisCfg[c].comissao)DB.canaisCfg[c].comissao=25;
+    if(DB.canaisCfg[c].acrescimo===20)DB.canaisCfg[c].acrescimo=25;});
   DB.precosCanal=DB.precosCanal||precosCanalPadrao();
   // migração v4->v5: preço do iFood que sobrescrevia o base volta para a coluna iFood
   if(DB.ifood&&DB.ifood.aplicado){aplicarItensIfood();
@@ -202,7 +205,7 @@ function precoCanal(p,canal){
   return Math.round(precoDe(p)*(1+(cfgCanal(canal).acrescimo||0)/100)*100)/100;}
 const precoManualCanal=(p,canal)=>DB.precosCanal?.[p.id]?.[canal]!=null;
 const comissaoCanal=c=>cfgCanal(c).comissao||0;
-// receita líquida de um pedido após a comissão do app (0% até preencher a taxa real)
+// receita líquida de um pedido após a comissão do app (padrão 25%, editável)
 const comissaoPedido=p=>Math.round(p.total*comissaoCanal(p.canal))/100;
 const liquidoPedido=p=>p.total-comissaoPedido(p);
 const precoItemPedido=(p,i)=>i.precoUnit??precoCanal(prod(i.pid),p.canal);
@@ -646,7 +649,7 @@ function telaPrecos(){
       onchange="editarCanalCfg('${canal}','acrescimo',this.value)" aria-label="Acréscimo ${canal}"></label>
     <label>Comissão do app sobre a venda (%)<input type="number" step="0.5" min="0" max="90" value="${c.comissao}"
       onchange="editarCanalCfg('${canal}','comissao',this.value)" aria-label="Comissão ${canal}"></label>
-    <p class="small muted">${app?'Canal próprio: sem taxa de app.':'Preencha a comissão com a taxa real do seu contrato — começa em 0% de propósito, sem taxa inventada.'}</p>
+    <p class="small muted">${app?'Canal próprio: sem taxa de app.':'Padrão de 25% informado pelo Renato — edite se o contrato deste app tiver taxa diferente.'}</p>
     <p style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn btn-sm" onclick="aplicarAcrescimoCanal('${canal}')">Aplicar acréscimo a todos os itens</button>
       <button class="btn btn-sm" onclick="limparPrecosCanal('${canal}')">Limpar preços manuais</button></p></div>`;};
@@ -756,7 +759,7 @@ function telaCustos(){
           <span class="small">vendas ${fmt(f)} · comissão −${fmt(com)} · líquido ${fmt(liq)} · custo ${fmt(cu)} ·
           <strong>CMV ${f?pct(cu/f*100):'—'}</strong> · <strong>CMV líquido ${liq>0?pct(cu/liq*100):'—'}</strong> ·
           margem ${fmt(liq-cu)}</span></div>`;}).join('')}
-      <p class="small muted"><strong>CMV</strong> = custo ÷ vendas do canal. <strong>CMV líquido</strong> = custo ÷ (vendas − comissão do app) — é o que sobra de verdade depois da porcentagem do app. Comissão começa em 0%: preencha a taxa real do seu contrato em <a href="#" onclick="ir('precos');return false">Preços por canal</a>.</p>
+      <p class="small muted"><strong>CMV</strong> = custo ÷ vendas do canal. <strong>CMV líquido</strong> = custo ÷ (vendas − comissão do app) — é o que sobra de verdade depois da porcentagem do app. Comissão padrão de 25% nos apps (informada pelo Renato), editável em <a href="#" onclick="ir('precos');return false">Preços por canal</a>.</p>
     </div>
   </div>`;
   if(typeof Chart!=='undefined'){
@@ -869,7 +872,7 @@ function telaFinanceiro(){
     <div class="card"><h3>Mais vendidos</h3>
       ${top.map(([id,qt])=>`<div class="linha"><span>${prod(id).nome}</span><strong>${qt} un</strong></div>`).join('')||'<p class="muted">Sem vendas.</p>'}</div>
   </div>
-  <p class="small muted" style="margin-top:14px">CMV = custo dos itens vendidos ÷ faturamento. Detalhe por prato e por canal em Custos & CMV. Comissões usam a taxa configurada em Preços por canal (0% até preencher a taxa real do contrato). Fluxo de caixa e conciliação entram com o backend (ver plano de integrações).</p>`;
+  <p class="small muted" style="margin-top:14px">CMV = custo dos itens vendidos ÷ faturamento. Detalhe por prato e por canal em Custos & CMV. Comissões usam a taxa configurada em Preços por canal (padrão 25% nos apps, editável por canal). Fluxo de caixa e conciliação entram com o backend (ver plano de integrações).</p>`;
   if(typeof Chart!=='undefined'){
     const cores={'Balcão':'#68736c','Cardápio Digital':'#c9a227','WhatsApp':'#128c4a','iFood':'#c81e1e','99Food':'#e0a800','Keeta':'#0d7a43'};
     charts.push(new Chart(document.getElementById('fin-canais'),{type:'bar',

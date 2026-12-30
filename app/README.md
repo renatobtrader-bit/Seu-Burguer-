@@ -106,10 +106,9 @@ o preço no balcão é diferente do preço nos apps.**
 - Por canal: **acréscimo %** sobre a base (fórmula automática) com botão
   **"Aplicar acréscimo a todos os itens"** (grava item a item) e **"Limpar
   preços manuais"** (volta à fórmula). Preço manual/importado (●) vale sobre
-  a fórmula. Acréscimos iniciais da demo: iFood +25%, 99Food/Keeta +20%
-  (sugestão editável).
-- **Comissão % do app** editável por canal, **0% por padrão** — preencher com
-  a taxa real do contrato de cada app (nenhuma taxa oficial inventada).
+  a fórmula. Acréscimo padrão de 25% nos três apps (Renato, 29/12/2026), editável.
+- **Comissão % do app** editável por canal, **25% por padrão** nos apps
+  (informado pelo Renato; ajustar se o contrato de cada app diferir).
 - Uso: **PDV** cobra preço balcão; **cardápio digital** cobra preço próprio;
   pedidos simulados de iFood/99Food/Keeta usam o preço do canal; o preço
   unitário fica gravado no pedido. **Comanda** e detalhe mostram canal,
@@ -123,3 +122,11 @@ o preço no balcão é diferente do preço nos apps.**
 - **Importação do iFood** agora alimenta **só a coluna iFood**, sem
   sobrescrever o preço balcão. Exemplo: **Seu Clássico R$ 20 no balcão ·
   R$ 25 no iFood** (Monstro R$ 45 · R$ 47).
+- **Atualização do Renato (29/12/2026): considerar 25% nos apps.**
+  Acréscimo e comissão padrão de **25%** em iFood, 99Food e Keeta (campos
+  editáveis por canal). No CMV por canal, os 25% de comissão são descontados
+  da venda do app: **CMV líquido = custo ÷ (preço do canal × 0,75)** e margem
+  líquida = preço × 0,75 − custo. Exemplo Seu Clássico no iFood: preço
+  R$ 25,00 · comissão R$ 6,25 · líquido R$ 18,75 · custo R$ 7,11 · margem
+  líquida R$ 11,64 · CMV líquido 37,9% (no balcão: R$ 20,00, margem
+  R$ 12,89, CMV 35,5%).

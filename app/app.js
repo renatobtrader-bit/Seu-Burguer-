@@ -135,6 +135,8 @@ function canaisCfgPadrao(){return {
   'Balcão':{acrescimo:0,comissao:0},'Cardápio Digital':{acrescimo:0,comissao:0},
   'WhatsApp':{acrescimo:0,comissao:0},'Totem':{acrescimo:0,comissao:0},'Mesa QR':{acrescimo:0,comissao:0},'iFood':{acrescimo:25,comissao:25},
   '99Food':{acrescimo:25,comissao:25},'Keeta':{acrescimo:25,comissao:25}};}
+function monitorTVPadrao(){return {canais:{'Balcão':true,'Cardápio Digital':true,'WhatsApp':true,'Totem':true,'Mesa QR':true,'iFood':true,'99Food':true,'Keeta':true},
+  mostrarNome:true,som:true,pin:'1234',minutosEntregue:10,alertaMin:15};}
 function precosCanalPadrao(){
   const pc={};
   Object.entries(IFOOD_IMPORT.precos).forEach(([id,preco])=>pc[id]={iFood:preco});
@@ -282,6 +284,9 @@ function seed(){
     mk('WhatsApp','Juliana T. (demo)',[['veg',1],['batata300',1]],'Cartão na entrega','entregue','delivery',140),
     mk('99Food','Rafael D. (demo)',[['crocante',1],['monster',1]],'Pago online (99Food)','entregue','delivery',180),
     mk('Balcão','Balcão (demo)',[['classico',1]],'Dinheiro','cancelado','retirada',55),
+    mk('Cardápio Digital','Juliana T. (demo)',[['queridinho',1],['batata150',1]],'Pix','pronto','delivery',22),
+    mk('WhatsApp','Maria S. (demo)',[['combo-barato',1]],'Dinheiro na entrega','pronto','delivery',16),
+    mk('99Food','Rafael D. (demo)',[['crocante',1],['refri-lata',1]],'Pago online (99Food)','pronto','delivery',11),
     mk('iFood','Maria S. (demo)',[['leve',1],['refri-lata',1]],'Pago online (iFood)','entregue','delivery',1500),
   ];
   const config={lojaAberta:true,delivery:true,retirada:true,balcao:true,taxaEntrega:0,tempoPreparo:25,
@@ -294,6 +299,21 @@ function seed(){
     p.pagamentos=[{forma:p.pagamento,valor:p.total}];p.motoboyId=null;p.taxaEntrega=0;
     p.clienteId=vinculoSeed[p.cliente]||null;p.pontosGanhos=0;p.pontosUsados=0;
     p.numeroCanal=['iFood','99Food','Keeta'].includes(p.canal)?p.id+4000:null;
+    p.endereco={'Maria S. (demo)':'Rua Exemplo, 100 — Centro (demo)','Carlos M. (demo)':'Av. Exemplo, 250 — Centro (demo)',
+      'Juliana T. (demo)':'Rua Exemplo, 77 — Centro (demo)','João P. (demo)':'Rua das Flores, 480 — Camobi (demo)',
+      'Ana L. (demo)':'Av. Presidente Vargas, 1200 — Centro (demo)','Pedro H. (demo)':'Rua do Acampamento, 900 — Centro (demo)',
+      'Rafael D. (demo)':'Rua Serafim Valandro, 300 — Centro (demo)'}[p.cliente]||'';
+    p.telefone={'Maria S. (demo)':'55999990003','Carlos M. (demo)':'55999990004',
+      'Juliana T. (demo)':'55999990006','Fernanda R. (demo)':'55999990005'}[p.cliente]||'';
+    // pagamento na entrega ainda não foi recebido: a cobrar na porta
+    if(/na entrega/i.test(p.pagamento))p.pagamentos=[];
+    p.aceitoEm=['preparando','pronto','saiu','entregue'].includes(p.status)
+      ?new Date(new Date(p.criado).getTime()+3*60000).toISOString():null;
+    p.prontoEm=['pronto','saiu','entregue'].includes(p.status)
+      ?new Date(new Date(p.criado).getTime()+18*60000).toISOString():null;
+    if(p.status==='pronto')p.prontoEm=new Date(Date.now()-5*60000).toISOString();
+    p.saiuEm=p.status==='saiu'?new Date(Date.now()-15*60000).toISOString():null;
+    p.entregueEm=p.status==='entregue'?new Date(new Date(p.criado).getTime()+40*60000).toISOString():null;
     p.entregaParceira=['iFood','99Food','Keeta'].includes(p.canal)&&p.tipo==='delivery';});
   const emDias=d=>new Date(Date.now()+d*86400000).toISOString().slice(0,10);
   const motoboys=[
@@ -337,7 +357,7 @@ function seed(){
     {id:'gar-3',nome:'Diego (demo)',codigo:'G3',pin:'3333',ativo:false,comissaoPct:8}];
   const caixas=[novoCaixaObj({id:'caixa-'+(++seq),nome:'CAIXA 01',responsavel:'Renato (demo)',
     fundo:100,formaFundo:'Dinheiro',data:new Date(Date.now()-5*3600000).toISOString()})];
-  return {insumos,produtosEstoque:{},importacoes:[],pedidos,seq,config,mesas:{total:12},garcons,comandas:[],mesasReservas:{},caixas,totem:{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'},mesaQR:{ativo:true,desativadas:{},codigos:{}},
+  return {insumos,produtosEstoque:{},importacoes:[],pedidos,seq,config,mesas:{total:12},garcons,comandas:[],mesasReservas:{},caixas,rotas:[],monitorTV:monitorTVPadrao(),atrasosCfg:atrasosCfgPadrao(),totem:{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'},mesaQR:{ativo:true,desativadas:{},codigos:{}},
     automacao:{aceitarAutomatico:false,imprimirAoAceitar:true,avisarAtraso:true},
     notasLote:{emitirAoEntregar:false,serie:'1'},movimentacoes,precos:{},fichas:{},origens:{},canaisCfg,precosCanal,motoboys,contas,cupons,clientes,fidelidade,ifood:{aplicado:true,data:IFOOD_IMPORT.data,pedidoMinimo:IFOOD_IMPORT.pedidoMinimo}};
 }
@@ -353,6 +373,15 @@ if(!DB||!DB.config){DB=seed();aplicarItensIfood();salvar();}else{seq=DB.seq||100
   if(DB.config.taxaServicoPadrao==null)DB.config.taxaServicoPadrao=10;
   DB.totem=DB.totem||{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'};
   DB.mesaQR=DB.mesaQR||{ativo:true,desativadas:{},codigos:{}};
+  DB.rotas=DB.rotas||[];DB.monitorTV=DB.monitorTV||monitorTVPadrao();
+  DB.atrasosCfg={...atrasosCfgPadrao(),...(DB.atrasosCfg||{})};
+  DB.monitorTV.canais=DB.monitorTV.canais||monitorTVPadrao().canais;
+  DB.pedidos.forEach(p=>{if(p.endereco===undefined)p.endereco='';
+    if(p.telefone===undefined)p.telefone='';
+    if(p.aceitoEm===undefined)p.aceitoEm=['preparando','pronto','saiu','entregue'].includes(p.status)?p.criado:null;
+    if(p.prontoEm===undefined)p.prontoEm=p.status==='pronto'?p.criado:null;
+    if(p.saiuEm===undefined)p.saiuEm=p.status==='saiu'?p.criado:null;
+    if(p.entregueEm===undefined)p.entregueEm=p.status==='entregue'?p.criado:null;});
   DB.mesaQR.desativadas=DB.mesaQR.desativadas||{};DB.mesaQR.codigos=DB.mesaQR.codigos||{};
   ['Totem','Mesa QR'].forEach(c=>{if(DB.config.canais[c]==null)DB.config.canais[c]=true;});
   DB.pedidos.forEach(p=>{if(p.numeroCanal===undefined)p.numeroCanal=['iFood','99Food','Keeta'].includes(p.canal)?p.id+4000:null;
@@ -528,7 +557,9 @@ function novoPedido(canal,cliente,itens,pagamento,tipo,obs='',opts={}){
     clienteId:cliPedido?cliPedido.id:null,numeroCompra:cliPedido?proximaCompra(cliPedido):null,
     canalClienteId:opts.canalClienteId||null,
     pontosGanhos:0,pontosUsados:opts.pontosUsados||0,
-    custo:itens.reduce((s,i)=>s+custoPrato(prod(i.pid))*i.q,0)};
+    custo:itens.reduce((s,i)=>s+custoPrato(prod(i.pid))*i.q,0),
+    endereco:opts.endereco||'',telefone:opts.telefone||'',
+    aceitoEm:null,prontoEm:null,saiuEm:null,entregueEm:null,atrasos:[]};
   DB.pedidos.unshift(p);const faltas=baixarInsumos(itens,p.id);
   // fiado vira conta a receber
   pagamentos.filter(x=>x.forma==='Fiado / a receber').forEach(x=>{
@@ -560,6 +591,8 @@ const ICONS={
   salao:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   garcom:'<circle cx="12" cy="8" r="3.5"/><path d="M5 21c.8-3.8 3.6-5.5 7-5.5s6.2 1.7 7 5.5"/>',
   garcons:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 15.2c2.6.2 4.7 1.7 5.5 4.8"/>',
+  rotas:'<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M6 16.5v-4a3 3 0 0 1 3-3h6a3 3 0 0 0 3-3"/>',
+  monitor:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
   entregas:'<circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M5.5 17.5 9 9h4l2.5 8.5M9 9H6.5M13 9l3-4h3"/>',
   promocoes:'<path d="M3 9V4a1 1 0 0 1 1-1h5l11 11-6 6L3 9Z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
   fidelidade:'<path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6C19 16.4 12 21 12 21Z"/>',
@@ -569,7 +602,7 @@ const ICONS={
 };
 const ico=(n,s=18)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||''}</svg>`;
 const NAV=[
-  ['Operação',[['dashboard','Dashboard'],['pedidos','Pedidos'],['kds','Cozinha · KDS'],['salao','Salão · Mesas'],['garcom','Garçom'],['garcons','Garçons'],['pdv','Caixa / PDV'],['entregas','Entregas · Motoboys']]],
+  ['Operação',[['dashboard','Dashboard'],['pedidos','Pedidos'],['kds','Cozinha · KDS'],['salao','Salão · Mesas'],['garcom','Garçom'],['garcons','Garçons'],['pdv','Caixa / PDV'],['entregas','Entregas · Motoboys'],['rotas','Rotas de entrega'],['monitor','Monitor TV']]],
   ['Vendas',[['cardapio','Cardápio Digital'],['clientes','Clientes'],['promocoes','Promoções e cupons'],['fidelidade','Fidelidade'],['bot','Bot WhatsApp']]],
   ['Gestão',[['estoque','Estoque'],['insumos','Insumos'],['importacao','Importação em massa'],['precos','Preços por canal'],['custos','Custos & CMV'],['contas','Contas a pagar/receber'],['financeiro','Financeiro'],['config','Configurações']]],
 ];
@@ -622,7 +655,7 @@ function render(){
   const novos=DB.pedidos.filter(p=>p.status==='novo').length;
   const b=document.getElementById('badge-novos');if(b){b.textContent=novos;b.style.display=novos?'grid':'none';}
   document.getElementById('store-status-text').textContent=DB.config.lojaAberta?'Loja aberta · delivery':'Loja fechada';
-  ({dashboard:telaDashboard,pedidos:telaPedidos,kds:telaKDS,pdv:telaPDV,entregas:telaEntregas,cardapio:telaCardapio,
+  ({dashboard:telaDashboard,pedidos:telaPedidos,kds:telaKDS,pdv:telaPDV,entregas:telaEntregas,rotas:telaRotas,monitor:telaMonitor,cardapio:telaCardapio,
     salao:telaSalao,garcom:telaGarcom,garcons:telaGarcons,clientes:telaClientes,promocoes:telaPromocoes,fidelidade:telaFidelidade,estoque:telaEstoque,insumos:telaInsumos,importacao:telaImportacao,precos:telaPrecos,
     custos:telaCustos,contas:telaContas,financeiro:telaFinanceiro,bot:telaBot,config:telaConfig}[tela])();
 }
@@ -704,7 +737,7 @@ function cardPedido(p){
     ${p.entregaParceira&&!['entregue','cancelado'].includes(p.status)?'<div class="ped-parceira">ENTREGA PARCEIRA</div>':''}
     <div class="ped-topo">${canalBadge(p.canal)}<span class="ped-data">${dataHoraCurta(p.criado)}</span></div>
     <div class="ped-num">${p.numeroCanal?'#'+p.numeroCanal+' <span class="muted">Interno #'+p.id+'</span>':'#'+p.id}</div>
-    <div class="ped-cliente">${esc(p.cliente)} ${tipoSelo(p)}</div>
+    <div class="ped-cliente">${esc(p.cliente)} ${tipoSelo(p)} ${seloAtraso(p)}</div>
     <div class="ped-itens">${p.itens.map(i=>i.q+'x '+esc(prod(i.pid).nome)).join(' · ')}</div>
     ${cli&&cli.telefone?'<div class="small muted">'+esc(cli.telefone)+'</div>':''}
     ${p.garcomNome?'<div class="small muted">Garçom: '+esc(p.garcomNome)+(p.mesa?' · Mesa '+p.mesa:'')+'</div>':''}
@@ -818,6 +851,7 @@ function detalhePedido(id){
   return `<div class="card" style="margin-top:16px">
   <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center">
     <h2 style="margin:0">Pedido #${p.id}</h2><span>${canalBadge(p.canal)} ${statusBadge(p.status)}</span></div>
+  <p style="margin-top:10px">${seloAtraso(p,true)}</p>
   <p class="muted" style="margin-top:10px"><strong>Cliente:</strong> ${esc(p.cliente)} ${seloCompra(p,true)} · <strong>Tipo:</strong> ${p.tipo}
     · <strong>Pagamento:</strong> ${esc(p.pagamento)}${p.garcomNome?' · <strong>Garçom:</strong> '+esc(p.garcomNome)+(p.mesa?' · <strong>Mesa:</strong> '+p.mesa:''):''} · <strong>Recebido:</strong> ${hora(p.criado)} (há ${minutosDesde(p.criado)} min)</p>
   ${(()=>{const cli=p.clienteId?clientePorId(p.clienteId):null;if(!cli)return '';
@@ -855,7 +889,16 @@ function detalhePedido(id){
 function mudarStatus(id,st){const p=DB.pedidos.find(x=>x.id===id);
   if(st==='cancelado'&&p.status!=='cancelado'){estornarInsumos(p);
     estornarPagamentosNoCaixa(p.pagamentos,'Cancelamento',{pedidoId:p.id,motivo:'Estorno cancelamento pedido #'+p.id});}
-  p.status=st;salvar();toast(`Pedido #${id} agora está: ${st}`);render();}
+  p.status=st;
+  if(st==='preparando'&&!p.aceitoEm)p.aceitoEm=agora();
+  if(st==='pronto')p.prontoEm=agora();
+  registrarAtrasosPedido(p);
+  if(st==='saiu')p.saiuEm=agora();
+  if(st==='entregue'){p.entregueEm=agora();
+    (DB.rotas||[]).forEach(r=>r.paradas.forEach(par=>{
+      if(par.pedidoId===id&&par.status==='pendente'){par.status='entregue';par.entregueEm=agora();}
+      finalizarRotaSeCompleta(r);}));}
+  salvar();toast(`Pedido #${id} agora está: ${st}`);render();}
 function simularPedido(){
   const canais=['iFood','99Food','Keeta','WhatsApp'].filter(c=>DB.config.canais[c]);
   const canal=canais[Math.floor(Math.random()*canais.length)]||'iFood';
@@ -870,8 +913,11 @@ function simularPedido(){
   }else{
     const nomes=['Beatriz','Thiago','Camila','Rodrigo','Larissa','Felipe'];
     const nome=nomes[Math.floor(Math.random()*nomes.length)]+' (demo)';
+    const ends=['Rua Exemplo, 100 — Centro (demo)','Rua das Flores, 480 — Camobi (demo)',
+      'Av. Presidente Vargas, 1200 — Centro (demo)','Rua Serafim Valandro, 300 — Centro (demo)'];
     pedido=novoPedido(canal,nome,itens,'Pago online ('+canal+')','delivery','',
-      {canalClienteId:canal.toLowerCase()+'-demo-'+(++seq)}).pedido;
+      {canalClienteId:canal.toLowerCase()+'-demo-'+(++seq),
+       endereco:ends[Math.floor(Math.random()*ends.length)]}).pedido;
   }
   pedidoAberto=pedido.id;if(tela!=='pedidos')tela='pedidos';montarMenu();render();
   toast(`Novo pedido #${pedido.id} pelo ${canal} — ${rotuloCompra(pedido.numeroCompra||1)} (simulação)`);
@@ -901,12 +947,12 @@ function telaKDS(){
   app().innerHTML=head('Cozinha · KDS','Tela de produção — pedidos novos e em preparo, do mais antigo ao mais novo',
     `<button class="btn" onclick="render()">Atualizar</button>`)
   +(fila.length?`<div class="kds">${fila.map(p=>{
-      const min=minutosDesde(p.criado),atrasado=min>DB.config.tempoPreparo;
+      const min=minutosDesde(p.criado),atrasado=!!avaliarAtraso(p,DB.atrasosCfg,Date.now());
       const prox=p.status==='novo'?'preparando':'pronto';
       return `<article class="kds-card ${atrasado?'atrasado':''}">
         <div style="display:flex;justify-content:space-between;align-items:center">
           <h3>#${p.id}</h3><span class="timer">${min} min</span></div>
-        <p style="margin:2px 0 10px">${canalBadge(p.canal)} ${statusBadge(p.status)} <span class="small">${esc(p.cliente)} · ${p.tipo}</span> ${seloCompra(p)}</p>
+        <p style="margin:2px 0 10px">${canalBadge(p.canal)} ${statusBadge(p.status)} <span class="small">${esc(p.cliente)} · ${p.tipo}</span> ${seloCompra(p)} ${seloAtraso(p)}</p>
         ${p.itens.map(i=>`<div class="kds-item">${i.q}x ${prod(i.pid).nome}${i.obs?' <span class="kds-obs">'+esc(i.obs)+'</span>':''}</div>`).join('')}
         ${p.garcomNome?'<div class="small muted">Garçom: '+esc(p.garcomNome)+(p.mesa?' · Mesa '+p.mesa:'')+'</div>':''}
         ${p.obs?`<div class="kds-obs">OBS: ${esc(p.obs)}</div>`:''}
@@ -2337,6 +2383,13 @@ function telaConfig(){
       <label>PIN do admin p/ sair do totem (demo)<input value="${esc(DB.totem.pinAdmin)}" onchange="DB.totem.pinAdmin=this.value;salvar();toast('PIN do totem salvo')"></label>
     </div>
     <p style="margin-top:12px"><button class="btn btn-gold" onclick="entrarTotem()">Entrar no modo totem</button></p>
+  </div>
+  <div class="card" style="margin-top:16px"><h3>Rotas e monitor TV</h3>
+    <p class="small muted">Rotas de entrega por motoboy (paradas, acerto, Google Maps) e tela de
+    monitor para a sala de espera dos motoboys, com os pedidos saindo em ordem.</p>
+    <p style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn" onclick="ir('rotas')">Rotas de entrega</button>
+      <button class="btn btn-gold" onclick="entrarMonitorTV()">Abrir monitor TV</button></p>
   </div>
   <div class="card" style="margin-top:16px"><h3>Dados da loja</h3>
     <div class="linha"><span>Nome</span><strong>Seu Burguer</strong></div>
@@ -3908,6 +3961,576 @@ function totemFinalizar(forma){
   imprimirComanda(pedido.id);
   clearTimeout(totemTimer);
   totemTimer=setTimeout(()=>{if(totem&&totem.etapa==='sucesso')entrarTotem();},30000);}
+
+
+
+// ---------- atrasos: da casa x do tele (v14) ----------
+// Complemento do Renato (30/12/2026): diferenciar se o atraso é DA CASA
+// (aceite/produção além do tempo prometido) ou DO TELE (pedido pronto
+// esperando motoboy ou motoboy demorando na rota), com tempos-alvo por
+// etapa, selos distintos e relatório por responsável.
+// === lógica pura: atrasos casa x tele (testada em Node) ===
+function atrasosCfgPadrao(){return {aceiteMin:5,producaoMin:25,esperaTeleMin:10,entregaMin:35};}
+const _minEntre=(a,b)=>Math.max(0,Math.round(((typeof b==='number'?b:new Date(b).getTime())-new Date(a).getTime())/60000));
+// atraso atual do pedido (etapa em andamento), ou null se dentro do alvo
+function avaliarAtraso(p,cfg,agoraMs){
+  cfg={...atrasosCfgPadrao(),...(cfg||{})};
+  if(!p||['entregue','cancelado'].includes(p.status))return null;
+  let etapa,responsavel,desde,alvo;
+  if(p.status==='novo'){etapa='aceite';responsavel='casa';desde=p.criado;alvo=cfg.aceiteMin;}
+  else if(p.status==='preparando'){etapa='produção';responsavel='casa';
+    desde=p.aceitoEm||p.criado;alvo=cfg.producaoMin;}
+  else if(p.status==='pronto'&&p.tipo==='delivery'){etapa='espera do tele';
+    responsavel='tele';desde=p.prontoEm||p.criado;alvo=cfg.esperaTeleMin;}
+  else if(p.status==='saiu'){etapa='entrega';responsavel='tele';
+    desde=p.saiuEm||p.criado;alvo=cfg.entregaMin;}
+  else return null; // pronto p/ retirada/balcão: espera do cliente, sem culpado
+  const decorrido=_minEntre(desde,agoraMs);
+  const atraso=decorrido-alvo;
+  if(atraso<=0)return null;
+  return {responsavel,etapa,minutosAtraso:atraso,decorrido,alvo,
+    rotulo:(responsavel==='casa'?'ATRASO DA CASA':'ATRASO DO TELE')+' +'+atraso+' min'};}
+// atrasos já consumados nas etapas concluídas (para registro/relatório)
+function atrasosConsumados(p,cfg){
+  cfg={...atrasosCfgPadrao(),...(cfg||{})};
+  const out=[];const t=iso=>iso?new Date(iso).getTime():null;
+  const checa=(etapa,responsavel,de,ate,alvo)=>{
+    if(!de||!ate)return;const d=_minEntre(de,ate);
+    if(d>alvo)out.push({etapa,responsavel,minutos:d-alvo,decorrido:d,alvo});};
+  checa('aceite','casa',p.criado,p.aceitoEm,cfg.aceiteMin);
+  checa('produção','casa',p.aceitoEm||p.criado,p.prontoEm,cfg.producaoMin);
+  if(p.tipo==='delivery')checa('espera do tele','tele',p.prontoEm,p.saiuEm,cfg.esperaTeleMin);
+  checa('entrega','tele',p.saiuEm,p.entregueEm,cfg.entregaMin);
+  return out;}
+// relatório: casa x tele (consumados + em andamento), por motoboy
+function relatorioAtrasos(pedidos,cfg,agoraMs,motoboysPorId){
+  const rel={casa:{pedidos:0,ocorrencias:0,minutos:0},
+    tele:{pedidos:0,ocorrencias:0,minutos:0},porMotoboy:{},lista:[]};
+  (pedidos||[]).filter(p=>p.status!=='cancelado').forEach(p=>{
+    const itens=[...atrasosConsumados(p,cfg)];
+    const atual=avaliarAtraso(p,cfg,agoraMs);
+    if(atual)itens.push({etapa:atual.etapa,responsavel:atual.responsavel,
+      minutos:atual.minutosAtraso,emAndamento:true});
+    if(!itens.length)return;
+    const resp=new Set(itens.map(i=>i.responsavel));
+    resp.forEach(r=>rel[r].pedidos++);
+    itens.forEach(i=>{rel[i.responsavel].ocorrencias++;
+      rel[i.responsavel].minutos+=i.minutos;
+      rel.lista.push({pedidoId:p.id,cliente:p.cliente,canal:p.canal,
+        motoboyId:p.motoboyId||null,...i});});
+    if(resp.has('tele')){
+      const nome=(motoboysPorId&&p.motoboyId&&motoboysPorId[p.motoboyId])
+        ?motoboysPorId[p.motoboyId].nome:'Sem motoboy / entrega parceira';
+      const m=rel.porMotoboy[nome]=rel.porMotoboy[nome]||{pedidos:0,minutos:0};
+      m.pedidos++;m.minutos+=itens.filter(i=>i.responsavel==='tele')
+        .reduce((s,i)=>s+i.minutos,0);}});
+  rel.lista.sort((a,b)=>b.minutos-a.minutos);
+  return rel;}
+// === fim lógica pura atrasos ===
+function seloAtraso(p,grande=false){
+  const a=avaliarAtraso(p,DB.atrasosCfg,Date.now());
+  if(!a)return '';
+  return `<span class="selo-atraso atraso-${a.responsavel}${grande?' selo-atraso-grande':''}"
+    title="${a.etapa}: ${a.decorrido} min (alvo ${a.alvo} min)">⏰ ${a.rotulo}</span>`;}
+function registrarAtrasosPedido(p){
+  p.atrasos=atrasosConsumados(p,DB.atrasosCfg);}
+function atrasosConfigHTML(){
+  const c=DB.atrasosCfg;
+  const campo=(key,label)=>`<label>${label} (min)
+    <input type="number" min="1" max="240" value="${c[key]}"
+      onchange="DB.atrasosCfg.${key}=Math.max(1,+this.value||${c[key]});salvar();render()"></label>`;
+  return `<div class="form-grid">
+    ${campo('aceiteMin','Alvo de aceite (casa)')}
+    ${campo('producaoMin','Alvo de produção (casa)')}
+    ${campo('esperaTeleMin','Alvo de espera do tele (pronto → saiu)')}
+    ${campo('entregaMin','Alvo de entrega na rota (tele)')}
+  </div>
+  <p class="small muted">Passou do alvo no aceite/produção = <strong style="color:#b3261e">ATRASO DA CASA</strong> (vermelho).
+  Pronto esperando motoboy ou demorando na rota = <strong style="color:#d35400">ATRASO DO TELE</strong> (laranja).</p>`;}
+function relatorioAtrasosHTML(){
+  const hojePedidos=DB.pedidos.filter(p=>noPeriodo(p.criado,'hoje',Date.now()));
+  const rel=relatorioAtrasos(hojePedidos,DB.atrasosCfg,Date.now(),
+    Object.fromEntries(DB.motoboys.map(m=>[m.id,m])));
+  return `<div class="grid">
+    ${kpiCard('<span style="color:#b3261e">'+rel.casa.pedidos+'</span>',
+      'Pedidos com atraso DA CASA hoje · '+rel.casa.minutos+' min no total')}
+    ${kpiCard('<span style="color:#d35400">'+rel.tele.pedidos+'</span>',
+      'Pedidos com atraso DO TELE hoje · '+rel.tele.minutos+' min no total')}
+  </div>
+  ${Object.keys(rel.porMotoboy).length?`<div class="table-wrap" style="margin-top:12px"><table>
+    <thead><tr><th>Responsável (tele)</th><th>Pedidos atrasados</th><th>Minutos de atraso</th></tr></thead>
+    <tbody>${Object.entries(rel.porMotoboy).sort((a,b)=>b[1].minutos-a[1].minutos)
+      .map(([nome,m])=>`<tr><td><strong>${esc(nome)}</strong></td><td>${m.pedidos}</td><td>${m.minutos} min</td></tr>`).join('')}
+    </tbody></table></div>`:''}
+  ${rel.lista.length?`<div class="table-wrap" style="margin-top:12px"><table>
+    <thead><tr><th>Pedido</th><th>Cliente</th><th>Etapa</th><th>Responsável</th><th>Atraso</th></tr></thead>
+    <tbody>${rel.lista.slice(0,15).map(i=>`<tr>
+      <td><strong>#${i.pedidoId}</strong></td><td>${esc(i.cliente)} ${canalBadge(i.canal)}</td>
+      <td>${esc(i.etapa)}${i.emAndamento?' (agora)':''}</td>
+      <td><span class="selo-atraso atraso-${i.responsavel}">${i.responsavel==='casa'?'CASA':'TELE'}</span></td>
+      <td><strong>+${i.minutos} min</strong></td></tr>`).join('')}
+    </tbody></table></div>`
+    :'<p class="muted" style="margin-top:10px">Nenhum atraso hoje dentro dos tempos-alvo. 🎉</p>'}`;}
+
+
+// ---------- rotas de entrega + monitor TV (v14) ----------
+// Pedidos do Renato (30/12/2026): gestão de rotas por motoboy e tela de
+// monitor para a sala de espera dos motoboys/teles, mostrando em ordem os
+// pedidos saindo, com número e canal bem definidos (iFood/99Food/Keeta ou
+// pedido próprio). Sem API externa paga: rota abre no Google Maps por link.
+// === lógica pura: rotas e monitor TV (testada em Node) ===
+function bairroDe(endereco){
+  const e=String(endereco||'').trim();if(!e)return 'Sem bairro';
+  const partes=e.split(/[—,-]/).map(x=>x.trim()).filter(Boolean);
+  let b=partes.length>1?partes[partes.length-1]:'';
+  b=b.replace(/\(demo\)/i,'').replace(/\b\d{5}-?\d{3}\b/g,'').trim();
+  if(!b||/^\d+$/.test(b)||/santa maria/i.test(b))b=partes.length>2?partes[partes.length-2]:'Centro';
+  return b||'Centro';}
+function ordenarParadasSugerido(pedidos){
+  return [...(pedidos||[])].sort((a,b)=>{
+    const ba=bairroDe(a.endereco),bb=bairroDe(b.endereco);
+    if(ba!==bb)return ba.localeCompare(bb,'pt-BR');
+    return new Date(a.criado)-new Date(b.criado);});}
+// valor que o motoboy precisa cobrar na porta (o que ainda não foi pago)
+function valorCobrarPedido(p){
+  const pago=(p.pagamentos||[]).reduce((s,x)=>s+(x.valor||0),0);
+  return arred(Math.max((p.total||0)-pago,0));}
+function estimativaRota(paradas,pedidosPorId){
+  const n=(paradas||[]).length;
+  const bairros=new Set((paradas||[]).map(par=>{
+    const p=pedidosPorId[par.pedidoId];return bairroDe(p?p.endereco:'');})).size;
+  if(!n)return {km:0,min:0,bairros:0};
+  return {km:arred(2+n*1.8+Math.max(bairros-1,0)*0.9),
+    min:Math.round(8+n*9+Math.max(bairros-1,0)*3),bairros};}
+function resumoRota(rota,pedidosPorId,motoboy){
+  const paradas=rota.paradas||[];
+  let entregues=0,ocorrencias=0,retornos=0,taxas=0,cobrarTotal=0,cobrarEntregues=0;
+  paradas.forEach(par=>{
+    const p=pedidosPorId[par.pedidoId];if(!p)return;
+    if(par.status==='entregue'){entregues++;cobrarEntregues=arred(cobrarEntregues+valorCobrarPedido(p));}
+    if(par.status==='ocorrencia')ocorrencias++;
+    if(par.status==='retorno')retornos++;
+    if(par.status!=='retorno')taxas=arred(taxas+(p.taxaEntrega||(motoboy?motoboy.taxaPadrao:0)||0));
+    cobrarTotal=arred(cobrarTotal+valorCobrarPedido(p));});
+  const pendentes=paradas.filter(x=>x.status==='pendente').length;
+  const est=estimativaRota(paradas,pedidosPorId);
+  return {entregas:paradas.length,entregues,pendentes,ocorrencias,retornos,taxas,
+    cobrarTotal,cobrarEntregues,
+    // acerto: dinheiro/valores que o motoboy traz de volta das entregas feitas;
+    // líquido desconta as taxas devidas a ele
+    acerto:cobrarEntregues,liquido:arred(cobrarEntregues-taxas),
+    km:est.km,min:est.min,bairros:est.bairros};}
+function linkRotaMaps(enderecos,origem){
+  const dest=(enderecos||[]).map(e=>String(e||'').trim()).filter(Boolean);
+  if(!dest.length)return '';
+  const o=encodeURIComponent(origem||'Rua Tuiuti, 2083 - Centro, Santa Maria - RS');
+  const ultimo=encodeURIComponent(dest[dest.length-1]+', Santa Maria - RS');
+  const meio=dest.slice(0,-1).map(e=>encodeURIComponent(e+', Santa Maria - RS')).join('|');
+  return 'https://www.google.com/maps/dir/?api=1&origin='+o+'&destination='+ultimo
+    +(meio?'&waypoints='+meio:'')+'&travelmode=driving';}
+function canalMonitor(canal){
+  if(canal==='iFood')return {rotulo:'iFood',sub:'entrega parceira',cor:'#ea1d2c',texto:'#fff'};
+  if(canal==='99Food')return {rotulo:'99Food',sub:'entrega parceira',cor:'#ffcc00',texto:'#1c2420'};
+  if(canal==='Keeta')return {rotulo:'Keeta',sub:'entrega parceira',cor:'#00b14f',texto:'#fff'};
+  return {rotulo:'PEDIDO PRÓPRIO',sub:canal,cor:'#c9a227',texto:'#06231a'};}
+function primeiroNome(nome){return String(nome||'').replace(/\(demo\)/i,'').trim().split(/\s+/)[0]||'Cliente';}
+function nivelEspera(min,alertaMin){
+  const a=alertaMin||15;
+  return min>=a*1.6?'critico':min>=a?'atencao':'ok';}
+// fila da TV: FIFO por criação (prontos por hora em que ficaram prontos)
+function filaMonitorTV(pedidos,cfg,agoraMs){
+  cfg=cfg||{};const canais=cfg.canais||{};
+  const visivel=p=>canais[p.canal]!==false;
+  const fifo=(a,b)=>new Date(a.criado)-new Date(b.criado);
+  const lista=(pedidos||[]).filter(visivel);
+  const preparando=lista.filter(p=>['novo','preparando'].includes(p.status)).sort(fifo);
+  const pronto=lista.filter(p=>p.status==='pronto')
+    .sort((a,b)=>new Date(a.prontoEm||a.criado)-new Date(b.prontoEm||b.criado));
+  const saiu=lista.filter(p=>p.status==='saiu')
+    .sort((a,b)=>new Date(a.saiuEm||a.criado)-new Date(b.saiuEm||b.criado));
+  const limite=(cfg.minutosEntregue??10)*60000;
+  const entregues=lista.filter(p=>p.status==='entregue'&&p.entregueEm
+    &&agoraMs-new Date(p.entregueEm).getTime()<=limite)
+    .sort((a,b)=>new Date(b.entregueEm)-new Date(a.entregueEm));
+  return {preparando,pronto,saiu,entregues};}
+// === fim lógica pura rotas e TV ===
+
+const ROTULO_ROTA={montando:'MONTANDO',saiu:'SAIU',entregando:'ENTREGANDO',
+  concluida:'CONCLUÍDA',cancelada:'CANCELADA'};
+const pedidoPorId=id=>DB.pedidos.find(p=>p.id===id);
+const motoboyPorId=id=>DB.motoboys.find(m=>m.id===id);
+const pedidosMapa=()=>Object.fromEntries(DB.pedidos.map(p=>[p.id,p]));
+const rotaAtivaDoPedido=pedidoId=>(DB.rotas||[]).find(r=>
+  ['montando','saiu','entregando'].includes(r.status)
+  &&r.paradas.some(par=>par.pedidoId===pedidoId&&par.status==='pendente'));
+const enderecoPedido=p=>p.endereco||(p.clienteId?clientePorId(p.clienteId)?.endereco:'')||'';
+const telefonePedido=p=>p.telefone||(p.clienteId?clientePorId(p.clienteId)?.telefone:'')||'';
+
+let rotaSelMotoboy='',rotaSelPedidos={},rotaVisaoMoto='',rotaArrastando=null;
+function pedidosParaRota(){
+  return DB.pedidos.filter(p=>p.tipo==='delivery'
+    &&['pronto','preparando'].includes(p.status)&&!rotaAtivaDoPedido(p.id))
+    .sort((a,b)=>new Date(a.criado)-new Date(b.criado));}
+function criarRota(){
+  const motoboy=motoboyPorId(rotaSelMotoboy)
+    ||DB.motoboys.find(m=>m.ativo);
+  if(!motoboy){toast('Cadastre/ative um motoboy em Entregas primeiro');return;}
+  const escolhidos=pedidosParaRota().filter(p=>rotaSelPedidos[p.id]);
+  if(!escolhidos.length){toast('Selecione ao menos um pedido para a rota');return;}
+  const ordenados=ordenarParadasSugerido(escolhidos.map(p=>
+    ({...p,endereco:enderecoPedido(p)})));
+  const rota={id:'rota-'+(++seq),numero:(DB.rotas||[]).length+1,motoboyId:motoboy.id,
+    status:'montando',criadaEm:agora(),saiuEm:null,concluidaEm:null,acertoRecebido:false,
+    paradas:ordenados.map(p=>({pedidoId:p.id,status:'pendente',ocorrencia:'',entregueEm:null}))};
+  ordenados.forEach(p=>{const real=pedidoPorId(p.id);
+    real.motoboyId=motoboy.id;if(!real.taxaEntrega)real.taxaEntrega=motoboy.taxaPadrao;});
+  DB.rotas.unshift(rota);rotaSelPedidos={};salvar();
+  toast('Rota #'+rota.numero+' montada para '+motoboy.nome+' com '+rota.paradas.length
+    +' parada(s), ordenada por bairro');render();}
+function moverParada(rotaId,idx,dir){
+  const r=DB.rotas.find(x=>x.id===rotaId);if(!r)return;
+  const j=idx+dir;if(j<0||j>=r.paradas.length)return;
+  [r.paradas[idx],r.paradas[j]]=[r.paradas[j],r.paradas[idx]];
+  salvar();render();}
+function soltarParada(ev,rotaId,idx){
+  ev.preventDefault();ev.currentTarget.classList.remove('drop-ativo');
+  const r=DB.rotas.find(x=>x.id===rotaId);
+  if(!r||!rotaArrastando||rotaArrastando.rotaId!==rotaId)return;
+  const de=rotaArrastando.idx;rotaArrastando=null;
+  if(de===idx)return;
+  const [par]=r.paradas.splice(de,1);r.paradas.splice(idx,0,par);
+  salvar();render();}
+function iniciarRota(rotaId){
+  const r=DB.rotas.find(x=>x.id===rotaId);if(!r)return;
+  r.status='entregando';r.saiuEm=agora();
+  r.paradas.forEach(par=>{const p=pedidoPorId(par.pedidoId);
+    if(p&&par.status==='pendente'&&p.status!=='entregue'){
+      p.status='saiu';p.saiuEm=p.saiuEm||agora();registrarAtrasosPedido(p);}});
+  salvar();toast('Rota #'+r.numero+' saiu para entrega');render();}
+function paradaEntregue(rotaId,pedidoId){
+  const r=DB.rotas.find(x=>x.id===rotaId);if(!r)return;
+  const par=r.paradas.find(x=>x.pedidoId===pedidoId);const p=pedidoPorId(pedidoId);
+  if(par){par.status='entregue';par.entregueEm=agora();}
+  if(p){p.status='entregue';p.entregueEm=agora();registrarAtrasosPedido(p);}
+  finalizarRotaSeCompleta(r);salvar();
+  toast('Pedido #'+pedidoId+' entregue');render();}
+function paradaOcorrencia(rotaId,pedidoId,tipo){
+  const r=DB.rotas.find(x=>x.id===rotaId);if(!r)return;
+  const par=r.paradas.find(x=>x.pedidoId===pedidoId);const p=pedidoPorId(pedidoId);
+  const motivo=prompt(tipo==='retorno'
+    ?'Motivo do retorno (cliente ausente, endereço errado…):'
+    :'Descreva a ocorrência:');
+  if(motivo===null)return;
+  if(par){par.status=tipo;par.ocorrencia=motivo.trim();}
+  if(p&&tipo==='retorno'){p.status='pronto';p.saiuEm=null;
+    p.obs=((p.obs?p.obs+' · ':'')+'Retornou da rota: '+(motivo.trim()||'sem motivo'));}
+  finalizarRotaSeCompleta(r);salvar();
+  toast(tipo==='retorno'?'Pedido #'+pedidoId+' retornou para a loja'
+    :'Ocorrência registrada no pedido #'+pedidoId);render();}
+function finalizarRotaSeCompleta(r){
+  if(['saiu','entregando'].includes(r.status)
+    &&r.paradas.every(par=>par.status!=='pendente')){
+    r.status='concluida';r.concluidaEm=agora();}}
+function cancelarRota(rotaId){
+  const r=DB.rotas.find(x=>x.id===rotaId);if(!r)return;
+  if(!confirm('Cancelar a rota #'+r.numero+'? Os pedidos voltam para a fila.'))return;
+  r.status='cancelada';r.concluidaEm=agora();salvar();render();}
+function registrarAcerto(rotaId){
+  const r=DB.rotas.find(x=>x.id===rotaId);if(!r)return;
+  r.acertoRecebido=!r.acertoRecebido;salvar();
+  toast(r.acertoRecebido?'Acerto da rota #'+r.numero+' recebido':'Acerto reaberto');render();}
+function exportarRotasCSV(){
+  const mapa=pedidosMapa();
+  baixarCSV('rotas-seu-burguer.csv',
+    [['Rota','Motoboy','Status','Criada em','Entregas','Entregues','Ocorrências','Retornos',
+      'Km estimado','Taxas (R$)','A cobrar total (R$)','Acerto a receber (R$)','Líquido (R$)','Acerto recebido'],
+    ...(DB.rotas||[]).map(r=>{const res=resumoRota(r,mapa,motoboyPorId(r.motoboyId));
+      const num=v=>v.toFixed(2).replace('.',',');
+      return [r.numero,motoboyPorId(r.motoboyId)?.nome||'',ROTULO_ROTA[r.status]||r.status,
+        new Date(r.criadaEm).toLocaleString('pt-BR'),res.entregas,res.entregues,
+        res.ocorrencias,res.retornos,String(res.km).replace('.',','),num(res.taxas),
+        num(res.cobrarTotal),num(res.acerto),num(res.liquido),r.acertoRecebido?'sim':'não'];})]);}
+
+function paradaHTML(r,par,idx,atual){
+  const p=pedidoPorId(par.pedidoId);if(!p)return '';
+  const cobrar=valorCobrarPedido(p);
+  const tel=soDigitos(telefonePedido(p));
+  const end=enderecoPedido(p);
+  const resolvida=par.status!=='pendente';
+  return `<div class="parada ${resolvida?'parada-ok':''} ${atual?'parada-atual':''}"
+    draggable="${!resolvida}" ondragstart="rotaArrastando={rotaId:'${r.id}',idx:${idx}}"
+    ondragover="event.preventDefault();this.classList.add('drop-ativo')"
+    ondragleave="this.classList.remove('drop-ativo')"
+    ondrop="soltarParada(event,'${r.id}',${idx})">
+    <div class="parada-num">${resolvida?(par.status==='entregue'?'✓':par.status==='retorno'?'↩':'!'):idx+1}</div>
+    <div class="parada-info">
+      <strong>#${p.numeroCanal||p.id} · ${esc(p.cliente)}</strong> ${canalBadge(p.canal)} ${seloAtraso(p)}
+      ${atual?'<span class="badge st-saiu">PARADA ATUAL</span>':''}
+      <div class="small">${esc(end||'Endereço não informado')} · <strong>${esc(bairroDe(end))}</strong></div>
+      <div class="small muted">${tel?esc(telefonePedido(p))+' · ':''}há ${minutosDesde(p.criado)} min
+        · ${p.itens.map(i=>i.q+'x '+esc(prod(i.pid).nome)).join(', ')}</div>
+      <div class="small">${cobrar>0
+        ?'<strong class="alerta">Cobrar '+fmt(cobrar)+'</strong> ('+esc(p.pagamento||'na entrega')+')'
+        :'<span class="ok">Já pago</span> ('+esc(p.pagamento||'')+')'}
+        · taxa ${fmt(p.taxaEntrega||0)}</div>
+      ${par.ocorrencia?'<div class="small alerta">'+esc(par.ocorrencia)+'</div>':''}
+    </div>
+    <div class="parada-acoes">
+      ${!resolvida?`<button class="btn btn-sm" onclick="moverParada('${r.id}',${idx},-1)" aria-label="Subir parada">↑</button>
+      <button class="btn btn-sm" onclick="moverParada('${r.id}',${idx},1)" aria-label="Descer parada">↓</button>`:''}
+      ${tel?`<a class="btn btn-sm" href="tel:+55${tel}">Ligar</a>
+      <a class="btn btn-sm" target="_blank" rel="noopener" href="https://wa.me/55${tel}">WhatsApp</a>`:''}
+      ${end?`<a class="btn btn-sm" target="_blank" rel="noopener"
+        href="${linkRotaMaps([end])}">Navegar</a>`:''}
+      ${!resolvida&&r.status!=='montando'?`
+      <button class="btn btn-sm btn-gold" onclick="paradaEntregue('${r.id}',${p.id})">Entregue ✓</button>
+      <button class="btn btn-sm" onclick="paradaOcorrencia('${r.id}',${p.id},'ocorrencia')">Ocorrência</button>
+      <button class="btn btn-sm" onclick="paradaOcorrencia('${r.id}',${p.id},'retorno')">Retorno</button>`:''}
+    </div></div>`;}
+function rotaCardHTML(r){
+  const moto=motoboyPorId(r.motoboyId);
+  const res=resumoRota(r,pedidosMapa(),moto);
+  const idxAtual=r.paradas.findIndex(par=>par.status==='pendente');
+  const enderecos=r.paradas.filter(par=>par.status==='pendente')
+    .map(par=>enderecoPedido(pedidoPorId(par.pedidoId)||{}));
+  return `<div class="card rota-card">
+    <div class="rota-topo">
+      <h3 style="margin:0">Rota #${r.numero} · ${esc(moto?moto.nome:'sem motoboy')}</h3>
+      <span class="badge rota-st-${r.status}">${ROTULO_ROTA[r.status]||r.status}</span>
+    </div>
+    <p class="small muted">${res.entregas} entrega(s) · ${res.entregues} entregue(s)
+      · ${res.pendentes} pendente(s) · ~${String(res.km).replace('.',',')} km · ~${res.min} min
+      · ${res.bairros} bairro(s) · taxas ${fmt(res.taxas)}</p>
+    <div class="rota-mapa" aria-label="Ordem das paradas">
+      <span class="rota-ponto rota-loja">🏠 Loja</span>
+      ${r.paradas.map((par,i)=>{const p=pedidoPorId(par.pedidoId);
+        return '<span class="rota-seta">→</span><span class="rota-ponto '+(par.status==='entregue'?'rota-ponto-ok':'')+'">'
+          +(i+1)+'. '+esc(bairroDe(p?enderecoPedido(p):''))+'</span>';}).join('')}
+    </div>
+    ${r.paradas.map((par,i)=>paradaHTML(r,par,i,
+      ['saiu','entregando'].includes(r.status)&&i===idxAtual)).join('')}
+    <div class="rota-resumo">
+      <span>A cobrar na rota: <strong>${fmt(res.cobrarTotal)}</strong></span>
+      <span>Acerto do motoboy (entregues): <strong>${fmt(res.acerto)}</strong></span>
+      <span>Taxas devidas: <strong>${fmt(res.taxas)}</strong></span>
+      <span>Líquido: <strong>${fmt(res.liquido)}</strong></span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      ${r.status==='montando'?`<button class="btn btn-gold" onclick="iniciarRota('${r.id}')">Saiu para entrega →</button>
+        <button class="btn btn-danger" onclick="cancelarRota('${r.id}')">Cancelar rota</button>`:''}
+      ${enderecos.length?`<a class="btn" target="_blank" rel="noopener"
+        href="${linkRotaMaps(enderecos)}">Abrir rota no Google Maps</a>`:''}
+      ${r.status==='concluida'?`<button class="btn ${r.acertoRecebido?'':'btn-gold'}"
+        onclick="registrarAcerto('${r.id}')">${r.acertoRecebido?'✓ Acerto recebido (desfazer)':'Registrar acerto recebido'}</button>`:''}
+    </div></div>`;}
+function telaRotas(){
+  const disponiveis=pedidosParaRota();
+  const ativas=(DB.rotas||[]).filter(r=>['montando','saiu','entregando'].includes(r.status));
+  const historico=(DB.rotas||[]).filter(r=>['concluida','cancelada'].includes(r.status));
+  const porBairro={};
+  disponiveis.forEach(p=>{const b=bairroDe(enderecoPedido(p));
+    (porBairro[b]=porBairro[b]||[]).push(p);});
+  if(!rotaSelMotoboy)rotaSelMotoboy=DB.motoboys.find(m=>m.ativo)?.id||'';
+  if(!rotaVisaoMoto)rotaVisaoMoto=rotaSelMotoboy;
+  const rotasDoMoto=ativas.filter(r=>r.motoboyId===rotaVisaoMoto);
+  app().innerHTML=head('Rotas de entrega',
+    'Monte a rota por motoboy, ordene as paradas e acompanhe o acerto (demonstração)',
+    `<button class="btn" onclick="exportarRotasCSV()">Exportar relatório CSV</button>
+     <button class="btn" onclick="ir('monitor')">Monitor TV</button>`)
+  +`<div class="grid">
+    ${kpiCard(disponiveis.length,'Pedidos prontos p/ rota')}
+    ${kpiCard(ativas.length,'Rotas em andamento')}
+    ${kpiCard((DB.rotas||[]).filter(r=>r.status==='concluida').length,'Rotas concluídas')}
+    ${kpiCard(fmt((DB.rotas||[]).filter(r=>r.status==='concluida'&&!r.acertoRecebido)
+      .reduce((s,r)=>s+resumoRota(r,pedidosMapa(),motoboyPorId(r.motoboyId)).acerto,0)),
+      'Acerto a receber dos motoboys')}
+  </div>
+  <h2>Montar nova rota</h2>
+  <div class="card">
+    <div class="toolbar" style="margin:0 0 10px">
+      <label style="margin:0">Motoboy
+        <select onchange="rotaSelMotoboy=this.value;render()" aria-label="Motoboy da rota">
+        ${DB.motoboys.filter(m=>m.ativo).map(m=>`<option value="${m.id}"
+          ${rotaSelMotoboy===m.id?'selected':''}>${esc(m.nome)} · taxa ${fmt(m.taxaPadrao)}</option>`).join('')}
+        </select></label>
+      <button class="btn btn-sm" onclick="disponiveisSelecionarTodos()">Selecionar todos</button>
+      <button class="btn btn-gold" onclick="criarRota()">Criar rota com selecionados</button>
+    </div>
+    ${disponiveis.length?Object.entries(porBairro).map(([bairro,ps])=>`
+      <h3 style="margin:14px 0 6px">📍 ${esc(bairro)} <span class="muted small">(${ps.length})</span></h3>
+      ${ps.map(p=>{const cobrar=valorCobrarPedido(p);return `
+      <label class="linha" style="cursor:pointer;align-items:flex-start">
+        <span><input type="checkbox" style="width:auto" ${rotaSelPedidos[p.id]?'checked':''}
+          onchange="rotaSelPedidos[${p.id}]=this.checked">
+          <strong>#${p.numeroCanal||p.id} · ${esc(p.cliente)}</strong> ${canalBadge(p.canal)}
+          ${statusBadge(p.status)}<br>
+          <span class="small muted">${esc(enderecoPedido(p)||'Endereço não informado')}
+          · há ${minutosDesde(p.criado)} min</span></span>
+        <span style="text-align:right"><strong>${fmt(p.total)}</strong><br>
+          <span class="small ${cobrar>0?'alerta':'ok'}">${cobrar>0?'cobrar '+fmt(cobrar):'já pago'}</span></span>
+      </label>`;}).join('')}`).join('')
+      :'<p class="muted">Nenhum pedido delivery pronto aguardando rota. Pedidos prontos aparecem aqui automaticamente.</p>'}
+    <p class="small muted">A ordem sugerida agrupa por bairro; depois dá pra arrastar as paradas ou usar ↑ ↓.
+    Distância/tempo são estimativas simples — a navegação real abre no Google Maps.</p>
+  </div>
+  <h2>Rotas em andamento</h2>
+  ${ativas.length?ativas.map(rotaCardHTML).join('')
+    :'<div class="card empty">Nenhuma rota em andamento.</div>'}
+  <h2>Visão do motoboy (celular)</h2>
+  <div class="card">
+    <div class="toolbar" style="margin:0 0 10px"><label style="margin:0">Motoboy
+      <select onchange="rotaVisaoMoto=this.value;render()" aria-label="Motoboy da visão mobile">
+      ${DB.motoboys.filter(m=>m.ativo).map(m=>`<option value="${m.id}"
+        ${rotaVisaoMoto===m.id?'selected':''}>${esc(m.nome)}</option>`).join('')}
+      </select></label></div>
+    ${rotasDoMoto.length?rotasDoMoto.map(r=>{
+      const idxAtual=r.paradas.findIndex(par=>par.status==='pendente');
+      return `<h3>Rota #${r.numero} · ${ROTULO_ROTA[r.status]}</h3>`
+        +r.paradas.map((par,i)=>paradaHTML(r,par,i,i===idxAtual)).join('');}).join('')
+      :'<p class="muted">Este motoboy não tem rota ativa agora.</p>'}
+  </div>
+  <h2>Atrasos de hoje: casa x tele</h2>
+  <div class="card">${relatorioAtrasosHTML()}
+    <h3 style="margin-top:16px">Tempos-alvo por etapa</h3>${atrasosConfigHTML()}</div>
+  <h2>Histórico e acertos</h2>
+  ${historico.length?historico.map(rotaCardHTML).join('')
+    :'<div class="card empty">Nenhuma rota concluída ainda.</div>'}`;}
+function disponiveisSelecionarTodos(){
+  pedidosParaRota().forEach(p=>rotaSelPedidos[p.id]=true);render();}
+
+// ---------- monitor TV (sala de espera dos motoboys) ----------
+let tvAberto=false,tvTimer=null,tvProntosConhecidos=null;
+function cfgTV(){return DB.monitorTV;}
+function entrarMonitorTV(){
+  tvAberto=true;tvProntosConhecidos=null;
+  renderMonitorTV();
+  clearInterval(tvTimer);
+  tvTimer=setInterval(()=>{if(tvAberto)renderMonitorTV();},5000);
+  document.addEventListener('keydown',tvTecla);
+  const el=document.getElementById('overlay-tv');
+  if(el&&el.requestFullscreen)el.requestFullscreen().catch(()=>{});}
+function sairMonitorTV(){
+  const pin=prompt('PIN para sair do monitor TV:');
+  if(pin===null)return;
+  if(pin!==String(cfgTV().pin||'1234')){alert('PIN incorreto.');return;}
+  fecharMonitorTV();}
+function fecharMonitorTV(){
+  tvAberto=false;clearInterval(tvTimer);
+  document.removeEventListener('keydown',tvTecla);
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  document.getElementById('overlay-tv')?.remove();render();}
+function tvTecla(e){if(e.key==='Escape'&&tvAberto)sairMonitorTV();}
+function bipTV(){
+  try{const ctx=new (window.AudioContext||window.webkitAudioContext)();
+    const o=ctx.createOscillator(),g=ctx.createGain();
+    o.connect(g);g.connect(ctx.destination);
+    o.frequency.value=880;g.gain.value=0.12;
+    o.start();g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+0.6);
+    o.stop(ctx.currentTime+0.65);}catch(e){}}
+function tvCardHTML(p,coluna){
+  const cfg=cfgTV(),cm=canalMonitor(p.canal);
+  const min=minutosDesde(p.criado);
+  const nivel=nivelEspera(min,cfg.alertaMin);
+  const numero=p.numeroCanal||p.id;
+  const statusTxt={novo:'AGUARDANDO',preparando:'PREPARANDO',pronto:'PRONTO',
+    saiu:'SAIU',entregue:'ENTREGUE'}[p.status]||p.status;
+  const atraso=avaliarAtraso(p,DB.atrasosCfg,Date.now());
+  return `<article class="tv-card tv-${coluna} ${atraso?'tv-atraso-'+atraso.responsavel:nivel==='critico'?'tv-critico':nivel==='atencao'?'tv-atencao':''}">
+    <div class="tv-numero">#${numero}</div>
+    <div class="tv-canal" style="background:${cm.cor};color:${cm.texto}">${cm.rotulo}
+      ${cm.sub&&cm.rotulo==='PEDIDO PRÓPRIO'?'<small>'+esc(cm.sub)+'</small>':''}</div>
+    ${cfg.mostrarNome?'<div class="tv-cliente">'+esc(primeiroNome(p.cliente))+'</div>':''}
+    ${atraso?'<div class="tv-atraso-selo tv-atraso-selo-'+atraso.responsavel+'">⏰ '+atraso.rotulo+' · '+esc(atraso.etapa)+'</div>':''}
+    <div class="tv-meta"><span class="tv-status">${statusTxt}</span>
+      <span class="tv-espera">⏱ ${min} min</span>
+      ${p.senha?'<span class="tv-senha">Senha '+esc(p.senha)+'</span>':''}
+      ${p.tipo==='delivery'?'<span>🛵 delivery</span>':p.tipo==='retirada'?'<span>🛍️ retirada</span>':'<span>🍽️ balcão/mesa</span>'}
+    </div></article>`;}
+function renderMonitorTV(){
+  if(!tvAberto)return;
+  let el=document.getElementById('overlay-tv');
+  if(!el){el=document.createElement('div');el.id='overlay-tv';document.body.appendChild(el);}
+  const cfg=cfgTV();
+  const fila=filaMonitorTV(DB.pedidos,cfg,Date.now());
+  const prontosAgora=new Set(fila.pronto.map(p=>p.id));
+  if(tvProntosConhecidos&&cfg.som
+    &&[...prontosAgora].some(id=>!tvProntosConhecidos.has(id)))bipTV();
+  tvProntosConhecidos=prontosAgora;
+  const col=(titulo,lista,classe)=>`<section class="tv-col ${classe}">
+    <header>${titulo}<span>${lista.length}</span></header>
+    <div class="tv-lista">${lista.length?lista.map(p=>tvCardHTML(p,classe)).join('')
+      :'<div class="tv-vazio">—</div>'}</div></section>`;
+  el.innerHTML=`<div class="tv-wrap">
+    <header class="tv-topo">
+      <div class="tv-marca">🎩🍔 <strong>Seu Burguer</strong>
+        <small>Você merece o extraordinário</small></div>
+      <div class="tv-relogio">${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
+        <small>${new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'})}</small></div>
+      <button class="tv-sair" onclick="sairMonitorTV()" aria-label="Sair do monitor (PIN)">⚙</button>
+    </header>
+    <div class="tv-colunas">
+      ${col('🍳 PREPARANDO',fila.preparando,'preparando')}
+      ${col('✅ PRONTO PARA RETIRADA',fila.pronto,'pronto')}
+      ${col('🛵 SAIU PARA ENTREGA',fila.saiu,'saiu')}
+    </div>
+    ${fila.entregues.length?`<footer class="tv-entregues">
+      <strong>Entregues agora:</strong>
+      ${fila.entregues.map(p=>'<span class="tv-entregue-item">#'+(p.numeroCanal||p.id)
+        +' · '+canalMonitor(p.canal).rotulo
+        +(cfg.mostrarNome?' · '+esc(primeiroNome(p.cliente)):'')+'</span>').join('')}
+    </footer>`:''}
+  </div>`;}
+function telaMonitor(){
+  const cfg=cfgTV();
+  const fila=filaMonitorTV(DB.pedidos,cfg,Date.now());
+  app().innerHTML=head('Monitor TV · sala de espera',
+    'Tela para TV/monitor dos motoboys: pedidos em ordem de saída, número e canal bem grandes',
+    `<button class="btn btn-gold btn-lg" onclick="entrarMonitorTV()">▶ Abrir monitor em tela cheia</button>`)
+  +`<div class="grid">
+    ${kpiCard(fila.preparando.length,'Preparando')}
+    ${kpiCard(fila.pronto.length,'Prontos p/ retirada')}
+    ${kpiCard(fila.saiu.length,'Saíram p/ entrega')}
+    ${kpiCard(fila.entregues.length,'Entregues (janela atual)')}
+  </div>
+  <div class="card" style="margin-top:16px"><h3>Configurações do monitor</h3>
+    <p class="small muted">Canais exibidos na TV:</p>
+    <div class="chips">${CANAIS.map(c=>`<button class="chip ${cfg.canais[c]!==false?'ativo':''}"
+      onclick="cfgTV().canais['${c}']=cfgTV().canais['${c}']===false;salvar();render()">${c}</button>`).join('')}</div>
+    <div class="switch-row"><div><strong>Mostrar primeiro nome do cliente</strong>
+      <div class="small muted">Desligado mostra só número e canal</div></div>
+      <label class="switch"><input type="checkbox" ${cfg.mostrarNome?'checked':''}
+        onchange="cfgTV().mostrarNome=this.checked;salvar();render()"><span></span></label></div>
+    <div class="switch-row"><div><strong>Aviso sonoro ao ficar pronto</strong>
+      <div class="small muted">Bip quando um pedido entra em PRONTO PARA RETIRADA</div></div>
+      <label class="switch"><input type="checkbox" ${cfg.som?'checked':''}
+        onchange="cfgTV().som=this.checked;salvar();render()"><span></span></label></div>
+    <div class="form-grid">
+      <label>Alerta de espera a partir de (min)
+        <input type="number" min="1" max="120" value="${cfg.alertaMin}"
+          onchange="cfgTV().alertaMin=Math.max(1,+this.value||15);salvar();render()"></label>
+      <label>Manter entregues na faixa inferior por (min)
+        <input type="number" min="0" max="120" value="${cfg.minutosEntregue}"
+          onchange="cfgTV().minutosEntregue=Math.max(0,+this.value||0);salvar();render()"></label>
+      <label>PIN para sair do monitor (demo)
+        <input value="${esc(cfg.pin)}" onchange="cfgTV().pin=this.value;salvar();toast('PIN do monitor salvo')"></label>
+    </div>
+    <h3 style="margin-top:16px">Tempos-alvo de atraso (casa x tele)</h3>${atrasosConfigHTML()}
+    <p class="small muted">A tela atualiza sozinha a cada 5 segundos e segue a ordem de saída (FIFO):
+    quem pediu primeiro aparece primeiro. Apps aparecem como iFood, 99Food ou Keeta;
+    cardápio digital, WhatsApp, balcão e totem aparecem como <strong>PEDIDO PRÓPRIO</strong>.
+    Para sair do monitor, tecla Esc ou botão ⚙ + PIN.</p>
+  </div>
+  <h2>Prévia da fila (ordem de saída)</h2>
+  <div class="card">
+    ${[['Preparando',fila.preparando],['Pronto para retirada',fila.pronto],['Saiu para entrega',fila.saiu]]
+      .map(([t,lista])=>`<h3 style="margin-top:12px">${t} (${lista.length})</h3>`
+        +(lista.length?lista.map(p=>`<div class="linha">
+          <span><strong>#${p.numeroCanal||p.id}</strong> ${canalBadge(p.canal)}
+          ${esc(p.cliente)}${p.senha?' · senha '+esc(p.senha):''}</span>
+          <span class="small muted">há ${minutosDesde(p.criado)} min · ${p.tipo}</span></div>`).join('')
+          :'<p class="muted small">Nenhum pedido.</p>')).join('')}
+  </div>`;}
+
 
 // ---------- início ----------
 (function(){

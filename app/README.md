@@ -437,3 +437,56 @@ cancelamento estornando, pagamento parcial de mesa, teclado
 numérico, código/Qtde) + fumaça das telas (PDV nas 4 abas, caixa,
 mesas, garçom, kanban, KDS, dashboard, configurações, totem nas 6
 etapas e QR nas 3 abas).
+
+## Rotas de entrega, monitor TV e atrasos casa x tele (v14)
+
+Pedidos do Renato em 30/12/2026.
+
+- **Rotas de entrega** (Operação → Rotas de entrega): pedidos delivery
+  prontos/em produção agrupados por bairro; selecionar pedidos e motoboy
+  e **criar a rota** já ordenada por bairro (FIFO dentro do bairro).
+  Paradas reordenáveis arrastando (desktop) ou com ↑ ↓ (celular), cada
+  uma com cliente, endereço/bairro, telefone, valor a cobrar na porta
+  (o que ainda não foi pago) ou "já pago", taxa e tempo de espera.
+  Status da rota: **montando → saiu/entregando (parada atual destacada)
+  → concluída**, com **Entregue ✓**, **Ocorrência** e **Retorno** por
+  parada — tudo sincronizado com o kanban (iniciar a rota marca os
+  pedidos como "saiu"; entregar marca "entregue"; retorno volta o
+  pedido para "pronto"). Mapa esquemático da ordem (Loja → paradas),
+  botão **Abrir rota no Google Maps** com todas as paradas (sem API
+  paga), estimativa simples de km/tempo, resumo com taxas, valor a
+  cobrar, **acerto do motoboy** (valores recebidos nas entregas),
+  líquido (acerto − taxas) e registro de acerto recebido.
+  **Visão do motoboy** mobile com botões grandes, Ligar, WhatsApp e
+  Navegar por parada. Relatório de rotas/motoboy em **CSV**.
+- **Monitor TV** (Operação → Monitor TV, botão na tela de login e nas
+  Configurações): tela cheia para TV/monitor da sala de espera dos
+  motoboys, verde/dourado, letras bem grandes e alto contraste.
+  Colunas **PREPARANDO | PRONTO PARA RETIRADA | SAIU PARA ENTREGA** em
+  ordem de saída (FIFO), número do pedido bem grande (número do app
+  quando houver), selo colorido bem definido do canal — **iFood**
+  (vermelho), **99Food** (amarelo), **Keeta** (verde) ou
+  **PEDIDO PRÓPRIO** (dourado, com o canal: cardápio digital,
+  WhatsApp, balcão, totem) — primeiro nome do cliente, status, tempo
+  de espera com alerta de cor e senha do totem. Relógio, marca Seu
+  Burguer, faixa de entregues recentes, atualização automática a cada
+  5 s, **bip opcional** ao ficar pronto e saída com PIN/Esc.
+  Configurações: canais exibidos, mostrar nome ou só número, som,
+  tempo dos entregues na faixa e PIN.
+- **Atrasos DA CASA x DO TELE**: tempos-alvo configuráveis por etapa —
+  aceite (5 min) e produção (25 min) são da **casa**; espera do tele
+  com pedido pronto (10 min) e entrega na rota (35 min) são do
+  **tele**. Selos distintos **"⏰ ATRASO DA CASA +12 min"** (vermelho)
+  e **"⏰ ATRASO DO TELE +8 min"** (laranja) nos cards do kanban, no
+  KDS, na tela TV, nas paradas da rota e no detalhe do pedido.
+  Cada pedido registra quem atrasou em cada etapa, e a tela de Rotas
+  traz o **relatório de atrasos do dia**: pedidos/minutos da casa x do
+  tele, tabela por motoboy e lista dos atrasos por etapa.
+
+Lógica testada em Node (40 casos: bairro/ordem das paradas, valor a
+cobrar, resumo/acerto/líquido da rota, link do Google Maps, canal do
+monitor, fila da TV em FIFO com filtro de canais e janela de
+entregues, atraso casa x tele por etapa, atrasos consumados e
+relatório por responsável) + fumaça das telas (dashboard, pedidos,
+KDS, rotas, monitor, entregas, configurações, PDV, salão) e do fluxo
+completo de rota (criar → sair → entregar todas → concluída) e da TV.

@@ -469,3 +469,87 @@ th.ordenavel:hover{color:var(--green-900)}
   .cupom-total strong{font-size:24px}
   .caixa-rodape .btn{min-width:96px}
 }
+
+/* rotas de entrega (v14) */
+.rota-card{margin-bottom:16px}
+.rota-topo{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.rota-st-montando{background:#fff3d6;color:#8a6100}.rota-st-saiu,.rota-st-entregando{background:#e3ecfb;color:#1d5fa8}
+.rota-st-concluida{background:#e2f6e9;color:#128c4a}.rota-st-cancelada{background:#ecefec;color:#3f4a43}
+.rota-mapa{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--surface-2);
+  border:1px dashed var(--border);border-radius:12px;padding:10px 12px;margin:10px 0}
+.rota-ponto{background:#fff;border:1px solid var(--border);border-radius:999px;padding:4px 12px;font-weight:700;font-size:13px}
+.rota-loja{background:var(--green-900);color:var(--gold-2);border-color:var(--green-900)}
+.rota-ponto-ok{background:#e2f6e9;color:#128c4a}.rota-seta{color:var(--muted);font-weight:800}
+.parada{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--border);
+  border-radius:14px;padding:12px;margin:10px 0;background:#fff}
+.parada-atual{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold-soft)}
+.parada-ok{opacity:.65;background:var(--surface-2)}
+.parada.drop-ativo{outline:3px dashed var(--gold);outline-offset:2px}
+.parada-num{flex:0 0 44px;width:44px;height:44px;border-radius:50%;background:var(--green-900);
+  color:var(--gold-2);display:grid;place-items:center;font-size:20px;font-weight:800}
+.parada-ok .parada-num{background:var(--ok);color:#fff}
+.parada-info{flex:1;min-width:0}
+.parada-acoes{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:340px}
+.parada-acoes .btn{min-height:40px}
+.rota-resumo{display:flex;flex-wrap:wrap;gap:8px 22px;background:var(--gold-soft);
+  border-radius:12px;padding:12px 14px;margin-top:12px;font-size:14px}
+@media(max-width:760px){
+  .parada{flex-wrap:wrap}.parada-acoes{max-width:none;justify-content:flex-start}
+  .parada-acoes .btn{flex:1;min-height:48px;font-size:15px}
+}
+
+/* monitor TV (v14) — sala de espera dos motoboys */
+#overlay-tv{position:fixed;inset:0;z-index:120;background:var(--green-950);overflow:auto}
+.tv-wrap{min-height:100%;color:#eef6f0;padding:20px clamp(14px,2.5vw,36px) 28px;
+  background:radial-gradient(1100px 600px at 15% 0%,var(--green-700),var(--green-950) 70%)}
+.tv-topo{display:flex;align-items:center;gap:18px;border-bottom:3px solid var(--gold);
+  padding-bottom:14px;margin-bottom:18px}
+.tv-marca{font-size:clamp(22px,3vw,38px)}
+.tv-marca strong{font-family:"Playfair Display",serif;color:var(--gold-2)}
+.tv-marca small{display:block;font-size:clamp(12px,1.3vw,17px);color:#a9c4b4;letter-spacing:.06em;text-transform:uppercase}
+.tv-relogio{margin-left:auto;text-align:right;font-size:clamp(34px,4.5vw,64px);font-weight:800;line-height:1;color:#fff}
+.tv-relogio small{display:block;font-size:clamp(13px,1.4vw,19px);font-weight:600;color:#a9c4b4;text-transform:capitalize}
+.tv-sair{background:rgba(255,255,255,.1);color:#d7e6dc;border:1px solid rgba(255,255,255,.3);
+  border-radius:12px;width:52px;height:52px;font-size:22px}
+.tv-colunas{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;align-items:start}
+.tv-col{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:14px}
+.tv-col header{display:flex;justify-content:space-between;align-items:center;
+  font-size:clamp(19px,2.2vw,30px);font-weight:800;letter-spacing:.02em;
+  padding:6px 8px 14px;border-bottom:2px solid rgba(255,255,255,.15);margin-bottom:14px}
+.tv-col header span{background:var(--gold);color:var(--green-950);border-radius:999px;
+  min-width:48px;height:48px;display:grid;place-items:center;font-size:24px;padding:0 12px}
+.tv-col.pronto{border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,162,39,.35)}
+.tv-lista{display:flex;flex-direction:column;gap:14px}
+.tv-card{background:#fff;color:var(--text);border-radius:16px;padding:16px 18px;
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.tv-card.tv-pronto{box-shadow:0 0 0 4px var(--gold)}
+.tv-card.tv-atencao{box-shadow:0 0 0 4px #e0a800}
+.tv-card.tv-critico{box-shadow:0 0 0 5px var(--danger);animation:tv-pulsa 1.2s infinite}
+@keyframes tv-pulsa{50%{box-shadow:0 0 0 9px rgba(179,38,30,.35)}}
+.tv-numero{font-size:clamp(44px,4.6vw,76px);font-weight:800;line-height:1;letter-spacing:-.02em}
+.tv-canal{font-size:clamp(20px,2.1vw,32px);font-weight:800;border-radius:12px;padding:8px 16px;line-height:1.15}
+.tv-canal small{display:block;font-size:.55em;font-weight:700;opacity:.85}
+.tv-cliente{font-size:clamp(24px,2.6vw,40px);font-weight:700;width:100%}
+.tv-meta{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:clamp(16px,1.7vw,24px);font-weight:600;color:var(--muted);width:100%}
+.tv-status{color:var(--green-800);font-weight:800}
+.tv-card.tv-critico .tv-espera{color:var(--danger);font-weight:800}
+.tv-card.tv-atencao .tv-espera{color:var(--warn);font-weight:800}
+.tv-senha{background:var(--gold-soft);color:#7a5c00;border-radius:8px;padding:2px 12px;font-weight:800}
+.tv-vazio{text-align:center;font-size:40px;color:rgba(255,255,255,.35);padding:26px 0}
+.tv-entregues{margin-top:18px;background:rgba(255,255,255,.07);border-radius:14px;
+  padding:14px 18px;font-size:clamp(16px,1.8vw,24px);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.tv-entregue-item{background:rgba(61,220,132,.16);color:#9be8bb;border-radius:999px;padding:4px 16px;font-weight:700}
+@media(max-width:980px){.tv-colunas{grid-template-columns:1fr}}
+
+/* atrasos casa x tele (v14) */
+.selo-atraso{display:inline-block;border-radius:999px;padding:2px 10px;font-size:11px;
+  font-weight:800;letter-spacing:.03em;vertical-align:middle;white-space:nowrap}
+.atraso-casa{background:#b3261e;color:#fff}
+.atraso-tele{background:#e67e22;color:#fff}
+.selo-atraso-grande{font-size:14px;padding:6px 16px}
+.tv-card.tv-atraso-casa{box-shadow:0 0 0 5px #b3261e;animation:tv-pulsa 1.2s infinite}
+.tv-card.tv-atraso-tele{box-shadow:0 0 0 5px #e67e22}
+.tv-atraso-selo{width:100%;text-align:center;font-weight:800;border-radius:12px;
+  padding:8px 12px;font-size:clamp(18px,2vw,30px);color:#fff}
+.tv-atraso-selo-casa{background:#b3261e}
+.tv-atraso-selo-tele{background:#e67e22}

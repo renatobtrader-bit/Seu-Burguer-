@@ -9,18 +9,18 @@ const CARDAPIO = [
  {id:'leve',nome:'Seu Leve',preco:25,cat:'Hambúrgueres',desc:'150g, maionese verde, mussarela, cebola roxa, alface, tomate',ficha:{pao:1,carne:150,mussarela:1,maioneseVerde:20,alface:30,tomate:30,cebolaRoxa:15}},
  {id:'queridinho',nome:'Seu Queridinho',preco:30,cat:'Hambúrgueres',desc:'150g, bacon, cheddar, cebola caramelizada, maionese verde',ficha:{pao:1,carne:150,bacon:2,cheddar:1,cebolaCaramelizada:20,maioneseVerde:20}},
  {id:'veg',nome:'Seu Veg Vegetariano',preco:30,cat:'Hambúrgueres',desc:'Hambúrguer de lentilha 130g, mussarela, alface, tomate',ficha:{pao:1,lentilha:130,mussarela:1,maionese:20,alface:30,tomate:30}},
- {id:'crocante',nome:'Seu Crocante',preco:35,cat:'Hambúrgueres',desc:'150g, cheddar, bacon, onion ring, barbecue',ficha:{pao:1,carne:150,cheddar:1,bacon:2,onionRing:3,maioneseVerde:20}},
- {id:'brabo',nome:'Seu Brabo',preco:36,cat:'Hambúrgueres',desc:'Duplo smash 100g, bacon, cheddar, cebola caramelizada',ficha:{pao:1,carne:200,bacon:2,cheddar:1,cebolaCaramelizada:20,alface:30,tomate:30}},
- {id:'vegano',nome:'Seu Vegano',preco:38,cat:'Hambúrgueres',desc:'Carne de soja 130g, tofu, bacon vegano, barbecue',ficha:{pao:1,soja:130,tofu:1}},
- {id:'apimentado',nome:'Seu Apimentado',preco:40,cat:'Hambúrgueres',desc:'150g, geleia de pimenta, cheddar, pepperoni, pimenta biquinho',ficha:{pao:1,carne:150,cheddar:1,pepperoni:4,cebolaRoxa:15,maioneseVerde:20}},
- {id:'gourmet',nome:'Seu Gourmet',preco:45,cat:'Hambúrgueres',desc:'150g, cheddar, rúcula, tomate seco, pepperoni, Doritos',ficha:{pao:1,carne:150,cheddar:1,pepperoni:4,doritos:20,rucula:20}},
+ {id:'crocante',nome:'Seu Crocante',preco:35,cat:'Hambúrgueres',desc:'150g, cheddar, bacon, onion ring, barbecue',ficha:{pao:1,carne:150,cheddar:1,bacon:2,onionRing:3,maioneseVerde:20,barbecue:15}},
+ {id:'brabo',nome:'Seu Brabo',preco:36,cat:'Hambúrgueres',desc:'Duplo smash 100g, bacon, cheddar, cebola caramelizada',ficha:{pao:1,carne:200,bacon:2,cheddar:1,cebolaCaramelizada:20,alface:30,tomate:30,maioneseAlho:20}},
+ {id:'vegano',nome:'Seu Vegano',preco:38,cat:'Hambúrgueres',desc:'Carne de soja 130g, tofu, bacon vegano, barbecue',ficha:{pao:1,soja:130,tofu:1,baconVegano:2,maioneseSoja:20,barbecue:15,alface:30,tomate:30}},
+ {id:'apimentado',nome:'Seu Apimentado',preco:40,cat:'Hambúrgueres',desc:'150g, geleia de pimenta, cheddar, pepperoni, pimenta biquinho',ficha:{pao:1,carne:150,cheddar:1,pepperoni:4,cebolaRoxa:15,maioneseVerde:20,geleiaPimenta:15,pimentaBiquinho:10,barbecue:10}},
+ {id:'gourmet',nome:'Seu Gourmet',preco:45,cat:'Hambúrgueres',desc:'150g, cheddar, rúcula, tomate seco, pepperoni, Doritos',ficha:{pao:1,carne:150,cheddar:1,pepperoni:4,doritos:20,rucula:20,tomateSeco:15,maioneseAlho:20}},
  {id:'monstro',nome:'Seu Monstro',preco:45,cat:'Hambúrgueres',desc:'Dois hambúrgueres 150g, muito cheddar e bacon',ficha:{pao:1,carne:300,cheddar:4,bacon:3,maioneseVerde:20,alface:30,tomate:30}},
- {id:'sonho',nome:'Seu Sonho',preco:55,cat:'Hambúrgueres',desc:'Carne de panela desfiada 100g, queijo prato, mostarda e mel, cebola crisps',ficha:{pao:1,carnePanela:100,queijoPrato:1,rucula:20,cebolaCrisps:15}},
- {id:'combo-barato',nome:'Combo Baratíssimo',preco:30,cat:'Combos',desc:'Seu Clássico + batata 150g + refri 200ml',ficha:{pao:1,carne:100,mussarela:1,batata:150,refri200:1}},
- {id:'combo-casal',nome:'Combo Seu Casal',preco:50,cat:'Combos',desc:'2 Seu Clássico + batata 300g + 2 refri 200ml',ficha:{pao:2,carne:200,mussarela:2,batata:300,refri200:2}},
- {id:'balde',nome:'Seu Balde',preco:60,cat:'Combos',desc:'Batata 300g, 6 mini-hambúrgueres, 2 mini refri',ficha:{batata:300,pao:6,carne:300,refri200:2}},
+ {id:'sonho',nome:'Seu Sonho',preco:55,cat:'Hambúrgueres',desc:'Carne de panela desfiada 100g, queijo prato, mostarda e mel, cebola crisps',ficha:{pao:1,carnePanela:100,queijoPrato:1,rucula:20,cebolaCrisps:15,maioneseAlho:20,mostardaMel:15}},
+ {id:'combo-barato',nome:'Combo Baratíssimo',preco:30,cat:'Combos',desc:'Seu Clássico + batata 150g + refri 200ml',ficha:{pao:1,carne:100,mussarela:1,maionese:20,batata:150,refri200:1}},
+ {id:'combo-casal',nome:'Combo Seu Casal',preco:50,cat:'Combos',desc:'2 Seu Clássico + batata 300g + 2 refri 200ml',ficha:{pao:2,carne:200,mussarela:2,maionese:40,batata:300,refri200:2}},
+ {id:'balde',nome:'Seu Balde',preco:60,cat:'Combos',desc:'Batata 300g, 6 mini-hambúrgueres, 2 mini refri',ficha:{batata:300,pao:6,carne:300,cheddar:6,bacon:6,maioneseVerde:60,refri200:2}},
  {id:'tort-trad',nome:'Tortilha Tradicional',preco:10,cat:'Tortilhas',desc:'Pão folha, carne moída 100g, repolho, tomate, cenoura',ficha:{paoFolha:1,carne:100,repolho:25,tomate:25,cenoura:25}},
- {id:'tort-mex',nome:'Tortilha Mexicana',preco:15,cat:'Tortilhas',desc:'Carne 100g, mussarela, bacon, geleia de pimenta',ficha:{paoFolha:1,carne:100,mussarela:1,bacon:2,alface:25,tomate:25}},
+ {id:'tort-mex',nome:'Tortilha Mexicana',preco:15,cat:'Tortilhas',desc:'Carne 100g, mussarela, bacon, geleia de pimenta',ficha:{paoFolha:1,carne:100,mussarela:1,bacon:2,alface:25,tomate:25,geleiaPimenta:10}},
  {id:'tort-veg',nome:'Tortilha Vegetariana',preco:18,cat:'Tortilhas',desc:'Ovo, mussarela, repolho, tomate, cenoura',ficha:{paoFolha:1,ovo:1,mussarela:1,repolho:25,tomate:25,cenoura:25}},
  {id:'batata150',nome:'Batata Frita 150g',preco:15,cat:'Porções',desc:'Porção de batata frita',ficha:{batata:150}},
  {id:'batata300',nome:'Batata Frita 300g',preco:25,cat:'Porções',desc:'Porção de batata frita',ficha:{batata:300}},
@@ -35,23 +35,29 @@ const CARDAPIO = [
 ];
 
 const INSUMOS_SEED = [
- // id, nome, unidade, qtd, minimo, custo unitário (estimativa p/ demo)
- ['pao','Pão de hambúrguer','un',120,40,1.80],['paoFolha','Pão folha (tortilha)','un',60,20,1.20],
- ['carne','Carne moída / blend','g',18000,6000,0.045],['carnePanela','Carne de panela desfiada','g',3000,1000,0.06],
- ['lentilha','Hambúrguer de lentilha','g',2600,800,0.03],['soja','Carne de soja','g',1800,600,0.035],
- ['bacon','Bacon (fatia)','un',220,80,1.10],['cheddar','Queijo cheddar (fatia)','un',260,90,1.30],
- ['mussarela','Queijo mussarela (fatia)','un',240,90,1.00],['queijoPrato','Queijo prato (fatia)','un',60,20,1.10],
- ['tofu','Queijo tofu (fatia)','un',30,10,1.50],['ovo','Ovo','un',90,36,0.70],
- ['maionese','Maionese da casa','g',4000,1500,0.02],['maioneseVerde','Maionese verde','g',4500,1500,0.022],
- ['alface','Alface','g',2500,800,0.015],['tomate','Tomate','g',3000,1000,0.012],
- ['cebolaRoxa','Cebola roxa','g',1500,500,0.01],['cebolaCaramelizada','Cebola caramelizada','g',2000,700,0.025],
- ['cebolaCrisps','Cebola crisps','g',600,200,0.04],['pepperoni','Pepperoni (fatia)','un',160,60,0.90],
- ['doritos','Doritos','g',900,300,0.05],['rucula','Rúcula','g',800,300,0.03],
- ['onionRing','Onion ring (anel)','un',180,60,0.55],['batata','Batata frita (congelada)','g',20000,7000,0.018],
- ['repolho','Repolho','g',1500,500,0.008],['cenoura','Cenoura','g',1200,400,0.009],
- ['refriLata','Refri lata 350ml','un',96,36,3.20],['refri200','Refri 200ml','un',80,30,1.80],
- ['agua','Água mineral','un',48,24,1.50],['coca1l','Coca-Cola 1L','un',24,12,5.50],
- ['monster','Energético Monster','un',18,12,8.00],['chopp','Chopp da casa','ml',20000,8000,0.012],
+ // id, nome, unidade, qtd, minimo, custo unitário (estimativa p/ demo — editar com custos reais), fornecedor
+ ['pao','Pão de hambúrguer','un',120,40,1.50,'Padaria parceira (demo)'],['paoFolha','Pão folha (tortilha)','un',60,20,1.00,'Distribuidora (demo)'],
+ ['carne','Carne moída / blend','g',18000,6000,0.038,'Frigorífico (demo)'],['carnePanela','Carne de panela desfiada','g',3000,1000,0.05,'Frigorífico (demo)'],
+ ['lentilha','Hambúrguer de lentilha','g',2600,800,0.025,'Produção própria'],['soja','Carne de soja','g',1800,600,0.03,'Distribuidora (demo)'],
+ ['bacon','Bacon (fatia)','un',220,80,0.90,'Frigorífico (demo)'],['baconVegano','Bacon vegano de arroz (fatia)','un',40,16,0.80,'Distribuidora (demo)'],
+ ['cheddar','Queijo cheddar (fatia)','un',260,90,1.00,'Laticínios (demo)'],
+ ['mussarela','Queijo mussarela (fatia)','un',240,90,0.85,'Laticínios (demo)'],['queijoPrato','Queijo prato (fatia)','un',60,20,0.90,'Laticínios (demo)'],
+ ['tofu','Queijo tofu (fatia)','un',30,10,1.20,'Distribuidora (demo)'],['ovo','Ovo','un',90,36,0.60,'Granja (demo)'],
+ ['maionese','Maionese da casa','g',4000,1500,0.018,'Produção própria'],['maioneseVerde','Maionese verde','g',4500,1500,0.02,'Produção própria'],
+ ['maioneseAlho','Maionese de alho confitado e bacon','g',2500,800,0.025,'Produção própria'],['maioneseSoja','Maionese de soja','g',800,300,0.02,'Produção própria'],
+ ['barbecue','Molho barbecue','g',2000,700,0.02,'Distribuidora (demo)'],['geleiaPimenta','Geleia de pimenta','g',900,300,0.035,'Produção própria'],
+ ['mostardaMel','Molho mostarda e mel','g',700,250,0.03,'Produção própria'],['pimentaBiquinho','Pimenta biquinho','g',500,200,0.04,'Hortifruti (demo)'],
+ ['alface','Alface','g',2500,800,0.012,'Hortifruti (demo)'],['tomate','Tomate','g',3000,1000,0.01,'Hortifruti (demo)'],
+ ['tomateSeco','Tomate seco','g',600,200,0.05,'Distribuidora (demo)'],
+ ['cebolaRoxa','Cebola roxa','g',1500,500,0.008,'Hortifruti (demo)'],['cebolaCaramelizada','Cebola caramelizada','g',2000,700,0.02,'Produção própria'],
+ ['cebolaCrisps','Cebola crisps','g',600,200,0.035,'Produção própria'],['pepperoni','Pepperoni (fatia)','un',160,60,0.75,'Frigorífico (demo)'],
+ ['doritos','Doritos','g',900,300,0.045,'Distribuidora (demo)'],['rucula','Rúcula','g',800,300,0.025,'Hortifruti (demo)'],
+ ['onionRing','Onion ring (anel)','un',180,60,0.45,'Distribuidora (demo)'],['batata','Batata frita (congelada)','g',20000,7000,0.015,'Distribuidora (demo)'],
+ ['repolho','Repolho','g',1500,500,0.006,'Hortifruti (demo)'],['cenoura','Cenoura','g',1200,400,0.007,'Hortifruti (demo)'],
+ ['refriLata','Refri lata 350ml','un',96,36,2.80,'Bebidas (demo)'],['refri200','Refri 200ml','un',80,30,1.50,'Bebidas (demo)'],
+ ['agua','Água mineral','un',48,24,1.20,'Bebidas (demo)'],['coca1l','Coca-Cola 1L','un',24,12,4.80,'Bebidas (demo)'],
+ ['monster','Energético Monster','un',18,12,7.00,'Bebidas (demo)'],['chopp','Chopp da casa','ml',20000,8000,0.01,'Cervejaria parceira (demo)'],
+ ['embalagem','Embalagem (caixa/saco delivery)','un',300,100,0.60,'Distribuidora (demo)'],
 ];
 
 const CANAIS = ['Balcão','Cardápio Digital','WhatsApp','iFood','99Food','Keeta'];
@@ -62,7 +68,7 @@ let seq = 1000;
 
 // ---------- estado / persistência ----------
 function seed(){
-  const insumos={};INSUMOS_SEED.forEach(([id,nome,un,qtd,min,custo])=>insumos[id]={id,nome,un,qtd,min,custo});
+  const insumos={};INSUMOS_SEED.forEach(([id,nome,un,qtd,min,custo,fornecedor])=>insumos[id]={id,nome,un,qtd,min,custo,fornecedor:fornecedor||''});
   const mk=(canal,cliente,itens,pagamento,status,tipo='delivery',minAtras=0,obs='')=>({
     id:++seq,canal,cliente,itens:itens.map(([pid,q])=>({pid,q})),pagamento,status,tipo,obs,
     criado:new Date(Date.now()-minAtras*60000).toISOString(),
@@ -81,22 +87,52 @@ function seed(){
   ];
   const config={lojaAberta:true,delivery:true,retirada:true,balcao:true,taxaEntrega:0,tempoPreparo:25,
     canais:{'Balcão':true,'Cardápio Digital':true,'WhatsApp':true,'iFood':true,'99Food':true,'Keeta':true}};
-  return {insumos,pedidos,seq,config};
+  const movimentacoes=Object.values(insumos).map(i=>({id:'m'+(++seq),data:agora(),insumoId:i.id,tipo:'estoque inicial',qtd:i.qtd,saldo:i.qtd,motivo:'Saldo inicial da demonstração'}));
+  return {insumos,pedidos,seq,config,movimentacoes,precos:{},fichas:{}};
 }
 let DB;
 try{DB=JSON.parse(localStorage.getItem('seuburguer-mvp'))||null;}catch(e){DB=null;}
-if(!DB||!DB.config){DB=seed();salvar();}else{seq=DB.seq||1000;}
+if(!DB||!DB.config){DB=seed();salvar();}else{seq=DB.seq||1000;
+  // migração de versões anteriores da demo
+  DB.movimentacoes=DB.movimentacoes||[];DB.precos=DB.precos||{};DB.fichas=DB.fichas||{};
+  INSUMOS_SEED.forEach(([id,nome,un,qtd,min,custo,fornecedor])=>{
+    if(!DB.insumos[id])DB.insumos[id]={id,nome,un,qtd,min,custo,fornecedor:fornecedor||''};
+    else if(DB.insumos[id].fornecedor===undefined)DB.insumos[id].fornecedor=fornecedor||'';});
+  salvar();}
 function salvar(){DB.seq=seq;localStorage.setItem('seuburguer-mvp',JSON.stringify(DB));}
 function resetDemo(){if(confirm('Apagar os dados desta demonstração e voltar aos exemplos?')){localStorage.removeItem('seuburguer-mvp');DB=seed();salvar();pedidoAberto=null;toast('Demonstração resetada');render();}}
 const prod=id=>CARDAPIO.find(p=>p.id===id);
-function baixarInsumos(itens){const faltas=[];
-  itens.forEach(({pid,q})=>{Object.entries(prod(pid).ficha||{}).forEach(([ins,qtd])=>{
-    if(DB.insumos[ins]){DB.insumos[ins].qtd-=qtd*q;if(DB.insumos[ins].qtd<DB.insumos[ins].min)faltas.push(DB.insumos[ins].nome);}});});
+const precoDe=p=>DB.precos[p.id]??p.preco;
+const fichaDe=p=>DB.fichas[p.id]||p.ficha||{};
+function custoPrato(p){return Object.entries(fichaDe(p)).reduce((s,[ins,qt])=>s+(DB.insumos[ins]?.custo||0)*qt,0)
+  +(p.cat==='Bebidas'?0:(DB.insumos.embalagem?.custo||0));}
+const cmvPrato=p=>precoDe(p)?custoPrato(p)/precoDe(p)*100:0;
+const margemPrato=p=>precoDe(p)-custoPrato(p);
+function semaforo(cmv){return cmv<=40?['saudável','ok']:cmv<=50?['atenção','warn']:['crítico','alerta'];}
+const pct=v=>v.toFixed(1).replace('.',',')+'%';
+function registrarMov(insumoId,tipo,qtd,motivo){
+  DB.movimentacoes.unshift({id:'m'+(++seq),data:agora(),insumoId,tipo,qtd,saldo:DB.insumos[insumoId]?.qtd,motivo});
+  DB.movimentacoes=DB.movimentacoes.slice(0,400);}
+function baixarInsumos(itens,pedidoId){const faltas=[];
+  itens.forEach(({pid,q})=>{Object.entries(fichaDe(prod(pid))).forEach(([ins,qtd])=>{
+    if(DB.insumos[ins]){DB.insumos[ins].qtd=Math.round((DB.insumos[ins].qtd-qtd*q)*100)/100;
+      registrarMov(ins,'saída (venda)',-qtd*q,`Pedido #${pedidoId||'—'} · ${q}x ${prod(pid).nome}`);
+      if(DB.insumos[ins].qtd<DB.insumos[ins].min)faltas.push(DB.insumos[ins].nome);}});
+    if(prod(pid).cat!=='Bebidas'&&DB.insumos.embalagem){DB.insumos.embalagem.qtd-=q;
+      registrarMov('embalagem','saída (venda)',-q,`Pedido #${pedidoId||'—'} · ${q}x ${prod(pid).nome}`);}});
   return [...new Set(faltas)];}
+function estornarInsumos(p){
+  p.itens.forEach(({pid,q})=>{Object.entries(fichaDe(prod(pid))).forEach(([ins,qtd])=>{
+    if(DB.insumos[ins]){DB.insumos[ins].qtd=Math.round((DB.insumos[ins].qtd+qtd*q)*100)/100;
+      registrarMov(ins,'estorno (cancelamento)',qtd*q,`Pedido #${p.id} cancelado`);}});
+    if(prod(pid).cat!=='Bebidas'&&DB.insumos.embalagem){DB.insumos.embalagem.qtd+=q;
+      registrarMov('embalagem','estorno (cancelamento)',q,`Pedido #${p.id} cancelado`);}});}
 function novoPedido(canal,cliente,itens,pagamento,tipo,obs=''){
   const p={id:++seq,canal,cliente,itens,pagamento,status:'novo',tipo,obs,criado:agora(),
-    total:itens.reduce((s,i)=>s+prod(i.pid).preco*i.q,0)};
-  DB.pedidos.unshift(p);const faltas=baixarInsumos(itens);salvar();return {pedido:p,faltas};}
+    total:itens.reduce((s,i)=>s+precoDe(prod(i.pid))*i.q,0),
+    custo:itens.reduce((s,i)=>s+custoPrato(prod(i.pid))*i.q,0)};
+  DB.pedidos.unshift(p);const faltas=baixarInsumos(itens,p.id);salvar();return {pedido:p,faltas};}
+const custoPedido=p=>p.custo??p.itens.reduce((s,i)=>s+custoPrato(prod(i.pid))*i.q,0);
 
 // ---------- UI helpers ----------
 const ICONS={
@@ -107,6 +143,7 @@ const ICONS={
   cardapio:'<path d="M4 10a8 8 0 0 1 16 0Z"/><path d="M3 14h18M4 18a8 4 0 0 0 16 0"/>',
   estoque:'<path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
   insumos:'<path d="M12 2v4M12 6c-4 0-7 3-7 7a7 7 0 0 0 14 0c0-4-3-7-7-7Z"/>',
+  custos:'<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
   financeiro:'<path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/>',
   bot:'<path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5Z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/>',
   config:'<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/>',
@@ -115,7 +152,7 @@ const ico=(n,s=18)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="n
 const NAV=[
   ['Operação',[['dashboard','Dashboard'],['pedidos','Pedidos'],['kds','Cozinha · KDS'],['pdv','Caixa / PDV']]],
   ['Vendas',[['cardapio','Cardápio Digital'],['bot','Bot WhatsApp']]],
-  ['Gestão',[['estoque','Estoque'],['insumos','Insumos'],['financeiro','Financeiro'],['config','Configurações']]],
+  ['Gestão',[['estoque','Estoque'],['insumos','Insumos'],['custos','Custos & CMV'],['financeiro','Financeiro'],['config','Configurações']]],
 ];
 const canalClass=c=>({'iFood':'ch-ifood','99Food':'ch-99food','Keeta':'ch-keeta','WhatsApp':'ch-whatsapp','Balcão':'ch-balcao','Cardápio Digital':'ch-cardapio'}[c]||'ch-balcao');
 const canalBadge=c=>`<span class="ch ${canalClass(c)}">${c}</span>`;
@@ -163,7 +200,7 @@ function render(){
   const b=document.getElementById('badge-novos');if(b){b.textContent=novos;b.style.display=novos?'grid':'none';}
   document.getElementById('store-status-text').textContent=DB.config.lojaAberta?'Loja aberta · delivery':'Loja fechada';
   ({dashboard:telaDashboard,pedidos:telaPedidos,kds:telaKDS,pdv:telaPDV,cardapio:telaCardapio,
-    estoque:telaEstoque,insumos:telaInsumos,financeiro:telaFinanceiro,bot:telaBot,config:telaConfig}[tela])();
+    estoque:telaEstoque,insumos:telaInsumos,custos:telaCustos,financeiro:telaFinanceiro,bot:telaBot,config:telaConfig}[tela])();
 }
 function filtraBusca(lista){
   const q=buscaGlobal.trim().toLowerCase();if(!q)return lista;
@@ -185,6 +222,8 @@ function telaDashboard(){
     ${kpiCard(hj.length?fmt(fat/hj.length):'R$ 0','Ticket médio')}
     ${kpiCard(abertos,'Pedidos em aberto')}
     ${kpiCard(`<span style="color:${alertas.length?'var(--danger)':'var(--ok)'}">${alertas.length}</span>`,'Insumos abaixo do mínimo')}
+    ${kpiCard(fat?pct(hj.reduce((s,p)=>s+custoPedido(p),0)/fat*100):'—','CMV de hoje (custo ÷ vendas)')}
+    ${kpiCard(fmt(Object.values(DB.insumos).reduce((s,i)=>s+i.qtd*i.custo,0)),'Valor em estoque de insumos')}
   </div>
   <div class="two-col" style="margin-top:16px">
     <div class="card"><h3>Vendas por canal (hoje)</h3><div class="chart-box"><canvas id="ch-canais"></canvas></div></div>
@@ -245,7 +284,7 @@ function detalhePedido(id){
   <p class="muted" style="margin-top:10px"><strong>Cliente:</strong> ${esc(p.cliente)} · <strong>Tipo:</strong> ${p.tipo}
     · <strong>Pagamento:</strong> ${esc(p.pagamento)} · <strong>Recebido:</strong> ${hora(p.criado)} (há ${minutosDesde(p.criado)} min)</p>
   ${p.obs?`<p><strong>Observações:</strong> ${esc(p.obs)}</p>`:''}
-  ${p.itens.map(i=>`<div class="linha"><span>${i.q}x ${prod(i.pid).nome}</span><span>${fmt(prod(i.pid).preco*i.q)}</span></div>`).join('')}
+  ${p.itens.map(i=>`<div class="linha"><span>${i.q}x ${prod(i.pid).nome}</span><span>${fmt(precoDe(prod(i.pid))*i.q)}</span></div>`).join('')}
   <div class="linha"><strong>Total</strong><strong>${fmt(p.total)}</strong></div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
     ${prox?`<button class="btn btn-gold" onclick="mudarStatus(${p.id},'${prox}')">Avançar para ${prox}</button>`:''}
@@ -253,7 +292,7 @@ function detalhePedido(id){
     ${!['cancelado','entregue'].includes(p.status)?`<button class="btn btn-danger" onclick="mudarStatus(${p.id},'cancelado')">Cancelar pedido</button>`:''}
   </div></div>`;
 }
-function mudarStatus(id,st){const p=DB.pedidos.find(x=>x.id===id);p.status=st;salvar();toast(`Pedido #${id} agora está: ${st}`);render();}
+function mudarStatus(id,st){const p=DB.pedidos.find(x=>x.id===id);if(st==='cancelado'&&p.status!=='cancelado')estornarInsumos(p);p.status=st;salvar();toast(`Pedido #${id} agora está: ${st}`);render();}
 function simularPedido(){
   const canais=['iFood','99Food','Keeta','WhatsApp'].filter(c=>DB.config.canais[c]);
   const canal=canais[Math.floor(Math.random()*canais.length)]||'iFood';
@@ -268,12 +307,13 @@ function imprimirComanda(id){
    <h2>SEU BURGUER</h2><div style="text-align:center">Você merece o extraordinário<br>Rua Tuiuti, 2083 — Santa Maria/RS<br>(55) 99170-1028</div><hr>
    <div><strong>PEDIDO #${p.id}</strong> — ${p.canal}<br>${new Date(p.criado).toLocaleString('pt-BR')}<br>
    Cliente: ${esc(p.cliente)}<br>Tipo: ${p.tipo}</div><hr>
-   ${p.itens.map(i=>`<div>${i.q}x ${prod(i.pid).nome} .... ${fmt(prod(i.pid).preco*i.q)}</div>`).join('')}
+   ${p.itens.map(i=>`<div>${i.q}x ${prod(i.pid).nome} .... ${fmt(precoDe(prod(i.pid))*i.q)}</div>`).join('')}
    ${p.obs?`<hr><div>OBS: ${esc(p.obs)}</div>`:''}<hr>
    <div><strong>TOTAL: ${fmt(p.total)}</strong><br>Pagamento: ${esc(p.pagamento)}</div><hr>
    <div style="text-align:center">Obrigado pela preferência!</div>`;
-  window.print();
+  document.body.className='print-comanda';window.print();document.body.className='';
 }
+function imprimirRelatorio(){document.body.className='print-relatorio';window.print();document.body.className='';}
 
 // ---------- KDS ----------
 function telaKDS(){
@@ -306,14 +346,14 @@ function gradeProdutos(carrinho,fn){
     if(!itens.length)return '';
     return `<h2 class="cat-title">${cat}</h2><div class="produtos">
     ${itens.map(p=>`<div class="produto"><h4>${p.nome}</h4><p>${p.desc}</p>
-      <div class="row"><span class="preco">${fmt(p.preco)}</span>
+      <div class="row"><span class="preco">${fmt(precoDe(p))}</span>
       ${carrinho[p.id]?`<span class="qty"><button onclick="${fn}('${p.id}',-1)" aria-label="Diminuir">−</button>${carrinho[p.id]}<button onclick="${fn}('${p.id}',1)" aria-label="Aumentar">+</button></span>`
         :`<button class="btn btn-sm btn-gold" onclick="${fn}('${p.id}',1)">Adicionar</button>`}
       </div></div>`).join('')}</div>`;}).join('')||'<div class="card empty">Nenhum produto encontrado na busca.</div>';
 }
 function resumoCarrinho(carrinho){
   const itens=Object.entries(carrinho).filter(([,q])=>q>0);
-  const total=itens.reduce((s,[id,q])=>s+prod(id).preco*q,0);
+  const total=itens.reduce((s,[id,q])=>s+precoDe(prod(id))*q,0);
   return {itens:itens.map(([pid,q])=>({pid,q})),total,
     html:itens.length?itens.map(([id,q])=>`<div class="linha"><span>${q}x ${prod(id).nome}</span><span>${fmt(prod(id).preco*q)}</span></div>`).join('')
       +`<div class="linha"><strong>Total</strong><strong>${fmt(total)}</strong></div>`:'<p class="muted">Carrinho vazio. Adicione itens ao lado.</p>'};
@@ -381,36 +421,99 @@ function telaEstoque(){
   const q=buscaGlobal.trim().toLowerCase();
   const produtos=CARDAPIO.filter(p=>!q||p.nome.toLowerCase().includes(q)).map(p=>{
     let pode=Infinity;
-    Object.entries(p.ficha||{}).forEach(([ins,qt])=>{if(DB.insumos[ins])pode=Math.min(pode,Math.floor(DB.insumos[ins].qtd/qt));});
+    Object.entries(fichaDe(p)).forEach(([ins,qt])=>{if(DB.insumos[ins])pode=Math.min(pode,Math.floor(DB.insumos[ins].qtd/qt));});
     return {...p,pode:pode===Infinity?0:pode};});
   app().innerHTML=head('Estoque de produtos','Quantas unidades de cada item dá para produzir com os insumos atuais (ficha técnica)')
   +`<div class="table-wrap"><table><thead><tr><th>Produto</th><th>Categoria</th><th>Preço</th><th>Dá para fazer</th><th>Status</th></tr></thead><tbody>
-  ${produtos.map(p=>`<tr><td><strong>${p.nome}</strong></td><td>${p.cat}</td><td>${fmt(p.preco)}</td><td><strong>${p.pode}</strong></td>
+  ${produtos.map(p=>`<tr><td><strong>${p.nome}</strong></td><td>${p.cat}</td><td>${fmt(precoDe(p))}</td><td><strong>${p.pode}</strong></td>
     <td>${p.pode===0?'<span class="alerta">Esgotado</span>':p.pode<10?'<span class="warn">Acabando</span>':'<span class="ok">OK</span>'}</td></tr>`).join('')}
   </tbody></table></div>`;
 }
+let mostrarFormInsumo=false;
 function telaInsumos(){
   const q=buscaGlobal.trim().toLowerCase();
-  const lista=Object.values(DB.insumos).filter(i=>!q||i.nome.toLowerCase().includes(q));
-  app().innerHTML=head('Insumos e ficha técnica','Baixa automática a cada venda, conforme o receituário do Seu Burguer',
-    `<button class="btn" onclick="exportarInsumosCSV()">Exportar CSV</button>`)
-  +`<div class="table-wrap"><table><thead><tr><th>Insumo</th><th>Nível</th><th>Quantidade</th><th>Mínimo</th><th>Custo est.</th><th>Status</th><th></th></tr></thead><tbody>
-  ${lista.map(i=>{const pct=Math.max(0,Math.min(100,i.qtd/(i.min*3)*100));return `<tr>
-    <td><strong>${i.nome}</strong></td>
-    <td><div class="progress"><div class="${i.qtd<i.min?'low':''}" style="width:${pct}%"></div></div></td>
-    <td><strong>${i.qtd}</strong> ${i.un}</td><td>${i.min} ${i.un}</td><td>${fmt(i.custo)}/${i.un}</td>
+  const lista=Object.values(DB.insumos).filter(i=>!q||i.nome.toLowerCase().includes(q)||(i.fornecedor||'').toLowerCase().includes(q));
+  const valor=Object.values(DB.insumos).reduce((s,i)=>s+i.qtd*i.custo,0);
+  const alertas=Object.values(DB.insumos).filter(i=>i.qtd<i.min);
+  const movs=DB.movimentacoes.slice(0,30);
+  app().innerHTML=head('Insumos e estoque','Cadastro completo, movimentações e baixa automática a cada venda (ficha técnica)',
+    `<button class="btn btn-gold" onclick="mostrarFormInsumo=!mostrarFormInsumo;render()">${mostrarFormInsumo?'Fechar cadastro':'+ Novo insumo'}</button>
+     <button class="btn" onclick="exportarInsumosCSV()">Exportar CSV</button>
+     <button class="btn" onclick="imprimirRelatorio()">Imprimir</button>`)
+  +`<div class="grid">
+    ${kpiCard(fmt(valor),'Valor total em estoque')}
+    ${kpiCard(Object.keys(DB.insumos).length,'Insumos cadastrados')}
+    ${kpiCard(`<span style="color:${alertas.length?'var(--danger)':'var(--ok)'}">${alertas.length}</span>`,'Abaixo do estoque mínimo')}
+    ${kpiCard(DB.movimentacoes.length,'Movimentações registradas')}
+  </div>
+  ${alertas.length?`<div class="card" style="margin-top:14px;border-color:#f0c9c6"><strong class="alerta">Repor:</strong> ${alertas.map(i=>`${i.nome} (${i.qtd} ${i.un} · mín. ${i.min})`).join(' · ')}</div>`:''}
+  ${mostrarFormInsumo?`<div class="card" style="margin-top:14px"><h3>Cadastrar insumo</h3>
+    <div class="form-grid">
+      <label>Nome<input id="ins-nome" placeholder="Ex.: Queijo coalho"></label>
+      <label>Unidade<select id="ins-un"><option>un</option><option>g</option><option>kg</option><option>ml</option><option>L</option></select></label>
+      <label>Custo unitário (R$)<input id="ins-custo" type="number" step="0.001" min="0" placeholder="0,00"></label>
+      <label>Estoque inicial<input id="ins-qtd" type="number" step="any" min="0" value="0"></label>
+      <label>Estoque mínimo<input id="ins-min" type="number" step="any" min="0" value="0"></label>
+      <label>Fornecedor (opcional)<input id="ins-forn" placeholder="Ex.: Distribuidora X"></label>
+    </div>
+    <button class="btn btn-gold" style="margin-top:12px" onclick="cadastrarInsumo()">Salvar insumo</button></div>`:''}
+  <div class="table-wrap" style="margin-top:16px"><table><thead><tr>
+    <th>Insumo</th><th>Nível</th><th>Estoque</th><th>Mínimo</th><th>Custo unit. (editável)</th><th>Valor em estoque</th><th>Fornecedor</th><th>Status</th><th>Movimentar</th></tr></thead><tbody>
+  ${lista.map(i=>{const pctN=Math.max(0,Math.min(100,i.min?i.qtd/(i.min*3)*100:100));return `<tr>
+    <td><strong>${esc(i.nome)}</strong></td>
+    <td><div class="progress"><div class="${i.qtd<i.min?'low':''}" style="width:${pctN}%"></div></div></td>
+    <td><strong>${i.qtd}</strong> ${i.un}</td>
+    <td><input class="input-mini" type="number" step="any" min="0" value="${i.min}" onchange="editarInsumo('${i.id}','min',this.value)" aria-label="Estoque mínimo de ${esc(i.nome)}"> ${i.un}</td>
+    <td>R$ <input class="input-mini" type="number" step="0.001" min="0" value="${i.custo}" onchange="editarInsumo('${i.id}','custo',this.value)" aria-label="Custo unitário de ${esc(i.nome)}">/${i.un}</td>
+    <td>${fmt(i.qtd*i.custo)}</td>
+    <td><input class="input-forn" value="${esc(i.fornecedor||'')}" placeholder="—" onchange="editarInsumo('${i.id}','fornecedor',this.value)" aria-label="Fornecedor de ${esc(i.nome)}"></td>
     <td>${i.qtd<i.min?'<span class="alerta">Repor</span>':'<span class="ok">OK</span>'}</td>
-    <td><button class="btn btn-sm" onclick="entradaInsumo('${i.id}')">+ Entrada</button></td></tr>`;}).join('')}
+    <td style="white-space:nowrap">
+      <button class="btn btn-sm" onclick="movimentarInsumo('${i.id}','entrada')">+ Entrada</button>
+      <button class="btn btn-sm" onclick="movimentarInsumo('${i.id}','saida')">− Saída</button>
+      <button class="btn btn-sm" onclick="movimentarInsumo('${i.id}','ajuste')">Ajuste</button></td></tr>`;}).join('')}
   </tbody></table></div>
-  <h2>Ficha técnica (hambúrgueres)</h2><div class="card">
-  ${CARDAPIO.slice(0,12).map(p=>`<div class="linha"><span><strong>${p.nome}</strong></span>
-    <span class="small muted" style="text-align:right">${Object.entries(p.ficha).map(([ins,qt])=>`${DB.insumos[ins]?.nome||ins}: ${qt}${DB.insumos[ins]?.un||''}`).join(' · ')}</span></div>`).join('')}
-  </div>`;
+  <p class="small muted" style="margin-top:10px">Editar o <strong>custo unitário</strong> recalcula na hora o custo e o CMV de todos os pratos em <a href="#" onclick="ir('custos');return false">Custos &amp; CMV</a>. Custos atuais são estimativas da demonstração — troque pelos valores reais das notas de compra.</p>
+  <h2>Histórico de movimentações</h2>
+  <div class="table-wrap"><table><thead><tr><th>Data/hora</th><th>Insumo</th><th>Tipo</th><th>Quantidade</th><th>Saldo após</th><th>Motivo</th></tr></thead><tbody>
+  ${movs.map(m=>`<tr><td>${new Date(m.data).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td>
+    <td>${esc(DB.insumos[m.insumoId]?.nome||m.insumoId)}</td><td>${esc(m.tipo)}</td>
+    <td class="${m.qtd<0?'alerta':'ok'}">${m.qtd>0?'+':''}${m.qtd} ${DB.insumos[m.insumoId]?.un||''}</td>
+    <td>${m.saldo??'—'}</td><td class="small">${esc(m.motivo||'')}</td></tr>`).join('')||'<tr><td colspan="6">Sem movimentações ainda.</td></tr>'}
+  </tbody></table></div>`;
 }
-function entradaInsumo(id){
-  const i=DB.insumos[id];const v=prompt(`Entrada de ${i.nome} (${i.un}). Quantidade:`);
+function cadastrarInsumo(){
+  const nome=document.getElementById('ins-nome').value.trim();
+  if(!nome){toast('Informe o nome do insumo');return;}
+  const id='ins-'+nome.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-')+'-'+(++seq);
+  DB.insumos[id]={id,nome,un:document.getElementById('ins-un').value,
+    custo:parseFloat(document.getElementById('ins-custo').value)||0,
+    qtd:parseFloat(document.getElementById('ins-qtd').value)||0,
+    min:parseFloat(document.getElementById('ins-min').value)||0,
+    fornecedor:document.getElementById('ins-forn').value.trim()};
+  registrarMov(id,'cadastro',DB.insumos[id].qtd,'Cadastro de insumo');
+  mostrarFormInsumo=false;salvar();toast('Insumo cadastrado: '+nome);render();
+}
+function editarInsumo(id,campo,valor){
+  const i=DB.insumos[id];
+  if(campo==='fornecedor')i.fornecedor=valor.trim();
+  else i[campo]=Math.max(0,parseFloat(String(valor).replace(',','.'))||0);
+  salvar();toast(campo==='custo'?`Custo de ${i.nome} atualizado — CMV recalculado`:'Insumo atualizado');render();
+}
+function movimentarInsumo(id,tipo){
+  const i=DB.insumos[id];
+  const rotulo={entrada:'Entrada (compra/reposição)',saida:'Saída (perda/uso manual)',ajuste:'Ajuste de inventário (novo saldo)'}[tipo];
+  const v=prompt(`${rotulo} — ${i.nome} (saldo atual: ${i.qtd} ${i.un}). Quantidade:`);
   const n=parseFloat((v||'').replace(',','.'));
-  if(!isNaN(n)&&n>0){i.qtd+=n;salvar();toast(`Entrada registrada: +${n} ${i.un} de ${i.nome}`);render();}
+  if(isNaN(n)||n<0)return;
+  const motivo=prompt('Motivo (opcional):')||rotulo;
+  let delta;
+  if(tipo==='entrada'){delta=n;i.qtd+=n;}
+  else if(tipo==='saida'){delta=-n;i.qtd-=n;}
+  else{delta=n-i.qtd;i.qtd=n;}
+  i.qtd=Math.round(i.qtd*100)/100;
+  registrarMov(id,tipo==='ajuste'?'ajuste de inventário':tipo==='entrada'?'entrada manual':'saída manual',Math.round(delta*100)/100,motivo);
+  salvar();toast(`Movimentação registrada: ${i.nome} agora tem ${i.qtd} ${i.un}`);render();
 }
 function baixarCSV(nome,linhas){
   const csv=linhas.map(l=>l.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(';')).join('\n');
@@ -419,8 +522,133 @@ function baixarCSV(nome,linhas){
   a.download=nome;a.click();URL.revokeObjectURL(a.href);toast('CSV exportado: '+nome);
 }
 function exportarInsumosCSV(){
-  baixarCSV('insumos-seu-burguer.csv',[['Insumo','Quantidade','Unidade','Mínimo','Custo unitário estimado'],
-    ...Object.values(DB.insumos).map(i=>[i.nome,i.qtd,i.un,i.min,i.custo.toFixed(2).replace('.',',')])]);
+  baixarCSV('insumos-seu-burguer.csv',[['Insumo','Quantidade','Unidade','Mínimo','Custo unitário','Valor em estoque','Fornecedor'],
+    ...Object.values(DB.insumos).map(i=>[i.nome,i.qtd,i.un,i.min,i.custo.toFixed(3).replace('.',','),(i.qtd*i.custo).toFixed(2).replace('.',','),i.fornecedor||''])]);
+}
+
+// ---------- custos & CMV ----------
+let custoOrdem={campo:'cmv',dir:-1},custoCat='Todas',pratoAberto=null;
+function ordenarCustos(campo){
+  if(custoOrdem.campo===campo)custoOrdem.dir*=-1;else custoOrdem={campo,dir:1};
+  render();}
+function linhasCusto(){
+  const q=buscaGlobal.trim().toLowerCase();
+  let lista=CARDAPIO.filter(p=>(custoCat==='Todas'||p.cat===custoCat)&&(!q||p.nome.toLowerCase().includes(q)))
+    .map(p=>({p,preco:precoDe(p),custo:custoPrato(p),cmv:cmvPrato(p),margem:margemPrato(p)}));
+  const k=custoOrdem.campo,d=custoOrdem.dir;
+  lista.sort((a,b)=>k==='nome'?a.p.nome.localeCompare(b.p.nome)*d:(a[k]-b[k])*d);
+  return lista;
+}
+function telaCustos(){
+  const lista=linhasCusto();
+  const vs=validos(),fat=vs.reduce((s,p)=>s+p.total,0),custo=vs.reduce((s,p)=>s+custoPedido(p),0);
+  const cmvGeral=fat?custo/fat*100:0;
+  const seta=c=>custoOrdem.campo===c?(custoOrdem.dir>0?' ↑':' ↓'):'';
+  const th=(campo,label)=>`<th class="ordenavel" onclick="ordenarCustos('${campo}')" title="Ordenar">${label}${seta(campo)}</th>`;
+  app().innerHTML=head('Custos & CMV','Ficha técnica, custo de cada prato e CMV — edite custo de insumo ou preço e tudo recalcula',
+    `<button class="btn" onclick="exportarCustosCSV()">Exportar CSV</button>
+     <button class="btn" onclick="imprimirRelatorio()">Imprimir relatório</button>`)
+  +`<div class="grid">
+    ${kpiCard(pct(cmvGeral),'CMV do período (todos os canais)')}
+    ${kpiCard(fmt(fat),'Faturamento do período')}
+    ${kpiCard(fmt(custo),'Custo dos itens vendidos')}
+    ${kpiCard(fmt(fat-custo),'Margem bruta do período')}
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Como o CMV é calculado</h3>
+    <p class="small" style="margin:0"><strong>CMV % = custo dos ingredientes dos itens vendidos ÷ faturamento × 100.</strong>
+    O custo de cada prato vem da ficha técnica (ingrediente × quantidade × custo unitário do insumo, + embalagem).
+    Cada venda baixa os insumos do estoque e registra o custo daquele pedido, então o CMV do período reflete o que foi realmente vendido.
+    Semáforo: <span class="ok">● saudável até 40%</span> · <span class="warn">● atenção 40–50%</span> · <span class="alerta">● crítico acima de 50%</span>.
+    Custos de insumo atuais são estimativas da demonstração — ajuste em Insumos com os valores reais.</p></div>
+  <div class="chips" style="margin:16px 0 12px">${['Todas',...new Set(CARDAPIO.map(p=>p.cat))].map(c=>
+    `<button class="chip ${c===custoCat?'ativo':''}" onclick="custoCat='${c}';render()">${c}</button>`).join('')}</div>
+  <div class="table-wrap"><table><thead><tr>
+    ${th('nome','Prato')}<th>Categoria</th>${th('preco','Preço de venda')}${th('custo','Custo (ficha técnica)')}
+    ${th('margem','Margem bruta')}${th('cmv','CMV do prato')}<th>Semáforo</th><th></th></tr></thead><tbody>
+  ${lista.map(({p,preco,custo:c,cmv,margem})=>{const [rot,cls]=semaforo(cmv);return `<tr>
+    <td><strong>${p.nome}</strong></td><td>${p.cat}</td>
+    <td>R$ <input class="input-mini" type="number" step="0.5" min="0" value="${preco}" onchange="editarPreco('${p.id}',this.value)" aria-label="Preço de ${p.nome}"></td>
+    <td><strong>${fmt(c)}</strong></td>
+    <td>${fmt(margem)} <span class="muted small">(${pct(preco?margem/preco*100:0)})</span></td>
+    <td><strong>${pct(cmv)}</strong></td>
+    <td><span class="${cls}">● ${rot}</span></td>
+    <td><button class="btn btn-sm" onclick="pratoAberto=pratoAberto==='${p.id}'?null:'${p.id}';render()">${pratoAberto===p.id?'Fechar cálculo':'Ver cálculo'}</button></td></tr>
+    ${pratoAberto===p.id?`<tr><td colspan="8" style="background:var(--surface-2)">${detalheCusto(p)}</td></tr>`:''}`;}).join('')}
+  </tbody></table></div>
+  <h2>CMV por canal</h2>
+  <div class="two-col">
+    <div class="card"><h3>CMV % por canal</h3><div class="chart-box"><canvas id="cmv-canais"></canvas></div></div>
+    <div class="card"><h3>Detalhe por canal</h3>
+      ${CANAIS.map(c=>{const ps=vs.filter(p=>p.canal===c);const f=ps.reduce((s,p)=>s+p.total,0),cu=ps.reduce((s,p)=>s+custoPedido(p),0);
+        return `<div class="linha"><span>${canalBadge(c)}</span><span class="small">${fmt(f)} · custo ${fmt(cu)} · <strong>CMV ${f?pct(cu/f*100):'—'}</strong></span></div>`;}).join('')}
+      <p class="small muted">Taxas dos apps (iFood/99Food/Keeta) e custo de entrega não entram no CMV de ingredientes — entram na margem por canal no financeiro real.</p>
+    </div>
+  </div>`;
+  if(typeof Chart!=='undefined'){
+    const dados=CANAIS.map(c=>{const ps=vs.filter(p=>p.canal===c);const f=ps.reduce((s,p)=>s+p.total,0);
+      return f?ps.reduce((s,p)=>s+custoPedido(p),0)/f*100:0;});
+    charts.push(new Chart(document.getElementById('cmv-canais'),{type:'bar',
+      data:{labels:CANAIS,datasets:[{data:dados,borderRadius:8,
+        backgroundColor:dados.map(v=>v<=40?'#177245':v<=50?'#e0a800':'#b3261e')}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},
+        tooltip:{callbacks:{label:x=>'CMV '+pct(x.parsed.y)}}},
+        scales:{y:{ticks:{callback:v=>v+'%'},grid:{color:'#eef0ea'}},x:{grid:{display:false}}}}}));
+  }
+}
+function detalheCusto(p){
+  const ficha=fichaDe(p);
+  const linhas=Object.entries(ficha).map(([ins,qt])=>{const i=DB.insumos[ins];
+    return `<tr><td>${esc(i?.nome||ins)}</td>
+      <td><input class="input-mini" type="number" step="any" min="0" value="${qt}" onchange="editarFicha('${p.id}','${ins}',this.value)" aria-label="Quantidade de ${esc(i?.nome||ins)}"> ${i?.un||''}</td>
+      <td>${fmt(i?.custo||0)}/${i?.un||''}</td><td><strong>${fmt((i?.custo||0)*qt)}</strong></td>
+      <td><button class="btn btn-sm" onclick="removerDaFicha('${p.id}','${ins}')">Remover</button></td></tr>`;}).join('');
+  const emb=p.cat==='Bebidas'?0:(DB.insumos.embalagem?.custo||0);
+  const c=custoPrato(p),preco=precoDe(p),cmv=cmvPrato(p),[rot,cls]=semaforo(cmv);
+  const disponiveis=Object.values(DB.insumos).filter(i=>!(i.id in ficha));
+  return `<h3 style="margin-top:4px">Cálculo aberto — ${p.nome}</h3>
+  <div class="table-wrap"><table><thead><tr><th>Ingrediente</th><th>Quantidade (editável)</th><th>Custo unitário</th><th>Custo no prato</th><th></th></tr></thead>
+  <tbody>${linhas}
+  ${emb?`<tr><td>Embalagem</td><td>1 un</td><td>${fmt(emb)}/un</td><td><strong>${fmt(emb)}</strong></td><td></td></tr>`:''}
+  </tbody></table></div>
+  <div class="linha"><span>Custo total do prato</span><strong>${fmt(c)}</strong></div>
+  <div class="linha"><span>Preço de venda</span><strong>${fmt(preco)}</strong></div>
+  <div class="linha"><span>Margem bruta</span><strong>${fmt(preco-c)} (${pct(preco?(preco-c)/preco*100:0)})</strong></div>
+  <div class="linha"><span>CMV do prato = ${fmt(c)} ÷ ${fmt(preco)} × 100</span><strong class="${cls}">${pct(cmv)} · ${rot}</strong></div>
+  <div class="toolbar">
+    <select id="add-ins-${p.id}" aria-label="Adicionar ingrediente">${disponiveis.map(i=>`<option value="${i.id}">${esc(i.nome)}</option>`).join('')}</select>
+    <input id="add-qtd-${p.id}" type="number" step="any" min="0" placeholder="Qtd" style="width:90px" aria-label="Quantidade">
+    <button class="btn btn-sm" onclick="adicionarNaFicha('${p.id}')">+ Adicionar ingrediente</button>
+    ${DB.fichas[p.id]?`<button class="btn btn-sm" onclick="delete DB.fichas['${p.id}'];salvar();toast('Ficha restaurada ao padrão do receituário');render()">Restaurar ficha padrão</button>`:''}
+  </div>
+  <p class="small muted">Quantidades seguem o padrão de montagem do receituário (1 fatia de queijo, 2 de bacon; Monstro: 4 cheddar e 3 bacon; pepperoni 4 fatias; Doritos 20g; cebola caramelizada 20g). Alterar quantidade, preço ou custo do insumo recalcula custo, margem e CMV na hora — use para simular reajustes.</p>`;
+}
+function editarPreco(id,valor){
+  const v=Math.max(0,parseFloat(String(valor).replace(',','.'))||0);
+  DB.precos[id]=v;salvar();toast(`Preço de ${prod(id).nome} atualizado para ${fmt(v)} — CMV recalculado`);render();
+}
+function editarFicha(pid,ins,valor){
+  const p=prod(pid);DB.fichas[pid]={...fichaDe(p)};
+  DB.fichas[pid][ins]=Math.max(0,parseFloat(String(valor).replace(',','.'))||0);
+  salvar();toast('Ficha técnica atualizada — custo recalculado');render();
+}
+function removerDaFicha(pid,ins){
+  const p=prod(pid);DB.fichas[pid]={...fichaDe(p)};delete DB.fichas[pid][ins];
+  salvar();toast('Ingrediente removido da ficha');render();
+}
+function adicionarNaFicha(pid){
+  const ins=document.getElementById('add-ins-'+pid).value;
+  const qt=parseFloat(document.getElementById('add-qtd-'+pid).value)||0;
+  if(!ins||qt<=0){toast('Escolha o ingrediente e a quantidade');return;}
+  const p=prod(pid);DB.fichas[pid]={...fichaDe(p),[ins]:qt};
+  salvar();toast('Ingrediente adicionado à ficha');render();
+}
+function exportarCustosCSV(){
+  baixarCSV('custos-cmv-seu-burguer.csv',
+    [['Prato','Categoria','Preço de venda','Custo (ficha técnica)','Margem bruta R$','Margem %','CMV %','Semáforo'],
+     ...linhasCusto().map(({p,preco,custo,cmv,margem})=>[p.nome,p.cat,
+       preco.toFixed(2).replace('.',','),custo.toFixed(2).replace('.',','),
+       margem.toFixed(2).replace('.',','),(preco?margem/preco*100:0).toFixed(1).replace('.',','),
+       cmv.toFixed(1).replace('.',','),semaforo(cmv)[0]])]);
 }
 
 // ---------- financeiro ----------
@@ -431,8 +659,7 @@ function telaFinanceiro(){
   const pags={};vs.forEach(p=>pags[p.pagamento]=(pags[p.pagamento]||0)+p.total);
   const mais={};vs.forEach(p=>p.itens.forEach(i=>mais[i.pid]=(mais[i.pid]||0)+i.q));
   const top=Object.entries(mais).sort((a,b)=>b[1]-a[1]).slice(0,6);
-  const custo=vs.reduce((s,p)=>s+p.itens.reduce((s2,i)=>s2+Object.entries(prod(i.pid).ficha||{})
-    .reduce((s3,[ins,qt])=>s3+(DB.insumos[ins]?.custo||0)*qt*i.q,0),0),0);
+  const custo=vs.reduce((s,p)=>s+custoPedido(p),0);
   app().innerHTML=head('Financeiro e relatórios','Vendas, canais, pagamentos e custo estimado de insumos (demonstração)',
     `<button class="btn" onclick="exportarVendasCSV()">Exportar vendas CSV</button>
      <button class="btn" onclick="window.print()">Imprimir relatório</button>`)
@@ -440,7 +667,8 @@ function telaFinanceiro(){
     ${kpiCard(fmt(total),'Vendas no período')}
     ${kpiCard(vs.length,'Pedidos')}
     ${kpiCard(vs.length?fmt(total/vs.length):'R$ 0','Ticket médio')}
-    ${kpiCard(fmt(custo),`Custo est. de insumos · CMV ${total?Math.round(custo/total*100):0}%`)}
+    ${kpiCard(fmt(custo),`Custo dos itens vendidos · CMV ${total?pct(custo/total*100):'—'}`)}
+    ${kpiCard(fmt(total-custo),'Margem bruta (vendas − custo)')}
   </div>
   <div class="two-col" style="margin-top:16px">
     <div class="card"><h3>Vendas por canal</h3><div class="chart-box"><canvas id="fin-canais"></canvas></div></div>
@@ -452,7 +680,7 @@ function telaFinanceiro(){
     <div class="card"><h3>Mais vendidos</h3>
       ${top.map(([id,qt])=>`<div class="linha"><span>${prod(id).nome}</span><strong>${qt} un</strong></div>`).join('')||'<p class="muted">Sem vendas.</p>'}</div>
   </div>
-  <p class="small muted" style="margin-top:14px">Relatórios reais por período, taxas dos apps (iFood/99Food/Keeta), fluxo de caixa e conciliação entram com o backend (ver plano de integrações).</p>`;
+  <p class="small muted" style="margin-top:14px">CMV = custo dos itens vendidos ÷ faturamento. Detalhe por prato e por canal em Custos & CMV. Taxas dos apps (iFood/99Food/Keeta), fluxo de caixa e conciliação entram com o backend (ver plano de integrações).</p>`;
   if(typeof Chart!=='undefined'){
     const cores={'Balcão':'#68736c','Cardápio Digital':'#c9a227','WhatsApp':'#128c4a','iFood':'#c81e1e','99Food':'#e0a800','Keeta':'#0d7a43'};
     charts.push(new Chart(document.getElementById('fin-canais'),{type:'bar',

@@ -37,6 +37,28 @@ Bibliotecas utilizadas via CDN:
 - **Chart.js 4.4.1** — MIT License (gráficos).
 - **Inter** e **Playfair Display** — SIL Open Font License 1.1 (Google Fonts).
 
+## Insumos, estoque e CMV (v3)
+- **Insumos**: cadastro completo (nome, unidade, custo unitário editável,
+  estoque atual, estoque mínimo, fornecedor), entradas/saídas/ajustes de
+  inventário com **histórico de movimentações**, alertas de reposição e
+  **valor total em estoque**. Exportação CSV e impressão.
+- **Custos & CMV** (tela dedicada): ficha técnica de todos os itens do
+  cardápio (hambúrgueres, combos, tortilhas, porções e bebidas, nos padrões
+  do receituário), **custo de cada prato** calculado dos insumos (+ embalagem),
+  preço de venda editável, margem bruta em R$ e %, **CMV % do prato** com
+  semáforo (saudável ≤40%, atenção 40–50%, crítico >50%), tabela ordenável
+  com filtro por categoria e **cálculo aberto por prato**
+  (ingrediente × quantidade × custo), com edição da ficha
+  (quantidades, adicionar/remover ingrediente, restaurar padrão).
+- **Simulação**: alterar custo de insumo, preço ou quantidade da ficha
+  recalcula custo/margem/CMV de tudo na hora.
+- **CMV geral e por canal**: CMV % = custo dos itens vendidos ÷ faturamento.
+  Cada venda baixa os insumos, registra a movimentação e grava o custo do
+  pedido; cancelar um pedido estorna os insumos. Gráfico de CMV por canal,
+  exportação CSV de custos/CMV e impressão do relatório.
+- Custos de insumo da demonstração são **estimativas** — substituir pelos
+  valores reais das notas de compra para o CMV refletir a operação.
+
 ## Como abrir/testar
 1. Abra `index.html` no navegador (ou sirva a pasta: `python3 -m http.server`).
    Para os gráficos/fonte carregarem, é preciso internet (CDN).
@@ -47,6 +69,9 @@ Bibliotecas utilizadas via CDN:
    cliente (teste o cupom VOLTEI10).
 6. Em **Financeiro**, exporte o CSV; em **Configurações**, feche a loja e veja
    o aviso no cardápio digital.
+7. Em **Insumos**, cadastre um insumo, registre entrada/saída/ajuste e edite
+   um custo; em **Custos & CMV**, abra o cálculo de um prato, simule um preço
+   novo e exporte o CSV de custos.
 7. "Resetar demonstração" (menu lateral) volta aos dados de exemplo.
 
 ## Arquivos

@@ -1,0 +1,44 @@
+:root{--verde:#0b3d2e;--verde2:#12503c;--dourado:#f5c542;--fundo:#f6f3ec;--card:#fff;--texto:#222;--muted:#777;--vermelho:#c0392b;--ok:#1e8449}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:var(--fundo);color:var(--texto)}
+.topo{background:var(--verde);color:#fff;display:flex;gap:14px;align-items:center;padding:12px 18px;flex-wrap:wrap}
+.logo{font-size:20px}.logo span{color:var(--dourado);font-size:14px}
+.demo-badge{background:var(--dourado);color:#222;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700}
+.menu{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px;background:var(--verde2)}
+.menu button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.35);padding:8px 14px;border-radius:20px;cursor:pointer;font-size:14px}
+.menu button.ativo{background:var(--dourado);color:#222;font-weight:700;border-color:var(--dourado)}
+.badge{background:var(--vermelho);color:#fff;border-radius:12px;padding:0 7px;font-size:12px}
+main{max-width:1200px;margin:0 auto;padding:18px}
+h1{color:var(--verde)}h2{color:var(--verde)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+.card{background:var(--card);border-radius:14px;padding:16px;box-shadow:0 2px 8px rgba(0,0,0,.07)}
+.kpi{font-size:30px;font-weight:800;color:var(--verde)}.kpi-label{color:var(--muted);font-size:13px}
+.btn{background:var(--verde);color:#fff;border:0;padding:10px 16px;border-radius:10px;cursor:pointer;font-size:14px}
+.btn.dourado{background:var(--dourado);color:#222;font-weight:700}.btn.ghost{background:transparent;border:1px solid #fff;color:#fff}
+.btn.pequeno{padding:5px 10px;font-size:13px}.btn:disabled{opacity:.5}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid #eee;font-size:14px}th{background:var(--verde);color:#fff}
+.tag{display:inline-block;padding:2px 9px;border-radius:14px;font-size:12px;font-weight:700}
+.tag.novo{background:#fdebd0;color:#935116}.tag.preparando{background:#d6eaf8;color:#1a5276}.tag.pronto{background:#d5f5e3;color:#145a32}
+.tag.saiu{background:#e8daef;color:#4a235a}.tag.entregue{background:#eaeded;color:#555}.tag.cancelado{background:#fadbd8;color:#7b241c}
+.origem{font-size:12px;font-weight:700}.alerta{color:var(--vermelho);font-weight:700}.ok{color:var(--ok);font-weight:700}
+.filtros{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.filtros select,.filtros input{padding:8px;border-radius:8px;border:1px solid #ccc}
+.produtos{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.produto{background:#fff;border-radius:12px;padding:12px;box-shadow:0 2px 6px rgba(0,0,0,.06)}
+.produto h4{margin:4px 0}.produto p{font-size:12px;color:var(--muted);min-height:42px}.preco{font-weight:800;color:var(--verde)}
+.layout2{display:grid;grid-template-columns:2fr 1fr;gap:16px}@media(max-width:800px){.layout2{grid-template-columns:1fr}}
+.carrinho{position:sticky;top:14px}.linha{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #ddd;font-size:14px}
+input,select,textarea{padding:9px;border:1px solid #ccc;border-radius:8px;width:100%;margin:4px 0 10px;font-size:14px}
+.barra{height:18px;background:var(--dourado);border-radius:6px;min-width:2px}
+.barra-row{display:grid;grid-template-columns:130px 1fr 90px;gap:10px;align-items:center;margin:7px 0;font-size:14px}
+.chat{max-width:520px;margin:auto;background:#e5ddd5;border-radius:16px;padding:14px;min-height:420px;display:flex;flex-direction:column}
+.msg{max-width:82%;padding:9px 12px;border-radius:12px;margin:5px 0;font-size:14px;white-space:pre-wrap}
+.msg.cliente{background:#dcf8c6;align-self:flex-end}.msg.bot{background:#fff;align-self:flex-start}
+.chat-input{display:flex;gap:8px;margin-top:10px}.chat-input input{flex:1}
+.quick{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.quick button{border:1px solid var(--verde);background:#fff;color:var(--verde);border-radius:16px;padding:5px 11px;cursor:pointer;font-size:13px}
+#comanda-print{display:none}
+@media print{
+  body>*{display:none!important}
+  #comanda-print{display:block!important;width:72mm;font-family:monospace;font-size:13px;color:#000}
+  #comanda-print h2{text-align:center;margin:4px 0}#comanda-print hr{border-top:1px dashed #000}
+  @page{size:80mm auto;margin:4mm}
+}

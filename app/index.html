@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Seu Burguer — Gestão (MVP demonstração)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topo">
+  <div class="logo">🎩 <strong>Seu Burguer</strong> <span>Gestão</span></div>
+  <div class="demo-badge">DEMONSTRAÇÃO — dados de exemplo, sem integrações reais</div>
+  <button class="btn ghost" onclick="resetDemo()">Resetar demo</button>
+</header>
+<nav class="menu" id="menu">
+  <button data-tela="dashboard" class="ativo">📊 Dashboard</button>
+  <button data-tela="pedidos">🧾 Pedidos <span id="badge-novos" class="badge"></span></button>
+  <button data-tela="pdv">💵 Caixa / PDV</button>
+  <button data-tela="cardapio">🍔 Cardápio Digital</button>
+  <button data-tela="estoque">📦 Estoque</button>
+  <button data-tela="insumos">🥓 Insumos</button>
+  <button data-tela="financeiro">📈 Financeiro</button>
+  <button data-tela="bot">💬 Bot WhatsApp</button>
+</nav>
+<main id="app"></main>
+<div id="comanda-print"></div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -371,3 +371,69 @@ dividido com troco, fechamento, relatório do garçom, código QR,
 fluxo totem com adicional e identificação) + fumaça das telas
 (Salão, Garçom, Garçons, kanban, KDS, Configurações, totem e modo
 mesa QR).
+
+## PDV, controle de caixa e mapa de mesas estilo touch (v13)
+Pedido do Renato (30/12/2026), a partir de referências visuais de
+PDV/caixa/mesas (padrão de UX adaptado, identidade verde/dourado):
+
+- **PDV com abas grandes**: **Venda / Mesa / Comanda / Caixa** (+ ⚙️
+  configurações). Na aba Venda: categorias em botões grandes
+  (TODOS, HAMBÚRGUERES, COMBOS, TORTILHAS, PORÇÕES, BEBIDAS,
+  ADICIONAIS, PROMOÇÕES) e grade de produtos com ícone, nome e preço
+  em botões grandes de toque. À direita, o **cupom**: campo **Código**
+  (leitor de código de barras ou nome do item; Enter adiciona),
+  **Qtde** com +/−, tabela Produto/Qtde/Unitário/Total, cliente/mesa,
+  fidelidade, desconto, **Valor Total bem grande**, formas de
+  pagamento em grade, valor + recebido/troco com **teclado numérico**
+  na tela, pagamento dividido, **Cancelar** e **Receber e Finalizar**.
+  Aba Mesa mostra o mapa; aba Comanda lista as comandas abertas.
+- **Controle de caixa de verdade (na demo)**: **Abrir Caixa** com
+  fundo de caixa, responsável e data/hora; formas de pagamento em
+  grade (Dinheiro, Pix, Cartão crédito/débito, Cheque, Crédito loja,
+  Vale alimentação/refeição/presente/combustível, Fiado/a receber,
+  Outro) e teclado numérico. Rodapé fixo: **Abrir Caixa, Suprimento,
+  Sangria** (com motivo; bloqueia sangria maior que o saldo da forma),
+  **Saldo Caixa** (por forma + movimentos), **Fechar Caixa** com
+  conferência esperado x contado e diferença por forma/total,
+  **Imprimir** relatório 80mm. **Histórico** de caixas fechados com
+  imprimir/CSV. Vendas do **PDV, mesas/comanda, totem e QR na mesa**
+  entram automaticamente no caixa aberto, por forma de pagamento
+  (sem duplicar; cancelamento estorna). Sem caixa aberto, o sistema
+  avisa e a venda não entra no controle.
+- **Mapa de mesas** em grade grande colorida: livre **cinza**,
+  ocupada **vermelha**, reservada **amarela**, **paga parcial azul**;
+  número grande, hora de abertura + tempo decorrido, garçom/pessoas,
+  selos **"N preparando"** (azul) e **"N pronto p/ servir"** (verde),
+  ícone de info e total na faixa inferior. Topo com **busca por
+  número**, filtros **Todos/Livres/Ocupadas/Paga parcial/Reservadas**
+  com contadores e botões **Criar mesa, Balcão (POS), QR Code das
+  mesas** e **Configurar mesas** (quantidade editável, sem reduzir
+  abaixo de mesa ocupada/reservada). Integrado a garçons/comanda/QR.
+- **Mesmo modelo no autoatendimento**, com abas próprias do cliente:
+  - **Totem** (tablet tela cheia): **Início / Cardápio / Meu pedido /
+    Pagamento** (comer no local ou levar). Grade de categorias/
+    produtos igual à do PDV, **cupom lateral** com itens, quantidades
+    e total bem visível, Cancelar e **Receber e Finalizar**, formas
+    de pagamento em grade e teclado numérico para o telefone.
+  - **QR na mesa** (celular): **Cardápio / Minha comanda / Chamar
+    garçom / Pagar**. Grade de produtos, **cupom recolhível** +
+    resumo fixo embaixo, pagamento total ou parcial (só a sua parte)
+    com formas em grade e teclado numérico; dinheiro pede a conta e
+    paga no caixa. Linguagem simples, sem funções internas.
+  - Vendas de totem e QR entram no caixa aberto, por forma, igual
+    às do PDV/mesas.
+- Desktop e mobile utilizáveis (grade e cupom empilham no celular).
+  Limitações honestas da demo: dados em `localStorage` (caixa é local
+  ao navegador); itens do cardápio não têm EAN próprio — o campo
+  Código aceita id/nome e reconhece código de barras de produto de
+  estoque importado, cuja venda pelo PDV entra na versão com
+  backend; pagamento Pix/cartão no totem/QR continua simulado.
+
+Lógica do caixa testada em Node (66 casos: abertura com fundo,
+venda/suprimento/sangria/estorno, saldo por forma, dinheiro
+esperado, conferência com diferença positiva/negativa, fechamento,
+reabertura, venda PDV/totem/QR entrando no caixa sem duplicar,
+cancelamento estornando, pagamento parcial de mesa, teclado
+numérico, código/Qtde) + fumaça das telas (PDV nas 4 abas, caixa,
+mesas, garçom, kanban, KDS, dashboard, configurações, totem nas 6
+etapas e QR nas 3 abas).

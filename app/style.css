@@ -319,3 +319,153 @@ th.ordenavel:hover{color:var(--green-900)}
 .totem-sucesso h1{color:#fff;font-size:clamp(32px,6vw,52px)}
 .totem-senha{font-size:clamp(64px,14vw,120px);font-weight:800;color:var(--gold);line-height:1;background:rgba(255,255,255,.08);border:2px dashed var(--gold);border-radius:24px;padding:18px 44px}
 @media(max-width:640px){.totem-adds{grid-template-columns:1fr}.cliente-item{align-items:flex-start}}
+
+/* ===== v13: PDV / Caixa / Mesas touch + totem/QR mesmo modelo ===== */
+.pdv-abas{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.pdv-aba{flex:1;min-width:110px;padding:16px 10px;border-radius:14px;border:1px solid var(--border);
+  background:#fff;font-weight:800;font-size:17px;color:var(--muted)}
+.pdv-aba.ativo{background:var(--green-900);color:#fff;border-color:var(--green-900);
+  box-shadow:inset 0 -4px 0 var(--gold)}
+.pdv-aba-config{flex:0 0 58px;min-width:58px}
+.chip-alerta{background:#fdecea;color:var(--danger);border:1px solid #e5a49e}
+.banner-sem-caixa{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px;
+  border-color:#ead9a0;background:var(--gold-soft)}
+.pdv-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(340px,1fr);gap:16px;align-items:start}
+.pdv-produtos{padding:16px}
+.touch-cats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.touch-cat{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:92px;flex:1;
+  padding:12px 8px;border-radius:12px;border:1px solid var(--border);background:var(--surface-2);
+  font-weight:800;font-size:12px;letter-spacing:.04em;color:var(--muted)}
+.touch-cat span{font-size:24px;line-height:1}
+.touch-cat.ativo{background:var(--green-900);color:#fff;border-color:var(--green-900);
+  box-shadow:inset 0 -4px 0 var(--gold)}
+.touch-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:12px}
+.touch-produto{position:relative;background:#fff;border:1px solid var(--border);border-radius:16px;
+  padding:16px 14px;text-align:left;display:flex;flex-direction:column;gap:4px;min-height:150px;
+  box-shadow:var(--shadow);color:var(--text)}
+.touch-produto:hover{outline:3px solid var(--gold)}
+.touch-prod-icone{font-size:40px;line-height:1.1}
+.touch-produto small{color:var(--muted);font-size:12px}
+.touch-prod-preco{margin-top:auto;font-weight:800;font-size:18px;color:var(--green-800)}
+.touch-qtd-badge{position:absolute;top:10px;right:10px;background:var(--danger);color:#fff;
+  font-weight:800;min-width:30px;height:30px;border-radius:999px;display:grid;place-items:center;padding:0 8px}
+.touch-grade-compacta{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
+.touch-grade-compacta .touch-produto{min-height:122px;padding:12px}
+.touch-grade-compacta .touch-prod-icone{font-size:32px}
+.cupom{position:sticky;top:76px}
+.cupom-codigo{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.cupom-qtde-campo{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--muted)}
+.cupom-tabela-wrap{overflow-x:auto}
+.cupom-tabela{width:100%;border-collapse:collapse;font-size:14px}
+.cupom-tabela th{text-align:left;color:var(--muted);font-size:12px;text-transform:uppercase;
+  letter-spacing:.04em;padding:6px 6px;border-bottom:2px solid var(--border)}
+.cupom-tabela td{padding:8px 6px;border-bottom:1px solid var(--border);vertical-align:middle}
+.cupom-qtde{white-space:nowrap}
+.qtde-btn{width:30px;height:30px;border-radius:8px;border:1px solid var(--border);background:#fff;
+  font-weight:800;font-size:16px;line-height:1}
+.qtde-remover{color:var(--danger)}
+.cupom-vazio{padding:14px 0}
+.cupom-desconto{margin:12px 0;border:1px solid var(--border);border-radius:12px;padding:10px 14px}
+.cupom-desconto summary{font-weight:700;cursor:pointer}
+.cupom-total{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;
+  background:var(--green-950);color:#fff;border-radius:14px;padding:14px 18px}
+.cupom-total span{font-weight:700;letter-spacing:.03em;text-transform:uppercase;font-size:13px;color:var(--gold-2)}
+.cupom-total strong{font-size:30px;line-height:1}
+.cupom-total .ok{color:#3ddc84}.cupom-total .alerta{color:#ff9d94}
+.cupom-acoes{display:flex;gap:10px;margin-top:16px}
+.btn-cancelar{flex:1;padding:16px;border-radius:14px;font-weight:800;font-size:16px;
+  background:#fdecea;border-color:#e5a49e;color:var(--danger)}
+.btn-receber{flex:2;padding:16px;border-radius:14px;font-weight:800;font-size:17px}
+.btn-receber:disabled,.btn-cancelar:disabled{opacity:.45;cursor:not-allowed}
+.formas-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.forma-btn{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 6px;
+  border-radius:12px;border:1px solid var(--border);background:var(--surface-2);
+  font-weight:700;font-size:13px;color:var(--text);min-height:64px;justify-content:center}
+.forma-btn span{font-size:22px;line-height:1}
+.forma-btn.ativo{background:var(--gold-soft);border-color:var(--gold);outline:2px solid var(--gold)}
+.teclado{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:320px;margin-top:10px}
+.tecla{padding:16px 0;border-radius:12px;border:1px solid var(--border);background:#fff;
+  font-weight:800;font-size:20px}
+.tecla:active{background:var(--gold-soft)}
+.tecla-acao{color:var(--danger)}
+.pdv-teclados{display:flex;gap:18px;flex-wrap:wrap}
+/* controle de caixa */
+.caixa-kpis{margin-bottom:8px}
+.caixa-form{margin-top:14px}
+.caixa-valor-linha{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin-top:12px}
+.caixa-total{flex:1;min-width:200px;margin-top:0}
+.caixa-rodape{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;position:sticky;bottom:12px;
+  background:rgba(255,255,255,.95);border:1px solid var(--border);border-radius:16px;
+  padding:10px;box-shadow:var(--shadow);z-index:5}
+.caixa-rodape .btn{flex:1;min-width:118px;padding:15px 8px;font-weight:800;border-radius:12px}
+.caixa-rodape .btn:disabled{opacity:.45;cursor:not-allowed}
+/* mapa de mesas */
+.mesas-resumo{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:14px;color:var(--muted)}
+.mesas-resumo strong{color:var(--text)}
+.mesas-topo{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.mesas-busca{display:flex;align-items:center;gap:8px;margin:0;flex:1;min-width:220px;
+  border:1px solid var(--border);border-radius:999px;padding:0 14px;background:var(--surface-2)}
+.mesas-busca input{border:0;background:none;padding:11px 0}
+.mesas-busca input:focus{outline:none}
+.mesas-filtros{display:flex;gap:8px;flex-wrap:wrap}
+.mesas-grade2{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:14px}
+.mesa2{position:relative;border:0;border-radius:16px;padding:14px 14px 0;min-height:168px;
+  display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;
+  color:#fff;box-shadow:var(--shadow);overflow:hidden}
+.mesa2:disabled{opacity:.55;cursor:not-allowed}
+.mesa2-livre{background:linear-gradient(160deg,#8a948d,#6f7a72)}
+.mesa2-ocupada,.mesa2-aguardando-conta{background:linear-gradient(160deg,#d64541,#b3261e)}
+.mesa2-reservada{background:linear-gradient(160deg,#e0a800,#b7791f);color:#2b2100}
+.mesa2-paga-parcial{background:linear-gradient(160deg,#2b7cd3,#1d5fa8)}
+.mesa2-topo{display:flex;justify-content:space-between;width:100%;font-size:11px;
+  font-weight:800;letter-spacing:.14em;opacity:.92}
+.mesa2-info{font-size:15px;letter-spacing:0}
+.mesa2-numero{font-size:52px;font-weight:800;line-height:1.05}
+.mesa2-tempo{font-weight:700;font-size:13px}
+.mesa2-detalhe{font-size:12px;opacity:.92}
+.mesa2-selos{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+.mesa-selo{font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;color:#fff}
+.selo-preparando{background:#1d5fa8}.selo-pronto{background:#177245}.selo-conta{background:#7a5c00}
+.mesa2-faixa{margin-top:auto;width:calc(100% + 28px);background:rgba(0,0,0,.28);
+  padding:10px 6px;font-weight:800;font-size:16px;letter-spacing:.02em}
+.leg2{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin:0 3px 0 10px}
+.leg2-livre{background:#7d877f}.leg2-ocupada{background:#c0392b}
+.leg2-paga-parcial{background:#1d5fa8}.leg2-reservada{background:#e0a800}
+/* cliente: abas próprias (totem + QR) */
+.cliente-abas{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.cliente-abas button{padding:14px 6px;border-radius:14px;border:1px solid var(--border);
+  background:#fff;font-weight:800;font-size:14px;color:var(--muted)}
+.cliente-abas button.ativo{background:var(--green-900);color:#fff;border-color:var(--green-900);
+  box-shadow:inset 0 -4px 0 var(--gold)}
+.cliente-cardapio{padding:14px}
+.cupom-mesa{padding:6px 18px 18px}
+.cupom-mesa summary{font-size:16px;font-weight:700;cursor:pointer;padding:12px 0}
+.cliente-barra-fixa{position:sticky;bottom:10px;display:flex;gap:10px;align-items:center;
+  background:rgba(6,35,26,.97);color:#fff;border-radius:16px;padding:12px 14px;box-shadow:var(--shadow);z-index:5}
+.cliente-barra-fixa .btn{flex:1}
+.cliente-wrap{padding-bottom:24px}
+.totem-abas{max-width:1280px;margin:6px auto 4px}
+.totem-abas button{background:rgba(255,255,255,.12);color:#d7e6dc;border-color:rgba(255,255,255,.25);
+  padding:16px 8px;font-size:16px}
+.totem-abas button.ativo{background:var(--gold);color:var(--green-950);border-color:var(--gold)}
+.totem-pdv{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(340px,1fr);gap:16px;
+  max-width:1280px;margin:14px auto;align-items:start}
+.totem-pdv-centro{grid-template-columns:minmax(0,720px);justify-content:center}
+.totem-cardapio{padding:16px}
+.totem-cupom{top:16px}
+.totem-wrap .cupom{color:var(--text)}
+.totem-wrap .teclado{max-width:none}
+@media(max-width:980px){
+  .pdv-layout,.totem-pdv{grid-template-columns:1fr}
+  .cupom{position:static}
+  .touch-grade{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+}
+@media(max-width:640px){
+  .pdv-aba{min-width:70px;font-size:15px;padding:14px 4px}
+  .touch-cat{min-width:74px}
+  .touch-grade,.touch-grade-compacta{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}
+  .mesas-grade2{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+  .cliente-abas button{font-size:12px;padding:12px 2px}
+  .cupom-total strong{font-size:24px}
+  .caixa-rodape .btn{min-width:96px}
+}

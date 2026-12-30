@@ -142,7 +142,7 @@ function precosCanalPadrao(){
   return pc;}
 const STATUS = ['novo','preparando','pronto','saiu','entregue','cancelado'];
 // Formas de pagamento aceitas no caixa e no fechamento (pagamento dividido)
-const FORMAS_PAGAMENTO=['Dinheiro','Pix','Cartão crédito','Cartão débito','Vale-refeição/alimentação','Fiado / a receber'];
+const FORMAS_PAGAMENTO=['Dinheiro','Pix','Cartão crédito','Cartão débito','Cheque','Crédito loja','Vale alimentação','Vale refeição','Vale presente','Vale combustível','Fiado / a receber','Outro'];
 // === lógica pura: desconto e pagamento dividido (testada em Node) ===
 const arred=v=>Math.round(v*100)/100;
 // desconto: {tipo:'%'|'R$',valor,motivo,cupom} sobre o subtotal
@@ -168,6 +168,45 @@ function resumoPagamentos(pagamentos){
   const lista=(pagamentos||[]).filter(x=>x&&x.valor>0);
   if(!lista.length)return 'A receber';
   return lista.map(x=>x.forma).filter((v,i,a)=>a.indexOf(v)===i).join(' + ');}
+// === lógica pura: controle de caixa (testada em Node) ===
+// caixa: {id,nome,responsavel,abertaEm,fechadaEm,status,fundo,movimentos:[]}
+// movimento: {id,tipo:'fundo'|'venda'|'suprimento'|'sangria'|'estorno',
+//             forma,valor,motivo,data,origem,pedidoId,comandaId}
+const caixaAbertoDe=caixas=>(caixas||[]).find(c=>c.status==='aberto')||null;
+const sinalMovimento=m=>['sangria','estorno'].includes(m.tipo)?-1:1;
+function saldoCaixa(caixa){
+  const porForma={};let fundo=0,vendas=0,suprimentos=0,sangrias=0,estornos=0;
+  (caixa?.movimentos||[]).forEach(m=>{
+    const v=arred((m.valor||0)*sinalMovimento(m));
+    porForma[m.forma]=arred((porForma[m.forma]||0)+v);
+    if(m.tipo==='fundo')fundo=arred(fundo+m.valor);
+    else if(m.tipo==='venda')vendas=arred(vendas+m.valor);
+    else if(m.tipo==='suprimento')suprimentos=arred(suprimentos+m.valor);
+    else if(m.tipo==='sangria')sangrias=arred(sangrias+m.valor);
+    else if(m.tipo==='estorno')estornos=arred(estornos+m.valor);});
+  const total=arred(Object.values(porForma).reduce((a,b)=>a+b,0));
+  return {porForma,total,fundo,vendas,suprimentos,sangrias,estornos,
+    dinheiroEsperado:arred(porForma['Dinheiro']||0)};}
+// conferência de fechamento: contado por forma x esperado (saldo)
+function conferenciaCaixa(caixa,contado){
+  const saldo=saldoCaixa(caixa);
+  const formas=[...new Set([...Object.keys(saldo.porForma),...Object.keys(contado||{})])];
+  const linhas=formas.map(forma=>{
+    const esperado=arred(saldo.porForma[forma]||0);
+    const cont=arred(parseFloat(String((contado||{})[forma]??'').replace(',','.'))||0);
+    return {forma,esperado,contado:cont,diferenca:arred(cont-esperado)};})
+    .sort((a,b)=>FORMAS_PAGAMENTO.indexOf(a.forma)-FORMAS_PAGAMENTO.indexOf(b.forma));
+  return {linhas,saldo,
+    totalEsperado:saldo.total,
+    totalContado:arred(linhas.reduce((a,l)=>a+l.contado,0)),
+    diferencaTotal:arred(linhas.reduce((a,l)=>a+l.diferenca,0))};}
+function novoCaixaObj({id,nome,responsavel,fundo,formaFundo,data}){
+  const cx={id,nome:nome||'CAIXA 01',responsavel:responsavel||'',abertaEm:data,
+    fechadaEm:null,status:'aberto',fundo:arred(fundo||0),movimentos:[]};
+  if(cx.fundo>0)cx.movimentos.push({id:id+'-fundo',tipo:'fundo',forma:formaFundo||'Dinheiro',
+    valor:cx.fundo,motivo:'Fundo de caixa (abertura)',data,origem:'Abertura'});
+  return cx;}
+// === fim lógica pura caixa ===
 // === fim da lógica pura ===
 // === lógica pura: kanban de pedidos (testada em Node) ===
 const COLUNAS_KANBAN=[
@@ -296,7 +335,9 @@ function seed(){
     {id:'gar-1',nome:'Rafael (demo)',codigo:'G1',pin:'1111',ativo:true,comissaoPct:10},
     {id:'gar-2',nome:'Camila (demo)',codigo:'G2',pin:'2222',ativo:true,comissaoPct:10},
     {id:'gar-3',nome:'Diego (demo)',codigo:'G3',pin:'3333',ativo:false,comissaoPct:8}];
-  return {insumos,produtosEstoque:{},importacoes:[],pedidos,seq,config,mesas:{total:12},garcons,comandas:[],mesasReservas:{},totem:{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'},mesaQR:{ativo:true,desativadas:{},codigos:{}},
+  const caixas=[novoCaixaObj({id:'caixa-'+(++seq),nome:'CAIXA 01',responsavel:'Renato (demo)',
+    fundo:100,formaFundo:'Dinheiro',data:new Date(Date.now()-5*3600000).toISOString()})];
+  return {insumos,produtosEstoque:{},importacoes:[],pedidos,seq,config,mesas:{total:12},garcons,comandas:[],mesasReservas:{},caixas,totem:{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'},mesaQR:{ativo:true,desativadas:{},codigos:{}},
     automacao:{aceitarAutomatico:false,imprimirAoAceitar:true,avisarAtraso:true},
     notasLote:{emitirAoEntregar:false,serie:'1'},movimentacoes,precos:{},fichas:{},origens:{},canaisCfg,precosCanal,motoboys,contas,cupons,clientes,fidelidade,ifood:{aplicado:true,data:IFOOD_IMPORT.data,pedidoMinimo:IFOOD_IMPORT.pedidoMinimo}};
 }
@@ -308,7 +349,7 @@ if(!DB||!DB.config){DB=seed();aplicarItensIfood();salvar();}else{seq=DB.seq||100
   DB.produtosEstoque=DB.produtosEstoque||{};DB.importacoes=DB.importacoes||[];
   DB.mesas=DB.mesas||{total:12};DB.automacao=DB.automacao||{aceitarAutomatico:false,imprimirAoAceitar:true,avisarAtraso:true};
   DB.notasLote=DB.notasLote||{emitirAoEntregar:false,serie:'1'};
-  DB.garcons=DB.garcons||null;DB.comandas=DB.comandas||[];DB.mesasReservas=DB.mesasReservas||{};
+  DB.garcons=DB.garcons||null;DB.comandas=DB.comandas||[];DB.mesasReservas=DB.mesasReservas||{};DB.caixas=DB.caixas||[];
   if(DB.config.taxaServicoPadrao==null)DB.config.taxaServicoPadrao=10;
   DB.totem=DB.totem||{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'};
   DB.mesaQR=DB.mesaQR||{ativo:true,desativadas:{},codigos:{}};
@@ -350,6 +391,30 @@ if(!DB||!DB.config){DB=seed();aplicarItensIfood();salvar();}else{seq=DB.seq||100
   salvar();}
 function salvar(){DB.seq=seq;localStorage.setItem('seuburguer-mvp',JSON.stringify(DB));}
 function resetDemo(){if(confirm('Apagar os dados desta demonstração e voltar aos exemplos?')){localStorage.removeItem('seuburguer-mvp');DB=seed();salvar();pedidoAberto=null;toast('Demonstração resetada');render();}}
+// ---------- controle de caixa (runtime) ----------
+const caixaAberto=()=>caixaAbertoDe(DB.caixas);
+// Lança pagamentos no caixa aberto (uma vez por pagamento: marca caixaLancado).
+// Origens que entram: PDV/balcão, mesas/comanda, totem e QR na mesa.
+function lancarPagamentosNoCaixa(pagamentos,origem,refs={}){
+  const cx=caixaAberto();if(!cx)return 0;let n=0;
+  (pagamentos||[]).forEach(pg=>{
+    if(!pg||!(pg.valor>0)||pg.caixaLancado)return;
+    cx.movimentos.push({id:'cxmov-'+(++seq),tipo:'venda',forma:pg.forma,valor:arred(pg.valor),
+      motivo:refs.motivo||('Venda · '+origem),data:agora(),origem,
+      pedidoId:refs.pedidoId||null,comandaId:refs.comandaId||null});
+    pg.caixaLancado=true;n++;});
+  if(n)salvar();return n;}
+function estornarPagamentosNoCaixa(pagamentos,origem,refs={}){
+  const cx=caixaAberto();if(!cx)return 0;let n=0;
+  (pagamentos||[]).forEach(pg=>{
+    if(!pg||!(pg.valor>0)||!pg.caixaLancado||pg.caixaEstornado)return;
+    cx.movimentos.push({id:'cxmov-'+(++seq),tipo:'estorno',forma:pg.forma,valor:arred(pg.valor),
+      motivo:refs.motivo||('Estorno · '+origem),data:agora(),origem,
+      pedidoId:refs.pedidoId||null,comandaId:refs.comandaId||null});
+    pg.caixaEstornado=true;n++;});
+  if(n)salvar();return n;}
+const avisoSemCaixa=origem=>{if(!caixaAberto())
+  toast('Atenção: nenhum caixa aberto — a venda ('+origem+') não entrou no controle de caixa. Abra o caixa no PDV · Caixa.');};
 const prod=id=>CARDAPIO.find(p=>p.id===id);
 const precoDe=p=>DB.precos[p.id]??p.preco; // preço base: balcão / cardápio próprio
 const cfgCanal=c=>DB.canaisCfg?.[c]||{acrescimo:0,comissao:0};
@@ -688,8 +753,7 @@ function painelPedidosHTML(grupos){
           <strong>Mesa ${n}</strong><small>${p?'Pedido #'+p.id+' · '+fmt(p.total):'Livre'}</small></button>`;}).join('')}</div>
       <p style="margin-top:12px"><button class="btn btn-sm" onclick="painelPedidos=null;render()">Fechar</button></p></div>`;}
   return '';}
-function abrirMesa(n){mesaSelecionada=n;ir('pdv');
-  const el=document.getElementById('pdv-cliente');if(el)el.value='Mesa '+n;
+function abrirMesa(n){mesaSelecionada=n;pdvAba='venda';pdvClienteTexto='Mesa '+n;ir('pdv');
   toast('Mesa '+n+' selecionada no caixa');}
 function buscaPedidosInput(el){
   buscaPedidos=el.value;const pos=el.selectionStart;render();
@@ -788,7 +852,10 @@ function detalhePedido(id){
     ${!['cancelado','entregue'].includes(p.status)?`<button class="btn btn-danger" onclick="mudarStatus(${p.id},'cancelado')">Cancelar pedido</button>`:''}
   </div></div>`;
 }
-function mudarStatus(id,st){const p=DB.pedidos.find(x=>x.id===id);if(st==='cancelado'&&p.status!=='cancelado')estornarInsumos(p);p.status=st;salvar();toast(`Pedido #${id} agora está: ${st}`);render();}
+function mudarStatus(id,st){const p=DB.pedidos.find(x=>x.id===id);
+  if(st==='cancelado'&&p.status!=='cancelado'){estornarInsumos(p);
+    estornarPagamentosNoCaixa(p.pagamentos,'Cancelamento',{pedidoId:p.id,motivo:'Estorno cancelamento pedido #'+p.id});}
+  p.status=st;salvar();toast(`Pedido #${id} agora está: ${st}`);render();}
 function simularPedido(){
   const canais=['iFood','99Food','Keeta','WhatsApp'].filter(c=>DB.config.canais[c]);
   const canal=canais[Math.floor(Math.random()*canais.length)]||'iFood';
@@ -871,8 +938,90 @@ function resumoCarrinho(carrinho,canal='Balcão'){
     html:itens.length?itens.map(([id,q])=>`<div class="linha"><span>${q}x ${prod(id).nome}</span><span>${fmt(precoCanal(prod(id),canal)*q)}</span></div>`).join('')
       +`<div class="linha"><strong>Total (${canal})</strong><strong>${fmt(total)}</strong></div>`:'<p class="muted">Carrinho vazio. Adicione itens ao lado.</p>'};
 }
+// ---------- PDV / Caixa / Mesas estilo touch (v13) ----------
+// Padrão de UX das referências do Renato (30/12/2026): abas grandes,
+// categorias em botões grandes, grade de produtos, cupom lateral com
+// total bem visível, formas de pagamento em grade e teclado numérico.
+// O mesmo modelo vale p/ operador (PDV), totem e QR na mesa — mudam
+// só as abas e a linguagem (interna x cliente).
+let pdvAba='venda',pdvCat='Todos',pdvCodigo='',pdvQtde=1,pdvFormaSel='Dinheiro';
+let pdvValorTexto='',pdvRecebidoTexto='',pdvClienteTexto='',pdvTeclado=false;
+let caixaPainel=null,caixaValorTexto='',caixaFormaSel='Dinheiro',caixaMotivo='';
+let caixaNome='CAIXA 01',caixaResponsavel='',caixaContado={};
+const ICONE_CAT={'Todos':'🎩','Hambúrgueres':'🍔','Combos':'🎁','Tortilhas':'🌯',
+  'Porções':'🍟','Bebidas':'🥤','Adicionais':'➕','Promoções':'🏷️'};
+const ICONE_FORMA={'Dinheiro':'💵','Pix':'📱','Cartão crédito':'💳','Cartão débito':'💳',
+  'Cheque':'🧾','Crédito loja':'🏪','Vale alimentação':'🛒','Vale refeição':'🍽️',
+  'Vale presente':'🎁','Vale combustível':'⛽','Fiado / a receber':'📒','Outro':'•',
+  'Pagar no caixa':'🧾'};
+const FORMAS_CLIENTE=['Pix','Cartão crédito','Cartão débito','Vale alimentação','Vale refeição'];
+function categoriasTouch(incluirAdicionais=true){
+  const cats=[...new Set(CARDAPIO.map(x=>x.cat))]
+    .filter(c=>incluirAdicionais||c!=='Adicionais');
+  return ['Todos',...cats,'Promoções'];}
+function produtosTouch(cat,incluirAdicionais=true){
+  let lista=CARDAPIO.filter(x=>incluirAdicionais||x.cat!=='Adicionais');
+  if(cat==='Promoções')lista=lista.filter(x=>x.cat==='Combos');
+  else if(cat&&cat!=='Todos')lista=lista.filter(x=>x.cat===cat);
+  return lista;}
+// grade categorias + produtos (compartilhada PDV / totem / QR)
+// qtdDe(pid) -> qtd no carrinho; aoTocar/fnCat: nomes de funções globais
+function gradeTouchHTML(o){
+  const cats=categoriasTouch(o.incluirAdicionais!==false);
+  const itens=produtosTouch(o.cat,o.incluirAdicionais!==false);
+  return `<div class="touch-cats" role="tablist" aria-label="Categorias">
+    ${cats.map(c=>`<button class="touch-cat ${o.cat===c?'ativo':''}" onclick="${o.fnCat}('${c}')">
+      <span>${ICONE_CAT[c]||'🍔'}</span>${c.toUpperCase()}</button>`).join('')}</div>
+  <div class="touch-grade ${o.compacto?'touch-grade-compacta':''}">
+    ${itens.map(x=>{const q=o.qtdDe?o.qtdDe(x.id):0;return `
+      <button class="touch-produto" onclick="${o.aoTocar}('${x.id}')" aria-label="Adicionar ${esc(x.nome)}">
+        ${q?`<span class="touch-qtd-badge">${q}</span>`:''}
+        <span class="touch-prod-icone">${ICONE_CAT[x.cat]||'🍔'}</span>
+        <strong>${esc(x.nome)}</strong>
+        ${o.compacto?'':`<small>${esc(x.desc)}</small>`}
+        <span class="touch-prod-preco">${fmt(precoCanal(x,o.canal||'Balcão'))}</span>
+      </button>`;}).join('')||'<p class="muted">Nenhum produto nesta categoria.</p>'}
+  </div>`;}
+// tabela do cupom: linhas {nome,q,unit,extra,remover(onclick),menos,mais}
+function cupomTabelaHTML(linhas,vazio='Nenhum item ainda. Toque num produto para adicionar.'){
+  if(!linhas.length)return `<p class="muted cupom-vazio">${vazio}</p>`;
+  return `<div class="cupom-tabela-wrap"><table class="cupom-tabela">
+    <thead><tr><th>Produto</th><th>Qtde</th><th>Unitário</th><th>Total</th><th></th></tr></thead>
+    <tbody>${linhas.map(l=>`<tr>
+      <td><strong>${esc(l.nome)}</strong>${l.extra?`<div class="small muted">${l.extra}</div>`:''}</td>
+      <td class="cupom-qtde">${l.menos?`<button class="qtde-btn" onclick="${l.menos}" aria-label="Diminuir">−</button>`:''}
+        <strong>${l.q}</strong>${l.mais?`<button class="qtde-btn" onclick="${l.mais}" aria-label="Aumentar">+</button>`:''}</td>
+      <td>${fmt(l.unit)}</td><td><strong>${fmt(arred(l.unit*l.q))}</strong></td>
+      <td>${l.remover?`<button class="qtde-btn qtde-remover" onclick="${l.remover}" aria-label="Remover item">×</button>`:''}</td>
+    </tr>`).join('')}</tbody></table></div>`;}
+function formasGradeHTML(sel,fn,formas=FORMAS_PAGAMENTO){
+  return `<div class="formas-grade">${formas.map(f=>`
+    <button class="forma-btn ${sel===f?'ativo':''}" onclick="${fn}('${f}')">
+      <span>${ICONE_FORMA[f]||'•'}</span>${f}</button>`).join('')}</div>`;}
+const parseValor=txt=>{const v=parseFloat(String(txt||'').replace(/\./g,'').replace(',','.'));
+  return isNaN(v)?0:arred(v);};
+const valorTextoDe=v=>v?String(v).replace('.',','):'';
+function tecladoHTML(alvo){
+  return `<div class="teclado" aria-label="Teclado numérico">
+    ${['1','2','3','4','5','6','7','8','9','C','0',',','⌫'].map(k=>
+      `<button class="tecla ${k==='C'||k==='⌫'?'tecla-acao':''}" onclick="teclaNumerica('${alvo}','${k}')">${k}</button>`).join('')}
+  </div>`;}
+function teclaNumerica(alvo,tecla){
+  const aplicar=(atual,soDigitos=false)=>{
+    if(tecla==='C')return '';
+    if(tecla==='⌫')return String(atual||'').slice(0,-1);
+    if(soDigitos){if(!/\d/.test(tecla))return atual;
+      return (String(atual||'')+tecla).replace(/\D/g,'').slice(0,11);}
+    let t=String(atual||'');
+    if(tecla===','){if(t.includes(','))return t;return (t||'0')+',';}
+    if(t.includes(',')&&t.split(',')[1].length>=2)return t;
+    return (t==='0'?'':t)+tecla;};
+  if(alvo==='pdvValor'){pdvValorTexto=aplicar(pdvValorTexto);render();}
+  else if(alvo==='pdvRecebido'){pdvRecebidoTexto=aplicar(pdvRecebidoTexto);render();}
+  else if(alvo==='caixa'){caixaValorTexto=aplicar(caixaValorTexto);render();}
+  else if(alvo==='mesaValor'&&modoMesa){modoMesa.valorTexto=aplicar(modoMesa.valorTexto);renderModoMesa();}
+  else if(alvo==='totemTel'&&totem){totem.telefone=aplicar(totem.telefone,true);renderTotem();}}
 function addPDV(id,d){carrinhoPDV[id]=Math.max(0,(carrinhoPDV[id]||0)+d);render();}
-// estado do caixa: desconto + pagamentos parciais
 let pdvDesconto={tipo:'%',valor:0,motivo:''},pdvPagamentos=[],pdvClienteId='';
 function pdvTotais(){
   const r=resumoCarrinho(carrinhoPDV);
@@ -881,81 +1030,370 @@ function pdvTotais(){
   return {r,subtotal:r.total,descontoValor,total,val:validarPagamentos(total,pdvPagamentos)};}
 function pdvSetDesconto(campo,valor){
   pdvDesconto[campo]=campo==='valor'?Math.max(0,parseFloat(String(valor).replace(',','.'))||0):valor;render();}
+function pdvSetCat(cat){pdvCat=cat;render();}
+function pdvTocarProduto(pid){
+  carrinhoPDV[pid]=(carrinhoPDV[pid]||0)+pdvQtde;
+  toast(pdvQtde+'x '+prod(pid).nome+' no cupom');pdvQtde=1;render();}
+function pdvMudarQtde(d){pdvQtde=Math.max(1,Math.min(99,pdvQtde+d));render();}
+function pdvBuscarCodigo(){
+  const q=(document.getElementById('pdv-codigo')?.value||pdvCodigo).trim().toLowerCase();
+  pdvCodigo=q;if(!q)return;
+  const achado=CARDAPIO.find(x=>x.id===q)
+    ||CARDAPIO.find(x=>x.nome.toLowerCase().includes(q));
+  if(achado){pdvCodigo='';pdvTocarProduto(achado.id);return;}
+  const estoque=Object.values(DB.produtosEstoque||{})
+    .find(x=>x.codigoBarras&&String(x.codigoBarras)===q);
+  if(estoque){toast('Código de barras de "'+estoque.nome+'" (estoque/revenda). '
+    +'Venda de produto de estoque pelo PDV entra na versão com backend — por ora, venda pelo cardápio.');return;}
+  toast('Código "'+q+'" não encontrado no cardápio');render();}
+function pdvCancelarVenda(){
+  if(!Object.keys(carrinhoPDV).length&&!pdvPagamentos.length)return;
+  if(!confirm('Cancelar a venda atual e limpar o cupom?'))return;
+  carrinhoPDV={};pdvPagamentos=[];pdvDesconto={tipo:'%',valor:0,motivo:''};
+  pdvValorTexto='';pdvRecebidoTexto='';pdvClienteTexto='';pdvClienteId='';render();
+  toast('Venda cancelada');}
+function pdvSetForma(forma){pdvFormaSel=forma;render();}
 function pdvAddPagamento(){
-  const forma=document.getElementById('pdv-forma').value;
-  const {total,val}=pdvTotais();
-  let valor=parseFloat(document.getElementById('pdv-valor').value.replace(',','.'))||0;
-  const recebidoEl=document.getElementById('pdv-recebido');
-  const recebido=recebidoEl?parseFloat(recebidoEl.value.replace(',','.'))||0:0;
+  const {val}=pdvTotais();
+  let valor=parseValor(pdvValorTexto)||val.restante;
   if(valor<=0){toast('Informe o valor do pagamento');return;}
-  // dinheiro acima do restante vira troco: registra só o que falta como valor
-  const pag={forma,valor:arred(Math.min(valor,Math.max(val.restante,0)||valor))};
-  if(forma==='Dinheiro')pag.recebido=arred(Math.max(recebido||valor,pag.valor));
-  pdvPagamentos.push(pag);render();}
+  const recebido=parseValor(pdvRecebidoTexto);
+  const pag={forma:pdvFormaSel,valor:arred(Math.min(valor,Math.max(val.restante,0)||valor))};
+  if(pdvFormaSel==='Dinheiro')pag.recebido=arred(Math.max(recebido||valor,pag.valor));
+  pdvPagamentos.push(pag);pdvValorTexto='';pdvRecebidoTexto='';render();}
 function pdvRemoverPagamento(i){pdvPagamentos.splice(i,1);render();}
 function pdvPagarTotal(forma){
-  const {total}=pdvTotais();pdvPagamentos=[{forma,valor:total}];render();}
+  const {total}=pdvTotais();pdvFormaSel=forma;
+  pdvPagamentos=total>0?[{forma,valor:total}]:[];render();}
+function pdvAbrirMesa(n){tela='salao';montarMenu();tocarMesa(n);}
+function pdvAbrirComanda(id){tela='salao';comandaAberta=id;abrirMesaForm=null;montarMenu();render();
+  document.getElementById('comanda-area')?.scrollIntoView({behavior:'smooth'});}
+function bannerSemCaixaHTML(){
+  if(caixaAberto())return '';
+  return `<div class="card banner-sem-caixa"><strong>⚠️ Nenhum caixa aberto.</strong>
+    <span class="small">As vendas continuam, mas não entram no controle de caixa até abrir.</span>
+    <button class="btn btn-gold btn-sm" onclick="pdvAba='caixa';caixaSetPainel('abrir')">Abrir caixa agora</button></div>`;}
 function telaPDV(){
+  const cx=caixaAberto();
+  const abas=[['venda','🛒 Venda'],['mesa','🪑 Mesa'],['comanda','🧾 Comanda'],['caixa','💰 Caixa']];
+  let corpo='';
+  if(pdvAba==='venda')corpo=pdvAbaVendaHTML();
+  else if(pdvAba==='mesa')corpo=`<div class="card"><h3>Mesas do salão</h3>
+    <p class="small muted">Toque numa mesa para abrir a comanda no mapa do salão.</p>
+    ${mapaMesasHTML()}<p style="margin-top:12px"><button class="btn" onclick="ir('salao')">Abrir Salão · Mesas</button></p></div>`;
+  else if(pdvAba==='comanda'){
+    const abertas=comandasAbertas();
+    corpo=`<div class="card"><h3>Comandas abertas (${abertas.length})</h3>
+    ${abertas.length?abertas.map(c=>{const t=totaisComanda(c);
+      const val=validarPagamentos(t.total,c.pagamentos||[]);
+      return `<div class="linha"><span><strong>Mesa ${(c.mesas||[c.mesa]).join(' + ')}</strong>
+        <span class="muted small">${esc(garcomPorId(c.garcomId)?.nome||'sem garçom')} · ${c.pessoas} pessoa(s) · há ${tempoOcupacao(c)}
+        ${c.status==='aguardando-conta'?' · aguardando conta':''}</span></span>
+        <span style="white-space:nowrap"><strong>${fmt(t.total)}</strong>
+        ${val.pago>0?`<span class="small ${val.restante>0?'':'ok'}"> · pago ${fmt(val.pago)}${val.restante>0?' · falta '+fmt(val.restante):''}</span>`:''}
+        <button class="btn btn-sm btn-gold" onclick="pdvAbrirComanda('${c.id}')">Abrir</button></span></div>`;}).join('')
+      :'<p class="muted">Nenhuma comanda aberta. Abra uma mesa na aba Mesa.</p>'}</div>`;}
+  else corpo=painelCaixaHTML();
+  app().innerHTML=head('Caixa / PDV',
+    'Venda no balcão, mesas, comandas e controle de caixa — fechar gera pedido, comanda e baixa de insumos',
+    cx?`<span class="chip">💰 ${esc(cx.nome)} aberto · ${esc(cx.responsavel)} · saldo ${fmt(saldoCaixa(cx).total)}</span>`
+      :'<span class="chip chip-alerta">💰 Caixa fechado</span>')
+  +`<div class="pdv-abas" role="tablist" aria-label="PDV">
+      ${abas.map(([id,label])=>`<button class="pdv-aba ${pdvAba===id?'ativo':''}"
+        onclick="pdvAba='${id}';render()">${label}</button>`).join('')}
+      <button class="pdv-aba pdv-aba-config" onclick="ir('config')" aria-label="Configurações" title="Configurações">⚙️</button>
+    </div>${bannerSemCaixaHTML()}${corpo}`;}
+function pdvAbaVendaHTML(){
   const {r,subtotal,descontoValor,total,val}=pdvTotais();
   const cli=DB.clientes.find(c=>c.id===pdvClienteId);
-  app().innerHTML=head('Caixa / PDV','Venda no balcão com desconto e pagamento dividido — fechar gera pedido, comanda e baixa de insumos')
-  +`<div class="layout2"><div>${gradeProdutos(carrinhoPDV,'addPDV')}</div>
-  <div class="card carrinho"><h3>Venda atual</h3>${r.html}
-    <label>Cliente / mesa<input id="pdv-cliente" placeholder="Ex.: Mesa 3"></label>
+  const linhas=r.itens.map(({pid,q})=>({nome:prod(pid).nome,q,
+    unit:precoCanal(prod(pid),'Balcão'),
+    menos:`addPDV('${pid}',-1)`,mais:`addPDV('${pid}',1)`,
+    remover:`carrinhoPDV['${pid}']=0;render()`}));
+  return `<div class="pdv-layout">
+  <section class="pdv-produtos card">
+    ${gradeTouchHTML({cat:pdvCat,canal:'Balcão',fnCat:'pdvSetCat',aoTocar:'pdvTocarProduto',
+      qtdDe:pid=>carrinhoPDV[pid]||0})}
+  </section>
+  <aside class="card cupom">
+    <div class="cupom-codigo">
+      <label style="margin:0;flex:1">Código
+        <input id="pdv-codigo" value="${esc(pdvCodigo)}" placeholder="Leitor de código de barras ou nome do item"
+          onchange="pdvCodigo=this.value"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();pdvBuscarCodigo();}"></label>
+      <button class="btn" onclick="pdvBuscarCodigo()">Buscar</button>
+      <div class="cupom-qtde-campo"><span>Qtde</span>
+        <span class="qty qty-lg"><button onclick="pdvMudarQtde(-1)" aria-label="Diminuir quantidade">−</button>
+        <strong>${pdvQtde}</strong><button onclick="pdvMudarQtde(1)" aria-label="Aumentar quantidade">+</button></span></div>
+    </div>
+    <h3 style="margin-top:14px">Cupom</h3>
+    ${cupomTabelaHTML(linhas)}
+    <label>Cliente / mesa<input id="pdv-cliente" value="${esc(pdvClienteTexto)}" placeholder="Ex.: Mesa 3"
+      onchange="pdvClienteTexto=this.value"></label>
     <label>Fidelidade (opcional)<select onchange="pdvClienteId=this.value;render()" aria-label="Cliente fidelidade">
       <option value="">— sem cliente —</option>
       ${DB.clientes.map(c=>`<option value="${c.id}" ${pdvClienteId===c.id?'selected':''}>${esc(c.nome)} · ${c.pontos} pontos</option>`).join('')}</select></label>
-    ${cli?`<p class="small muted">${rotuloCompra(proximaCompra(cli))} deste cliente · ${statsCliente(cli).compras} compra(s) anteriores · ticket médio ${fmt(statsCliente(cli).ticket)}</p><p class="small muted">Saldo: <strong>${cli.pontos} pontos</strong> · resgate de ${DB.fidelidade.pontosResgate} pontos = ${fmt(DB.fidelidade.valorResgate)} de desconto · esta venda gera ${Math.floor(total*DB.fidelidade.pontosPorReal)} pontos</p>
-    ${cli.pontos>=DB.fidelidade.pontosResgate?`<button class="btn btn-sm" onclick="pdvDesconto={tipo:'R$',valor:${DB.fidelidade.valorResgate},motivo:'Resgate fidelidade (${DB.fidelidade.pontosResgate} pontos)'};render()">Usar ${DB.fidelidade.pontosResgate} pontos (−${fmt(DB.fidelidade.valorResgate)})</button>`:''}`:''}
-    <h3 style="margin-top:16px">Desconto</h3>
-    <div class="form-grid">
-      <label>Tipo<select onchange="pdvSetDesconto('tipo',this.value)" aria-label="Tipo de desconto">
-        <option value="%" ${pdvDesconto.tipo==='%'?'selected':''}>% (porcentagem)</option>
-        <option value="R$" ${pdvDesconto.tipo==='R$'?'selected':''}>R$ (valor fixo)</option></select></label>
-      <label>Valor<input type="number" step="0.01" min="0" value="${pdvDesconto.valor||''}" placeholder="0"
-        onchange="pdvSetDesconto('valor',this.value)" aria-label="Valor do desconto"></label>
-    </div>
-    <label>Motivo do desconto (opcional)<input value="${esc(pdvDesconto.motivo||'')}" placeholder="Ex.: cliente fiel, cortesia, resgate de pontos"
-      onchange="pdvSetDesconto('motivo',this.value)"></label>
+    ${cli?`<p class="small muted">${rotuloCompra(proximaCompra(cli))} deste cliente · ${statsCliente(cli).compras} compra(s) anteriores · ticket médio ${fmt(statsCliente(cli).ticket)}<br>
+      Saldo: <strong>${cli.pontos} pontos</strong> · resgate de ${DB.fidelidade.pontosResgate} pontos = ${fmt(DB.fidelidade.valorResgate)} · esta venda gera ${Math.floor(total*DB.fidelidade.pontosPorReal)} pontos</p>
+      ${cli.pontos>=DB.fidelidade.pontosResgate?`<button class="btn btn-sm" onclick="pdvDesconto={tipo:'R$',valor:${DB.fidelidade.valorResgate},motivo:'Resgate fidelidade (${DB.fidelidade.pontosResgate} pontos)'};render()">Usar ${DB.fidelidade.pontosResgate} pontos (−${fmt(DB.fidelidade.valorResgate)})</button>`:''}`:''}
+    <details class="cupom-desconto" ${descontoValor?'open':''}>
+      <summary>Desconto${descontoValor?' · −'+fmt(descontoValor):''}</summary>
+      <div class="form-grid">
+        <label>Tipo<select onchange="pdvSetDesconto('tipo',this.value)" aria-label="Tipo de desconto">
+          <option value="%" ${pdvDesconto.tipo==='%'?'selected':''}>% (porcentagem)</option>
+          <option value="R$" ${pdvDesconto.tipo==='R$'?'selected':''}>R$ (valor fixo)</option></select></label>
+        <label>Valor<input type="number" step="0.01" min="0" value="${pdvDesconto.valor||''}" placeholder="0"
+          onchange="pdvSetDesconto('valor',this.value)" aria-label="Valor do desconto"></label>
+      </div>
+      <label>Motivo do desconto (opcional)<input value="${esc(pdvDesconto.motivo||'')}"
+        placeholder="Ex.: cliente fiel, cortesia, resgate de pontos"
+        onchange="pdvSetDesconto('motivo',this.value)"></label>
+    </details>
     <div class="linha"><span>Subtotal</span><span>${fmt(subtotal)}</span></div>
-    ${descontoValor?`<div class="linha"><span>Desconto (${pdvDesconto.tipo==='%'?pdvDesconto.valor+'%':fmt(pdvDesconto.valor)})</span><span class="ok">− ${fmt(descontoValor)}</span></div>`:''}
-    <div class="linha"><strong>Total a receber</strong><strong>${fmt(total)}</strong></div>
-    <h3 style="margin-top:16px">Pagamento (pode dividir em várias formas)</h3>
+    ${descontoValor?`<div class="linha"><span>Desconto</span><span class="ok">− ${fmt(descontoValor)}</span></div>`:''}
+    <div class="cupom-total"><span>Valor Total</span><strong>${fmt(total)}</strong></div>
+    <h3 style="margin-top:16px">Receber</h3>
+    ${formasGradeHTML(pdvFormaSel,'pdvSetForma')}
+    <div class="form-grid" style="margin-top:10px">
+      <label>Valor (R$)<input id="pdv-valor" inputmode="decimal" value="${esc(pdvValorTexto)}"
+        placeholder="${val.restante>0?valorTextoDe(val.restante):'0,00'}"
+        onchange="pdvValorTexto=this.value" aria-label="Valor do pagamento"></label>
+      <label>Recebido em dinheiro (troco)<input id="pdv-recebido" inputmode="decimal" value="${esc(pdvRecebidoTexto)}"
+        placeholder="Ex.: 100" onchange="pdvRecebidoTexto=this.value" aria-label="Valor recebido em dinheiro"></label>
+    </div>
+    <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+      <button class="btn btn-sm" onclick="pdvTeclado=!pdvTeclado;render()">${pdvTeclado?'Ocultar':'⌨️ Teclado numérico'}</button>
+      <button class="btn btn-sm" onclick="pdvAddPagamento()">+ Adicionar pagamento</button>
+      ${['Dinheiro','Pix','Cartão crédito'].map(f=>`<button class="btn btn-sm" onclick="pdvPagarTotal('${f}')">Tudo no ${f==='Dinheiro'?'dinheiro':f}</button>`).join('')}
+    </p>
+    ${pdvTeclado?`<div class="pdv-teclados"><div><p class="small muted">Valor</p>${tecladoHTML('pdvValor')}</div>
+      <div><p class="small muted">Recebido (troco)</p>${tecladoHTML('pdvRecebido')}</div></div>`:''}
     ${pdvPagamentos.map((x,i)=>`<div class="linha"><span>${esc(x.forma)}${x.forma==='Dinheiro'&&x.recebido>x.valor?` <span class="muted small">(recebido ${fmt(x.recebido)} · troco ${fmt(x.recebido-x.valor)})</span>`:''}</span>
-      <span>${fmt(x.valor)} <button class="btn btn-sm" onclick="pdvRemoverPagamento(${i})" aria-label="Remover pagamento">×</button></span></div>`).join('')||'<p class="muted small">Nenhum pagamento adicionado. Adicione um ou mais até fechar o total — ou use um atalho abaixo.</p>'}
+      <span>${fmt(x.valor)} <button class="btn btn-sm" onclick="pdvRemoverPagamento(${i})" aria-label="Remover pagamento">×</button></span></div>`).join('')}
     <div class="linha"><span>Pago</span><span>${fmt(val.pago)}</span></div>
     <div class="linha"><span>${val.restante>0?'Falta receber':'Troco'}</span>
       <strong class="${val.restante>0?'alerta':'ok'}">${fmt(val.restante>0?val.restante:val.troco)}</strong></div>
-    <div class="form-grid">
-      <label>Forma<select id="pdv-forma" onchange="render()" aria-label="Forma de pagamento">
-        ${FORMAS_PAGAMENTO.map(f=>`<option ${f===(window._pdvForma||'Dinheiro')?'selected':''}>${f}</option>`).join('')}</select></label>
-      <label>Valor (R$)<input id="pdv-valor" type="number" step="0.01" min="0" value="${val.restante>0?val.restante.toFixed(2):''}" aria-label="Valor do pagamento"></label>
-    </div>
-    <label>Recebido em dinheiro (para troco)<input id="pdv-recebido" type="number" step="0.01" min="0" placeholder="Ex.: 100" aria-label="Valor recebido em dinheiro"></label>
-    <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-      <button class="btn btn-sm" onclick="window._pdvForma=document.getElementById('pdv-forma').value;pdvAddPagamento()">+ Adicionar pagamento</button>
-      ${['Dinheiro','Pix','Cartão crédito'].map(f=>`<button class="btn btn-sm" onclick="pdvPagarTotal('${f}')">Tudo no ${f==='Dinheiro'?'dinheiro':f}</button>`).join('')}
-    </p>
     ${val.erro&&pdvPagamentos.length?`<p class="small alerta">${val.erro}</p>`:''}
-    <button class="btn btn-gold btn-block" ${r.itens.length&&val.ok?'':'disabled'} onclick="fecharPDV()">Fechar venda e imprimir comanda</button>
-    ${r.itens.length&&!val.ok?'<p class="small muted">Complete o pagamento (pode ser dividido em várias formas) para fechar a venda.</p>':''}
-  </div></div>`;
-  const sel=document.getElementById('pdv-forma');
-  if(sel)sel.addEventListener('change',()=>{window._pdvForma=sel.value;});
-}
+    <div class="cupom-acoes">
+      <button class="btn btn-cancelar" onclick="pdvCancelarVenda()">Cancelar</button>
+      <button class="btn btn-gold btn-receber" ${r.itens.length&&val.ok?'':'disabled'}
+        onclick="fecharPDV()">Receber e Finalizar</button>
+    </div>
+    ${r.itens.length&&!val.ok?'<p class="small muted">Complete o pagamento (pode dividir em várias formas) para finalizar.</p>':''}
+  </aside></div>`;}
 function fecharPDV(){
   const {r,total,val}=pdvTotais();
   if(!val.ok){toast(val.erro||'Pagamento incompleto');return;}
-  const cliente=document.getElementById('pdv-cliente').value||'Balcão';
+  const cliente=(document.getElementById('pdv-cliente')?.value||pdvClienteTexto||'').trim()||'Balcão';
   const usaPontos=pdvDesconto.motivo&&pdvDesconto.motivo.includes('Resgate fidelidade')?DB.fidelidade.pontosResgate:0;
   const {pedido,faltas}=novoPedido('Balcão',cliente,r.itens,'','balcao','',
     {desconto:pdvDesconto.valor>0?{...pdvDesconto}:null,pagamentos:pdvPagamentos,
      clienteId:pdvClienteId||null,pontosUsados:usaPontos});
-  pedido.status='preparando';salvar();
-  carrinhoPDV={};pdvPagamentos=[];pdvDesconto={tipo:'%',valor:0,motivo:''};pedidoAberto=pedido.id;
+  pedido.status='preparando';
+  lancarPagamentosNoCaixa(pedido.pagamentos,'PDV / Balcão',{pedidoId:pedido.id,motivo:'Venda PDV · pedido #'+pedido.id+' · '+cliente});
+  salvar();
+  carrinhoPDV={};pdvPagamentos=[];pdvDesconto={tipo:'%',valor:0,motivo:''};
+  pdvValorTexto='';pdvRecebidoTexto='';pdvClienteTexto='';pedidoAberto=pedido.id;
+  avisoSemCaixa('PDV');
   imprimirComanda(pedido.id);ir('pedidos');
   toast(faltas.length?'Venda fechada. Insumos abaixo do mínimo: '+faltas.join(', '):'Venda fechada e enviada para a cozinha');
 }
+
+// ---------- controle de caixa (abrir / suprimento / sangria / fechar) ----------
+function caixaSetPainel(painel){
+  caixaPainel=caixaPainel===painel?null:painel;
+  caixaValorTexto='';caixaMotivo='';
+  if(painel==='abrir'&&!caixaResponsavel)
+    caixaResponsavel=usuarioAtual().nome||'Renato';
+  if(painel==='fechar')caixaContado={};
+  render();}
+function caixaSetForma(forma){caixaFormaSel=forma;render();}
+const ROTULO_MOV={fundo:'Fundo de caixa',venda:'Venda',suprimento:'Suprimento',
+  sangria:'Sangria',estorno:'Estorno'};
+function painelCaixaHTML(){
+  const cx=caixaAberto();
+  const saldo=cx?saldoCaixa(cx):null;
+  let painel='';
+  if(!cx&&(caixaPainel==='abrir'||!caixaPainel)){
+    painel=`<div class="card caixa-form"><h3>Abrir Caixa</h3>
+      <div class="form-grid">
+        <label>Caixa<input value="${esc(caixaNome)}" onchange="caixaNome=this.value"></label>
+        <label>Responsável<input value="${esc(caixaResponsavel||usuarioAtual().nome||'')}"
+          onchange="caixaResponsavel=this.value"></label>
+      </div>
+      <p class="small muted">Data/hora da abertura: ${new Date().toLocaleString('pt-BR')}</p>
+      <p class="small muted" style="margin-top:10px"><strong>Fundo de caixa</strong> (valor inicial) — forma:</p>
+      ${formasGradeHTML(caixaFormaSel,'caixaSetForma')}
+      <div class="caixa-valor-linha">
+        <label style="flex:1;margin:0">Valor do fundo (R$)
+          <input inputmode="decimal" value="${esc(caixaValorTexto)}" placeholder="Ex.: 100,00"
+            onchange="caixaValorTexto=this.value"></label>
+        <div class="cupom-total caixa-total"><span>Fundo</span><strong>${fmt(parseValor(caixaValorTexto))}</strong></div>
+      </div>
+      ${tecladoHTML('caixa')}
+      <button class="btn btn-gold btn-block btn-lg" style="margin-top:14px"
+        onclick="abrirCaixaConfirmar()">Abrir Caixa</button>
+      <p class="small muted">Vendas do PDV, mesas, totem e QR na mesa entram neste caixa, por forma de pagamento.</p>
+    </div>`;
+  }else if(cx&&(caixaPainel==='suprimento'||caixaPainel==='sangria')){
+    const tipo=caixaPainel;
+    painel=`<div class="card caixa-form"><h3>${tipo==='suprimento'?'Suprimento (entrada de dinheiro)':'Sangria (retirada de dinheiro)'}</h3>
+      ${formasGradeHTML(caixaFormaSel,'caixaSetForma')}
+      <div class="caixa-valor-linha">
+        <label style="flex:1;margin:0">Valor (R$)
+          <input inputmode="decimal" value="${esc(caixaValorTexto)}" placeholder="0,00"
+            onchange="caixaValorTexto=this.value"></label>
+        <div class="cupom-total caixa-total"><span>Valor</span><strong>${fmt(parseValor(caixaValorTexto))}</strong></div>
+      </div>
+      <p class="small muted">Saldo atual em ${esc(caixaFormaSel)}: <strong>${fmt(saldo.porForma[caixaFormaSel]||0)}</strong></p>
+      ${tecladoHTML('caixa')}
+      <label>Motivo${tipo==='sangria'?' (obrigatório)':''}
+        <input value="${esc(caixaMotivo)}" placeholder="${tipo==='sangria'?'Ex.: depósito no banco, pagamento de fornecedor':'Ex.: reforço de troco'}"
+          onchange="caixaMotivo=this.value"></label>
+      <p style="display:flex;gap:10px;margin-top:14px">
+        <button class="btn" style="flex:1" onclick="caixaSetPainel(null)">Voltar</button>
+        <button class="btn ${tipo==='sangria'?'btn-danger':'btn-gold'}" style="flex:2"
+          onclick="movimentoCaixaConfirmar('${tipo}')">Confirmar ${tipo}</button></p>
+    </div>`;
+  }else if(cx&&caixaPainel==='fechar'){
+    const conf=conferenciaCaixa(cx,caixaContado);
+    painel=`<div class="card caixa-form"><h3>Fechar Caixa — conferência</h3>
+      <p class="small muted">Conte o dinheiro e confira cada forma: esperado (sistema) x contado (você).</p>
+      <div class="cupom-tabela-wrap"><table class="cupom-tabela">
+        <thead><tr><th>Forma</th><th>Esperado</th><th>Contado (R$)</th><th>Diferença</th></tr></thead>
+        <tbody>${conf.linhas.map(l=>`<tr><td>${ICONE_FORMA[l.forma]||'•'} ${esc(l.forma)}</td>
+          <td>${fmt(l.esperado)}</td>
+          <td><input class="input-mini" inputmode="decimal" style="width:110px"
+            value="${esc(caixaContado[l.forma]??'')}" placeholder="0,00"
+            onchange="caixaContado['${l.forma}']=this.value;render()" aria-label="Contado em ${esc(l.forma)}"></td>
+          <td class="${l.diferenca===0?'ok':l.diferenca>0?'':'alerta'}"><strong>${l.diferenca>0?'+':''}${fmt(l.diferenca)}</strong></td></tr>`).join('')}
+        </tbody></table></div>
+      <div class="linha"><span>Total esperado</span><strong>${fmt(conf.totalEsperado)}</strong></div>
+      <div class="linha"><span>Total contado</span><strong>${fmt(conf.totalContado)}</strong></div>
+      <div class="cupom-total"><span>Diferença</span>
+        <strong class="${conf.diferencaTotal===0?'ok':'alerta'}">${conf.diferencaTotal>0?'+':''}${fmt(conf.diferencaTotal)}</strong></div>
+      <p style="display:flex;gap:10px;margin-top:14px">
+        <button class="btn" style="flex:1" onclick="caixaSetPainel(null)">Voltar</button>
+        <button class="btn btn-gold" style="flex:2" onclick="fecharCaixaConfirmar()">Fechar Caixa</button></p>
+    </div>`;
+  }else if(cx){
+    painel=`<div class="card"><h3>Saldo do caixa por forma de pagamento</h3>
+      ${Object.keys(saldo.porForma).length?`<div class="cupom-tabela-wrap"><table class="cupom-tabela">
+        <thead><tr><th>Forma</th><th>Saldo</th></tr></thead><tbody>
+        ${Object.entries(saldo.porForma)
+          .sort((a,b)=>FORMAS_PAGAMENTO.indexOf(a[0])-FORMAS_PAGAMENTO.indexOf(b[0]))
+          .map(([f,v])=>`<tr><td>${ICONE_FORMA[f]||'•'} ${esc(f)}</td><td><strong>${fmt(v)}</strong></td></tr>`).join('')}
+        </tbody></table></div>`:'<p class="muted">Nenhum movimento ainda.</p>'}
+      <h3 style="margin-top:16px">Movimentos recentes</h3>
+      ${cx.movimentos.length?[...cx.movimentos].reverse().slice(0,30).map(m=>`
+        <div class="linha"><span>${hora(m.data)} · <strong>${ROTULO_MOV[m.tipo]||m.tipo}</strong>
+          <span class="muted small">${esc(m.forma)} · ${esc(m.motivo||'')}${m.origem?' · '+esc(m.origem):''}</span></span>
+          <strong class="${sinalMovimento(m)<0?'alerta':'ok'}">${sinalMovimento(m)<0?'−':'+'} ${fmt(m.valor)}</strong></div>`).join('')
+        :'<p class="muted">Nenhum movimento ainda.</p>'}
+    </div>`;
+  }
+  const fechados=(DB.caixas||[]).filter(c=>c.status==='fechado');
+  return `
+  ${cx?`<div class="grid caixa-kpis">
+      ${kpiCard(esc(cx.nome),'Caixa aberto · '+esc(cx.responsavel))}
+      ${kpiCard(fmt(saldo.total),'Saldo total do caixa')}
+      ${kpiCard(fmt(saldo.dinheiroEsperado),'Dinheiro esperado na gaveta')}
+      ${kpiCard(fmt(saldo.vendas),'Vendas no caixa')}
+      ${kpiCard(fmt(saldo.fundo),'Fundo de abertura')}
+      ${kpiCard(fmt(saldo.suprimentos),'Suprimentos')}
+      ${kpiCard(fmt(saldo.sangrias),'Sangrias')}
+      ${kpiCard(fmt(saldo.estornos),'Estornos')}
+    </div>
+    <p class="small muted">Aberto em ${new Date(cx.abertaEm).toLocaleString('pt-BR')} por ${esc(cx.responsavel)}.
+    Entram aqui: PDV/balcão, mesas/comanda, totem e QR na mesa.</p>`
+    :'<div class="card"><strong>Nenhum caixa aberto.</strong> <span class="muted">Abra o caixa para as vendas entrarem no controle.</span></div>'}
+  ${painel}
+  <div class="caixa-rodape" role="toolbar" aria-label="Controle de caixa">
+    <button class="btn" ${cx?'disabled':''} onclick="caixaSetPainel('abrir')">Abrir Caixa</button>
+    <button class="btn" ${cx?'':'disabled'} onclick="caixaSetPainel('suprimento')">Suprimento</button>
+    <button class="btn" ${cx?'':'disabled'} onclick="caixaSetPainel('sangria')">Sangria</button>
+    <button class="btn" ${cx?'':'disabled'} onclick="caixaSetPainel('saldo')">Saldo Caixa</button>
+    <button class="btn btn-gold" ${cx?'':'disabled'} onclick="caixaSetPainel('fechar')">Fechar Caixa</button>
+    <button class="btn" ${(DB.caixas||[]).length?'':'disabled'} onclick="imprimirCaixa()">Imprimir</button>
+  </div>
+  ${fechados.length?`<div class="card" style="margin-top:16px"><h3>Histórico de caixas fechados</h3>
+    ${fechados.map(c=>{const s=saldoCaixa(c);const conf=c.conferencia;return `
+      <div class="linha"><span><strong>${esc(c.nome)}</strong> · ${esc(c.responsavel)}
+        <span class="muted small">${new Date(c.abertaEm).toLocaleString('pt-BR')} → ${c.fechadaEm?new Date(c.fechadaEm).toLocaleString('pt-BR'):''}</span></span>
+        <span style="white-space:nowrap">Vendas <strong>${fmt(s.vendas)}</strong> · esperado ${fmt(s.total)}
+        ${conf?` · contado ${fmt(conf.totalContado)} · <span class="${conf.diferencaTotal===0?'ok':'alerta'}">dif. ${conf.diferencaTotal>0?'+':''}${fmt(conf.diferencaTotal)}</span>`:''}
+        <button class="btn btn-sm" onclick="imprimirCaixa('${c.id}')">Imprimir</button>
+        <button class="btn btn-sm" onclick="exportarCaixaCSV('${c.id}')">CSV</button></span></div>`;}).join('')}
+  </div>`:''}`;}
+function abrirCaixaConfirmar(){
+  if(caixaAberto()){toast('Já existe um caixa aberto');return;}
+  const fundo=parseValor(caixaValorTexto);
+  const cx=novoCaixaObj({id:'caixa-'+(++seq),nome:(caixaNome||'CAIXA 01').trim()||'CAIXA 01',
+    responsavel:(caixaResponsavel||usuarioAtual().nome||'').trim(),
+    fundo,formaFundo:caixaFormaSel,data:agora()});
+  DB.caixas.unshift(cx);caixaPainel='saldo';caixaValorTexto='';salvar();render();
+  toast(cx.nome+' aberto com fundo de '+fmt(fundo)+' ('+caixaFormaSel+')');}
+function movimentoCaixaConfirmar(tipo){
+  const cx=caixaAberto();if(!cx){toast('Abra o caixa primeiro');return;}
+  const valor=parseValor(caixaValorTexto);
+  if(valor<=0){toast('Informe o valor');return;}
+  const motivo=(caixaMotivo||'').trim();
+  if(tipo==='sangria'&&!motivo){toast('Informe o motivo da sangria');return;}
+  if(tipo==='sangria'){
+    const disponivel=saldoCaixa(cx).porForma[caixaFormaSel]||0;
+    if(valor>disponivel+0.001){
+      toast('Sangria maior que o saldo em '+caixaFormaSel+' ('+fmt(disponivel)+')');return;}}
+  cx.movimentos.push({id:'cxmov-'+(++seq),tipo,forma:caixaFormaSel,valor,
+    motivo:motivo||(tipo==='suprimento'?'Suprimento':'Sangria'),
+    data:agora(),origem:'Controle de caixa'});
+  caixaPainel='saldo';caixaValorTexto='';caixaMotivo='';salvar();render();
+  toast((tipo==='suprimento'?'Suprimento':'Sangria')+' de '+fmt(valor)+' em '+caixaFormaSel+' registrado(a)');}
+function fecharCaixaConfirmar(){
+  const cx=caixaAberto();if(!cx)return;
+  const conf=conferenciaCaixa(cx,caixaContado);
+  if(conf.diferencaTotal!==0&&!confirm('Diferença de '+(conf.diferencaTotal>0?'+':'')
+    +fmt(conf.diferencaTotal)+' na conferência. Fechar o caixa mesmo assim?'))return;
+  cx.status='fechado';cx.fechadaEm=agora();
+  cx.conferencia={linhas:conf.linhas,totalEsperado:conf.totalEsperado,
+    totalContado:conf.totalContado,diferencaTotal:conf.diferencaTotal};
+  caixaPainel=null;caixaContado={};salvar();render();
+  toast(cx.nome+' fechado · esperado '+fmt(conf.totalEsperado)
+    +' · contado '+fmt(conf.totalContado)
+    +(conf.diferencaTotal?' · diferença '+fmt(conf.diferencaTotal):' · conferência bateu ✓'));}
+function imprimirCaixa(id){
+  const cx=id?(DB.caixas||[]).find(c=>c.id===id):(caixaAberto()||(DB.caixas||[])[0]);
+  if(!cx){toast('Nenhum caixa para imprimir');return;}
+  const s=saldoCaixa(cx);const conf=cx.conferencia;
+  document.getElementById('comanda-print').innerHTML=`
+   <h2>SEU BURGUER</h2><div style="text-align:center">Você merece o extraordinário<br>
+   Rua Tuiuti, 2083 — Santa Maria/RS<br>(55) 99170-1028</div><hr>
+   <div><strong>RELATÓRIO DE CAIXA — ${esc(cx.nome)}</strong><br>
+   Responsável: ${esc(cx.responsavel)}<br>
+   Abertura: ${new Date(cx.abertaEm).toLocaleString('pt-BR')}
+   ${cx.fechadaEm?'<br>Fechamento: '+new Date(cx.fechadaEm).toLocaleString('pt-BR'):'<br>(caixa ainda aberto)'}</div><hr>
+   <div>Fundo: ${fmt(s.fundo)}<br>Vendas: ${fmt(s.vendas)}<br>
+   Suprimentos: ${fmt(s.suprimentos)}<br>Sangrias: -${fmt(s.sangrias)}<br>
+   Estornos: -${fmt(s.estornos)}</div><hr>
+   <div><strong>Saldo por forma</strong>
+   ${Object.entries(s.porForma).map(([f,v])=>'<br>'+esc(f)+': '+fmt(v)).join('')}
+   <br><strong>TOTAL ESPERADO: ${fmt(s.total)}</strong>
+   <br>Dinheiro esperado: ${fmt(s.dinheiroEsperado)}
+   ${conf?'<br>Total contado: '+fmt(conf.totalContado)
+     +'<br><strong>DIFERENÇA: '+(conf.diferencaTotal>0?'+':'')+fmt(conf.diferencaTotal)+'</strong>':''}</div><hr>
+   <div>${cx.movimentos.map(m=>hora(m.data)+' '+(ROTULO_MOV[m.tipo]||m.tipo)+' · '+esc(m.forma)
+     +' · '+(sinalMovimento(m)<0?'-':'+')+fmt(m.valor)
+     +(m.motivo?'<br>&nbsp;&nbsp;'+esc(m.motivo):'')).join('<br>')}</div><hr>
+   <div style="text-align:center">Obrigado!</div>`;
+  document.body.className='print-comanda';window.print();document.body.className='';}
+function exportarCaixaCSV(id){
+  const cx=(DB.caixas||[]).find(c=>c.id===id)||caixaAberto();
+  if(!cx){toast('Nenhum caixa para exportar');return;}
+  const n=v=>v.toFixed(2).replace('.',',');
+  baixarCSV('caixa-'+cx.nome.replace(/\s+/g,'-').toLowerCase()+'.csv',
+    [['Caixa',cx.nome,'Responsável',cx.responsavel,'Abertura',cx.abertaEm,'Fechamento',cx.fechadaEm||''],
+     ['Data','Tipo','Forma','Valor','Motivo','Origem'],
+     ...cx.movimentos.map(m=>[new Date(m.data).toLocaleString('pt-BR'),
+       ROTULO_MOV[m.tipo]||m.tipo,m.forma,n(m.valor*sinalMovimento(m)),m.motivo||'',m.origem||''])]);}
 function addDigital(id,d){carrinhoDigital[id]=Math.max(0,(carrinhoDigital[id]||0)+d);render();}
 function telaCardapio(){
   const r=resumoCarrinho(carrinhoDigital,'Cardápio Digital');
@@ -1923,6 +2361,8 @@ function adicionarPagamentoPedido(id){
   const pag={forma,valor:arred(Math.min(valor,restante||valor))};
   if(forma==='Dinheiro'&&valor>pag.valor)pag.recebido=arred(valor);
   p.pagamentos=[...pagamentosDe(p),pag];p.pagamento=resumoPagamentos(p.pagamentos);
+  if(['Balcão','Totem','Mesa QR'].includes(p.canal))
+    lancarPagamentosNoCaixa([pag],p.canal==='Balcão'?'PDV / Balcão':p.canal,{pedidoId:p.id,motivo:'Pagamento pedido #'+p.id+' · '+p.cliente});
   if(forma==='Fiado / a receber')DB.contas.unshift({id:'conta-'+(++seq),tipo:'receber',
     descricao:`Fiado — pedido #${p.id} (${p.cliente})`,categoria:'Vendas',valor:pag.valor,
     vencimento:new Date(Date.now()+7*86400000).toISOString().slice(0,10),status:'aberta',baixaEm:null,pedidoId:p.id});
@@ -2375,8 +2815,91 @@ function tempoOcupacao(c){const m=minutosDesde(c.abertaEm);
   return m<60?m+' min':Math.floor(m/60)+'h'+String(m%60).padStart(2,'0');}
 const ROTULO_MESA={livre:'Livre',ocupada:'Ocupada','aguardando-conta':'Aguardando conta',reservada:'Reservada'};
 
-function telaSalao(){
+// mapa de mesas estilo touch (v13): grade grande colorida + filtros
+let mesaBusca='',mesaFiltro='todos',mostrarQRMesas=false,mostrarConfigMesas=false;
+// estado visual: livre (cinza) · ocupada (vermelha) · reservada (amarela)
+// · paga parcial (azul) · aguardando conta (vermelha c/ selo)
+function estadoMesaVisual(n){
+  const c=comandaDaMesa(DB.comandas,n);
+  if(c){
+    const t=totaisComanda(c);
+    const val=validarPagamentos(t.total,c.pagamentos||[]);
+    if(val.pago>0&&val.restante>0)return{estado:'paga-parcial',comanda:c,total:t.total,pago:val.pago,falta:val.restante};
+    return{estado:c.status==='aguardando-conta'?'aguardando-conta':'ocupada',
+      comanda:c,total:t.total,pago:val.pago,falta:val.restante};}
+  if(DB.mesasReservas[n])return{estado:'reservada',reserva:DB.mesasReservas[n]};
+  return{estado:'livre'};}
+function selosMesaHTML(c){
+  if(!c)return '';
+  const pedidos=DB.pedidos.filter(x=>x.comandaId===c.id);
+  const qtd=sts=>pedidos.filter(x=>sts.includes(x.status))
+    .reduce((s,x)=>s+x.itens.reduce((a,i)=>a+i.q,0),0);
+  const prep=qtd(['novo','preparando']),pronto=qtd(['pronto']);
+  return `${prep?`<span class="mesa-selo selo-preparando">${prep} preparando</span>`:''}
+    ${pronto?`<span class="mesa-selo selo-pronto">${pronto} pronto p/ servir</span>`:''}
+    ${c.status==='aguardando-conta'?'<span class="mesa-selo selo-conta">aguardando conta</span>':''}
+    ${c.chamadoEm?'<span class="mesa-selo selo-conta">🔔 chamando</span>':''}`;}
+const ROTULO_MESA_VISUAL={livre:'Livre',ocupada:'Ocupada','aguardando-conta':'Aguardando conta',
+  reservada:'Reservada','paga-parcial':'Paga parcial'};
+function mapaMesasHTML(){
   const total=DB.mesas.total||12;
+  const mesas=Array.from({length:total},(_,i)=>i+1)
+    .map(n=>({n,...estadoMesaVisual(n)}));
+  const cont={todos:total,
+    livres:mesas.filter(m=>m.estado==='livre').length,
+    ocupadas:mesas.filter(m=>['ocupada','aguardando-conta'].includes(m.estado)).length,
+    'paga-parcial':mesas.filter(m=>m.estado==='paga-parcial').length,
+    reservadas:mesas.filter(m=>m.estado==='reservada').length};
+  const visiveis=mesas.filter(m=>{
+    if(mesaBusca&&!String(m.n).includes(mesaBusca.trim()))return false;
+    if(mesaFiltro==='livres')return m.estado==='livre';
+    if(mesaFiltro==='ocupadas')return ['ocupada','aguardando-conta'].includes(m.estado);
+    if(mesaFiltro==='paga-parcial')return m.estado==='paga-parcial';
+    if(mesaFiltro==='reservadas')return m.estado==='reservada';
+    return true;});
+  const filtros=[['todos','Todos'],['livres','Livres'],['ocupadas','Ocupadas'],
+    ['paga-parcial','Paga parcial'],['reservadas','Reservadas']];
+  return `<div class="mesas-topo">
+      <label class="mesas-busca">🔎<input id="mesa-busca" inputmode="numeric" value="${esc(mesaBusca)}"
+        placeholder="Buscar mesa pelo número" oninput="mesaBuscar(this.value)"></label>
+      <div class="mesas-filtros">${filtros.map(([id,label])=>`
+        <button class="chip ${mesaFiltro===id?'ativo':''}" onclick="mesaFiltro='${id}';render()">
+          ${label} <strong>${cont[id]}</strong></button>`).join('')}</div>
+    </div>
+  <div class="mesas-grade2">
+    ${visiveis.map(m=>{const c=m.comanda;
+      const minha=!c||podeVerComanda(c);
+      const faixa=m.estado==='livre'?'LIVRE':m.estado==='reservada'?'RESERVADA'
+        :m.estado==='paga-parcial'?fmt(m.total)+' · pago '+fmt(m.pago):fmt(m.total);
+      return `<button class="mesa2 mesa2-${m.estado}" ${minha?'':'disabled title="Mesa de outro garçom"'}
+        onclick="tocarMesa(${m.n})" aria-label="Mesa ${m.n}, ${ROTULO_MESA_VISUAL[m.estado]}">
+        <span class="mesa2-topo"><span>MESA</span>
+          <span class="mesa2-info" title="${ROTULO_MESA_VISUAL[m.estado]}${c?' · garçom '+(garcomPorId(c.garcomId)?.nome||'—'):''}">ⓘ</span></span>
+        <span class="mesa2-numero">${m.n}</span>
+        ${c?`<span class="mesa2-tempo">${hora(c.abertaEm)} · há ${tempoOcupacao(c)}</span>
+             <span class="mesa2-detalhe">${esc(garcomPorId(c.garcomId)?.nome||'sem garçom')} · ${c.pessoas||1} pessoa(s)${(c.mesas||[]).length>1?' · juntada c/ '+c.mesas.filter(x=>x!==m.n).join(', '):''}</span>
+             <span class="mesa2-selos">${selosMesaHTML(c)}</span>`
+          :m.reserva?`<span class="mesa2-tempo">${esc(m.reserva.nome||'Reserva')}${m.reserva.hora?' · '+esc(m.reserva.hora):''}</span>
+             <span class="mesa2-detalhe">Toque para abrir a comanda</span>`
+          :'<span class="mesa2-detalhe">Toque para abrir comanda</span>'}
+        <span class="mesa2-faixa">${faixa}</span>
+      </button>`;}).join('')||'<p class="muted">Nenhuma mesa neste filtro.</p>'}
+  </div>`;}
+function mesaBuscar(v){mesaBusca=v;render();
+  const el=document.getElementById('mesa-busca');
+  if(el){el.focus();try{el.setSelectionRange(v.length,v.length);}catch(e){}}}
+function criarMesa(){
+  const total=DB.mesas.total||12;
+  if(total>=60){toast('Limite de 60 mesas na demonstração');return;}
+  DB.mesas.total=total+1;salvar();render();toast('Mesa '+(total+1)+' criada');}
+function aplicarQtdMesas(){
+  const nova=Math.max(1,Math.min(60,+document.getElementById('config-qtd-mesas').value||12));
+  const emUso=Array.from({length:DB.mesas.total||12},(_,i)=>i+1)
+    .filter(n=>n>nova&&estadoMesaVisual(n).estado!=='livre');
+  if(emUso.length){toast('Não dá para reduzir: mesa(s) '+emUso.join(', ')
+    +' ocupada(s)/reservada(s). Feche ou libere antes.');render();return;}
+  DB.mesas.total=nova;salvar();render();toast('Salão agora tem '+nova+' mesa(s)');}
+function telaSalao(){
   const gLog=garcomLogado();
   const abertas=comandasAbertas().filter(podeVerComanda);
   const prontos=DB.pedidos.filter(p=>p.comandaId&&p.status==='pronto'&&(!ehGarcom()||(gLog&&p.garcomId===gLog.id)));
@@ -2384,45 +2907,44 @@ function telaSalao(){
     ehGarcom()?(gLog?'Você está vendo só as suas mesas ('+esc(gLog.nome)+') e as mesas livres'
       :'Perfil Garçom sem cadastro vinculado — escolha quem você é na tela Garçom')
       :'Mapa do salão, comanda digital por mesa e garçom responsável',
-    `<button class="btn" onclick="ir('garcom')">Tela do garçom</button>
-     <button class="btn" onclick="ir('garcons')">Garçons e relatório</button>`)
-  +`<div class="grid">
-    ${kpiCard(abertas.length,'Mesas ocupadas')}
-    ${kpiCard(fmt(abertas.reduce((s,c)=>s+totaisComanda(c).total,0)),'Total parcial nas mesas')}
-    ${kpiCard(prontos.length,'Pedidos prontos p/ entregar')}
-    ${kpiCard((DB.garcons||[]).filter(g=>g.ativo).length,'Garçons ativos')}
-  </div>
-  ${abertas.filter(c=>c.chamadoEm).length?`<div class="card aviso-pronto" style="margin-top:14px"><strong>🔔 Mesa chamando o garçom:</strong>
+    `<button class="btn" onclick="criarMesa()">＋ Criar mesa</button>
+     <button class="btn" onclick="pdvAba='venda';ir('pdv')">🛒 Balcão (POS)</button>
+     <button class="btn" onclick="mostrarQRMesas=!mostrarQRMesas;render()">▦ QR Code das mesas</button>
+     <button class="btn" onclick="mostrarConfigMesas=!mostrarConfigMesas;render()">⚙️ Configurar mesas</button>
+     <button class="btn" onclick="ir('garcom')">Tela do garçom</button>`)
+  +`${abertas.filter(c=>c.chamadoEm).length?`<div class="card aviso-pronto"><strong>🔔 Mesa chamando o garçom:</strong>
     ${abertas.filter(c=>c.chamadoEm).map(c=>`<span class="chip">Mesa ${(c.mesas||[c.mesa]).join('+')} · ${esc(garcomPorId(c.garcomId)?.nome||'sem garçom')}
       <button class="btn btn-sm btn-gold" onclick="atenderChamado('${c.id}')">Atender</button></span>`).join(' ')}</div>`:''}
-  ${prontos.length?`<div class="card aviso-pronto" style="margin-top:14px"><strong>Pronto para entregar:</strong>
+  ${prontos.length?`<div class="card aviso-pronto" style="margin-top:12px"><strong>Pronto para entregar:</strong>
     ${prontos.map(p=>`<span class="chip">Mesa ${p.mesa} · pedido #${p.id} · ${esc(p.garcomNome||'')}
       <button class="btn btn-sm btn-gold" onclick="entregarNaMesa(${p.id})">Entregar</button></span>`).join(' ')}</div>`:''}
-  <div class="mesas-grid" style="margin-top:16px">
-    ${Array.from({length:total},(_,i)=>i+1).map(n=>{
-      const st=statusDaMesa(n,DB.comandas,DB.mesasReservas);
-      const c=comandaDaMesa(DB.comandas,n);
-      const reserva=DB.mesasReservas[n];
-      const minha=!c||podeVerComanda(c);
-      return `<button class="mesa mesa-${st}" ${minha?'':'disabled title="Mesa de outro garçom"'}
-        onclick="tocarMesa(${n})">
-        <strong>Mesa ${n}</strong><span class="mesa-status">${ROTULO_MESA[st]}</span>
-        ${c?`<small>${esc(garcomPorId(c.garcomId)?.nome||'sem garçom')} · ${c.pessoas||1} pessoa(s)</small>
-             <small>${tempoOcupacao(c)} · parcial <strong>${fmt(totaisComanda(c).total)}</strong></small>
-             ${(c.mesas||[]).length>1?'<small>juntada com mesa(s) '+c.mesas.filter(m=>m!==n).join(', ')+'</small>':''}`
-          :reserva?`<small>${esc(reserva.nome||'Reserva')}${reserva.hora?' · '+esc(reserva.hora):''}</small>`
-          :'<small>Toque para abrir comanda</small>'}
-      </button>`;}).join('')}
+  <div class="card" style="margin-top:14px">
+    <div class="mesas-resumo">
+      <span><strong>${abertas.length}</strong> mesa(s) ocupada(s)</span>
+      <span>Parcial nas mesas <strong>${fmt(abertas.reduce((s,c)=>s+totaisComanda(c).total,0))}</strong></span>
+      <span><strong>${prontos.length}</strong> pronto(s) p/ entregar</span>
+      <span><strong>${(DB.garcons||[]).filter(g=>g.ativo).length}</strong> garçom(ns) ativo(s)</span>
+    </div>
+    ${mapaMesasHTML()}
+    <p class="small muted" style="margin-top:12px">Legenda:
+      <span class="leg2 leg2-livre"></span> livre
+      <span class="leg2 leg2-ocupada"></span> ocupada
+      <span class="leg2 leg2-paga-parcial"></span> paga parcial
+      <span class="leg2 leg2-reservada"></span> reservada</p>
   </div>
-  <div class="toolbar" style="margin-top:14px">
-    <label style="margin:0">Nº de mesas <input type="number" min="1" max="60" value="${total}" style="width:80px"
-      onchange="DB.mesas.total=Math.max(1,Math.min(60,+this.value||12));salvar();render()"></label>
-    <span class="small muted">Legenda: <span class="leg leg-livre"></span> livre
-      <span class="leg leg-ocupada"></span> ocupada
-      <span class="leg leg-aguardando-conta"></span> aguardando conta
-      <span class="leg leg-reservada"></span> reservada</span>
-  </div>
-  ${painelQRMesasHTML()}
+  ${mostrarConfigMesas?`<div class="card" style="margin-top:14px"><h3>Configurar mesas</h3>
+    <div class="form-grid">
+      <label>Quantidade de mesas<input id="config-qtd-mesas" type="number" min="1" max="60"
+        value="${DB.mesas.total||12}"></label>
+    </div>
+    <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button class="btn btn-gold" onclick="aplicarQtdMesas()">Aplicar quantidade</button>
+      <button class="btn" onclick="criarMesa()">＋ Criar mesa</button>
+      <button class="btn" onclick="ir('garcons')">Garçons e relatório</button>
+    </p>
+    <p class="small muted">Reduzir não apaga mesa ocupada ou reservada — o sistema avisa antes.</p>
+  </div>`:''}
+  ${mostrarQRMesas?painelQRMesasHTML():''}
   <div id="comanda-area">${abrirMesaForm?formAbrirMesa(abrirMesaForm.mesa):''}
   ${comandaAberta&&comandaPorId(comandaAberta)?detalheComanda(comandaPorId(comandaAberta)):''}</div>`;
 }
@@ -2687,6 +3209,8 @@ function registrarPagamentoComanda(c,pag){
   if(pag.obs)p.obs=pag.obs;
   if(pag.forma==='Dinheiro')p.recebido=arred(Math.max(pag.recebido||pag.valor,p.valor));
   c.pagamentos=[...(c.pagamentos||[]),p];
+  lancarPagamentosNoCaixa([p],'Mesa / Comanda',{comandaId:c.id,
+    motivo:'Mesa '+(c.mesas||[c.mesa]).join('+')+(p.obs?' · '+p.obs:'')});
   if(p.forma==='Fiado / a receber')DB.contas.unshift({id:'conta-'+(++seq),tipo:'receber',
     descricao:'Fiado — Mesa '+(c.mesas||[c.mesa]).join('+')+' (comanda)',categoria:'Vendas',valor:p.valor,
     vencimento:new Date(Date.now()+7*86400000).toISOString().slice(0,10),status:'aberta',baixaEm:null});
@@ -2737,8 +3261,10 @@ function fecharComanda(id){
     ultimo.desconto=c.desconto;ultimo.descontoValor=t.descontoValor;
     ultimo.taxaServico=t.servicoValor;ultimo.pagamentos=c.pagamentos;
   }
+  lancarPagamentosNoCaixa(c.pagamentos,'Mesa / Comanda',{comandaId:c.id,
+    motivo:'Fechamento Mesa '+(c.mesas||[c.mesa]).join('+')});
   const g=garcomPorId(c.garcomId);
-  comandaAberta=null;divisaoSel={};salvar();render();
+  comandaAberta=null;divisaoSel={};salvar();render();avisoSemCaixa('mesa');
   toast('Mesa '+(c.mesas||[c.mesa]).join('+')+' fechada: '+fmt(t.total)
     +(t.servicoValor?' (serviço/comissão de '+(g?.nome||'garçom')+': '+fmt(t.servicoValor)+')':''));}
 function cancelarComanda(id){
@@ -2746,6 +3272,8 @@ function cancelarComanda(id){
   if(!confirm('Cancelar a comanda da Mesa '+(c.mesas||[c.mesa]).join('+')+'? Pedidos já enviados à cozinha serão cancelados e os insumos estornados.'))return;
   DB.pedidos.filter(p=>p.comandaId===c.id&&!['entregue','cancelado'].includes(p.status))
     .forEach(p=>{estornarInsumos(p);p.status='cancelado';});
+  estornarPagamentosNoCaixa(c.pagamentos,'Cancelamento mesa',{comandaId:c.id,
+    motivo:'Estorno cancelamento Mesa '+(c.mesas||[c.mesa]).join('+')});
   c.status='cancelada';c.fechadaEm=agora();comandaAberta=null;divisaoSel={};
   salvar();render();toast('Comanda cancelada e mesa liberada');}
 function imprimirContaMesa(id){
@@ -2977,7 +3505,7 @@ function abrirModoMesa(n,codigo){
   if(DB.mesaQR.desativadas[n]){alert('O QR da Mesa '+n+' está desativado. Chame um garçom, por favor.');return;}
   if(!codigoMesaValido(n,codigo,DB.mesaQR.codigos)){
     alert('Este QR não é mais válido (código trocado). Escaneie o QR atual da mesa ou chame um garçom.');return;}
-  modoMesa={mesa:n,etapa:'cardapio',carrinho:{},cat:'Hambúrgueres',itemSel:null,obs:''};
+  modoMesa={mesa:n,etapa:'cardapio',carrinho:{},cat:'Todos',itemSel:null,obs:'',formaSel:'Pix',valorTexto:''};
   garantirComandaMesaQR(n);renderModoMesa();}
 function garantirComandaMesaQR(n){
   let c=comandaDaMesa(DB.comandas,n);
@@ -2996,63 +3524,108 @@ function overlayCliente(html){
   let el=document.getElementById('overlay-cliente');
   if(!el){el=document.createElement('div');el.id='overlay-cliente';document.body.appendChild(el);}
   el.innerHTML=html;el.scrollTop=0;}
+// QR na mesa (v13): mesmo modelo touch do PDV, abas do cliente —
+// Cardápio / Minha comanda / Chamar garçom / Pagar. Sem função interna.
+function mesaSetCat(cat){modoMesa.cat=cat;renderModoMesa();}
+function mesaTocarProduto(pid){mesaAdd(pid,1);}
+function mesaSetForma(forma){modoMesa.formaSel=forma;renderModoMesa();}
+function mesaIrAba(aba){modoMesa.etapa=aba;renderModoMesa();}
 function renderModoMesa(){
   if(!modoMesa)return;
   const n=modoMesa.mesa,c=garantirComandaMesaQR(n),t=totaisComanda(c);
   const g=garcomPorId(c.garcomId);
-  const cats=[...new Set(CARDAPIO.map(p=>p.cat))];
+  const val=validarPagamentos(t.total,c.pagamentos||[]);
   const cartItens=Object.entries(modoMesa.carrinho).filter(([,v])=>v.q>0);
-  const cartTotal=cartItens.reduce((s,[pid,v])=>s+precoCanal(prod(pid),'Balcão')*v.q,0);
-  overlayCliente(`<div class="cliente-wrap">
-    <header class="cliente-head"><div><strong>Seu Burguer</strong><small>Você merece o extraordinário</small></div>
-      <span class="cliente-mesa">Mesa ${n} · QR</span>
-      <button class="icon-btn" onclick="fecharModoMesa()" aria-label="Sair">×</button></header>
-    <div class="cliente-tabs">
-      <button class="${modoMesa.etapa==='cardapio'?'ativo':''}" onclick="modoMesa.etapa='cardapio';renderModoMesa()">Cardápio</button>
-      <button class="${modoMesa.etapa==='acompanhar'?'ativo':''}" onclick="modoMesa.etapa='acompanhar';renderModoMesa()">Minha comanda · ${fmt(t.total)}</button>
-    </div>
-    ${modoMesa.etapa==='cardapio'?`
-      <div class="cliente-cats">${cats.map(cat=>`<button class="chip ${modoMesa.cat===cat?'ativo':''}"
-        onclick="modoMesa.cat='${cat}';renderModoMesa()">${cat}</button>`).join('')}</div>
-      <div class="cliente-itens">${CARDAPIO.filter(p=>p.cat===modoMesa.cat).map(p=>`
-        <div class="cliente-item"><div><strong>${esc(p.nome)}</strong><p>${esc(p.desc)}</p>
-          <span class="preco">${fmt(precoCanal(p,'Balcão'))}</span></div>
-          ${modoMesa.carrinho[p.id]?.q?`<span class="qty qty-lg">
-            <button onclick="mesaAdd('${p.id}',-1)">−</button>${modoMesa.carrinho[p.id].q}
-            <button onclick="mesaAdd('${p.id}',1)">+</button></span>`
-            :`<button class="btn btn-gold" onclick="mesaAdd('${p.id}',1)">Adicionar</button>`}
-        </div>`).join('')}</div>
-      <label>Observação do pedido<input id="mesa-obs" placeholder="Ex.: sem cebola, ponto da carne…"
-        value="${esc(modoMesa.obs||'')}" onchange="modoMesa.obs=this.value"></label>
-      <button class="btn btn-gold btn-block btn-lg" ${cartItens.length?'':'disabled'} onclick="mesaEnviarPedido()">
-        Enviar para a cozinha · ${fmt(cartTotal)}</button>`
-    :`
-      <div class="card"><h3>Comanda da Mesa ${n}</h3>
+  const cartQtd=cartItens.reduce((s2,[,v])=>s2+v.q,0);
+  const cartTotal=arred(cartItens.reduce((s2,[pid,v])=>s2+precoCanal(prod(pid),'Balcão')*v.q,0));
+  const linhasCart=cartItens.map(([pid,v])=>({nome:prod(pid).nome,q:v.q,
+    unit:precoCanal(prod(pid),'Balcão'),
+    menos:`mesaAdd('${pid}',-1)`,mais:`mesaAdd('${pid}',1)`,
+    remover:`modoMesa.carrinho['${pid}']={q:0};renderModoMesa()`}));
+  const linhasComanda=c.itens.filter(i=>!i.cancelado).map(i=>({
+    nome:prod(i.pid)?.nome||i.pid,q:i.q,unit:i.precoUnit,
+    extra:esc(statusItemComanda(i))+(i.pago?' · pago':'')+(i.obs?' · '+esc(i.obs):'')}));
+  let corpo='';
+  if(modoMesa.etapa==='cardapio'){
+    corpo=`<section class="card cliente-cardapio">
+        ${gradeTouchHTML({cat:modoMesa.cat,canal:'Balcão',fnCat:'mesaSetCat',
+          aoTocar:'mesaTocarProduto',compacto:true,incluirAdicionais:false,
+          qtdDe:pid=>modoMesa.carrinho[pid]?.q||0})}
+      </section>
+      <details class="card cupom-mesa" ${cartQtd?'open':''}>
+        <summary>🧾 Meu pedido · ${cartQtd} item(ns) · <strong>${fmt(cartTotal)}</strong></summary>
+        ${cupomTabelaHTML(linhasCart,'Toque num item do cardápio para adicionar.')}
+        <label>Observação do pedido<input id="mesa-obs" placeholder="Ex.: sem cebola, ponto da carne…"
+          value="${esc(modoMesa.obs||'')}" onchange="modoMesa.obs=this.value"></label>
+        <div class="cupom-total"><span>Total deste pedido</span><strong>${fmt(cartTotal)}</strong></div>
+        <div class="cupom-acoes">
+          <button class="btn btn-cancelar" ${cartQtd?'':'disabled'}
+            onclick="modoMesa.carrinho={};renderModoMesa()">Cancelar</button>
+          <button class="btn btn-gold btn-receber" ${cartQtd?'':'disabled'}
+            onclick="mesaEnviarPedido()">Enviar p/ cozinha</button>
+        </div>
+      </details>
+      <div class="cliente-barra-fixa">
+        <span><strong>${cartQtd} item(ns)</strong><br>${fmt(cartTotal)}</span>
+        <button class="btn" onclick="mesaIrAba('comanda')">Minha comanda · ${fmt(t.total)}</button>
+        <button class="btn btn-gold" ${cartQtd?'':'disabled'} onclick="mesaEnviarPedido()">Enviar pedido</button>
+      </div>`;
+  }else if(modoMesa.etapa==='pagar'){
+    const valorDigitado=parseValor(modoMesa.valorTexto);
+    const valorPagar=arred(Math.min(valorDigitado||val.restante,val.restante));
+    corpo=`<div class="card cupom">
+      <h3>Pagar a comanda da Mesa ${n}</h3>
+      ${cupomTabelaHTML(linhasComanda,'Nenhum item na comanda ainda.')}
+      <div class="linha"><span>Subtotal</span><span>${fmt(t.subtotal)}</span></div>
+      ${c.cobrarServico?`<div class="linha"><span>Taxa de serviço (${c.servicoPct}%)</span><span>${fmt(t.servicoValor)}</span></div>`:''}
+      ${(c.pagamentos||[]).map(x=>`<div class="linha"><span class="ok">Pago · ${esc(x.forma)}</span><span class="ok">${fmt(x.valor)}</span></div>`).join('')}
+      <div class="cupom-total"><span>${val.restante>0?'Falta pagar':'Total pago ✓'}</span>
+        <strong>${fmt(val.restante>0?val.restante:t.total)}</strong></div>
+      ${val.restante>0?`
+      <h3 style="margin-top:16px">Como você quer pagar?</h3>
+      ${formasGradeHTML(modoMesa.formaSel,'mesaSetForma',[...FORMAS_CLIENTE,'Dinheiro'])}
+      <p class="small muted">Dinheiro: a gente traz a conta e você paga no caixa, na saída.</p>
+      <label>Valor (deixe vazio p/ pagar tudo) — dá p/ pagar só a sua parte
+        <input inputmode="decimal" value="${esc(modoMesa.valorTexto)}"
+          placeholder="${valorTextoDe(val.restante)}" onchange="modoMesa.valorTexto=this.value;renderModoMesa()"></label>
+      ${tecladoHTML('mesaValor')}
+      <div class="cupom-acoes">
+        <button class="btn btn-cancelar" onclick="mesaIrAba('comanda')">Voltar</button>
+        <button class="btn btn-gold btn-receber" onclick="mesaReceberFinalizar()">
+          Receber e Finalizar · ${fmt(valorPagar)}</button>
+      </div>
+      <div id="mesa-pix"></div>
+      <p class="small muted">Demonstração: Pix e cartão aqui são simulados — pagamento real exige gateway integrado.</p>`
+      :'<p class="ok"><strong>Comanda paga. Obrigado! 🎩</strong></p>'}
+    </div>`;
+  }else{
+    corpo=`<div class="card cupom"><h3>Minha comanda · Mesa ${n}</h3>
         <p class="small muted">Garçom: ${esc(g?.nome||'equipe do salão')} · aberta há ${tempoOcupacao(c)}</p>
-        ${c.itens.filter(i=>!i.cancelado).map(i=>`<div class="linha"><span>${i.q}x ${esc(prod(i.pid)?.nome||i.pid)}
-          <span class="muted small">${statusItemComanda(i)}${i.pago?' · pago':''}</span>
-          ${i.obs?'<div class="small muted">Obs.: '+esc(i.obs)+'</div>':''}</span>
-          <span>${fmt(i.precoUnit*i.q)}</span></div>`).join('')||'<p class="muted">Nenhum item ainda.</p>'}
+        ${cupomTabelaHTML(linhasComanda,'Nenhum item ainda — peça no Cardápio.')}
         <div class="linha"><span>Subtotal</span><span>${fmt(t.subtotal)}</span></div>
+        ${t.descontoValor?`<div class="linha"><span>Desconto</span><span class="ok">− ${fmt(t.descontoValor)}</span></div>`:''}
         ${c.cobrarServico?`<div class="linha"><span>Taxa de serviço (${c.servicoPct}%)</span><span>${fmt(t.servicoValor)}</span></div>`:''}
-        <div class="linha"><strong>Total</strong><strong>${fmt(t.total)}</strong></div>
         ${(c.pagamentos||[]).map(x=>`<div class="linha"><span class="ok">Pago · ${esc(x.forma)}</span><span class="ok">${fmt(x.valor)}</span></div>`).join('')}
-        ${validarPagamentos(t.total,c.pagamentos||[]).restante>0
-          ?`<div class="linha"><span>Falta</span><strong>${fmt(validarPagamentos(t.total,c.pagamentos||[]).restante)}</strong></div>`:''}
+        <div class="cupom-total"><span>Total</span><strong>${fmt(t.total)}</strong></div>
+        ${val.restante>0&&val.pago>0?`<div class="linha"><span>Falta</span><strong>${fmt(val.restante)}</strong></div>`:''}
       </div>
       <div class="cliente-acoes">
         <button class="btn btn-lg" onclick="mesaChamarGarcom()">🔔 Chamar garçom</button>
         <button class="btn btn-lg" onclick="mesaPedirConta()">Pedir a conta</button>
-      </div>
-      <div class="card"><h3>Pagar agora pelo celular</h3>
-        <p class="small muted">Demonstração: Pix e cartão aqui são simulados — pagamento real exige gateway integrado.
-        Você também pode pagar depois, na saída, no caixa.</p>
-        <div class="cliente-acoes">
-          <button class="btn btn-gold btn-lg" onclick="mesaPagarAgora('Pix')">Pagar com Pix</button>
-          <button class="btn btn-lg" onclick="mesaPagarAgora('Cartão crédito')">Pagar com cartão</button>
-        </div>
-        <div id="mesa-pix"></div>
-      </div>`}
+        <button class="btn btn-gold btn-lg" ${val.restante>0?'':'disabled'} onclick="mesaIrAba('pagar')">Pagar agora</button>
+      </div>`;
+  }
+  overlayCliente(`<div class="cliente-wrap">
+    <header class="cliente-head"><div><strong>Seu Burguer</strong><small>Você merece o extraordinário</small></div>
+      <span class="cliente-mesa">Mesa ${n}</span>
+      <button class="icon-btn" onclick="fecharModoMesa()" aria-label="Sair">×</button></header>
+    <nav class="cliente-abas" aria-label="Mesa ${n}">
+      <button class="${modoMesa.etapa==='cardapio'?'ativo':''}" onclick="mesaIrAba('cardapio')">🍔 Cardápio</button>
+      <button class="${modoMesa.etapa==='comanda'?'ativo':''}" onclick="mesaIrAba('comanda')">🧾 Minha comanda</button>
+      <button onclick="mesaChamarGarcom()">🔔 Chamar garçom</button>
+      <button class="${modoMesa.etapa==='pagar'?'ativo':''}" onclick="mesaIrAba('pagar')">💳 Pagar</button>
+    </nav>
+    ${corpo}
     <p class="small muted" style="text-align:center">Rua Tuiuti, 2083 · 11h às 23h · (55) 99170-1028</p>
   </div>`);}
 function mesaAdd(pid,d){const atual=modoMesa.carrinho[pid]?.q||0;
@@ -3068,45 +3641,60 @@ function mesaEnviarPedido(){
   enviarRodada(c.id);
   const pedido=DB.pedidos.find(p=>p.comandaId===c.id);
   if(pedido){pedido.canal='Mesa QR';pedido.cliente='Mesa '+n+' · QR';salvar();}
-  modoMesa.etapa='acompanhar';renderModoMesa();
+  modoMesa.etapa='comanda';renderModoMesa();
   alert('Pedido enviado para a cozinha! Acompanhe aqui na sua comanda.');}
 function mesaChamarGarcom(){const c=garantirComandaMesaQR(modoMesa.mesa);
   c.chamadoEm=agora();salvar();alert('Garçom chamado! Já vem alguém na Mesa '+modoMesa.mesa+'.');}
 function mesaPedirConta(){const c=garantirComandaMesaQR(modoMesa.mesa);
   c.status='aguardando-conta';c.chamadoEm=agora();salvar();renderModoMesa();
   alert('Conta pedida! O garçom já traz a conta da Mesa '+modoMesa.mesa+'.');}
-function mesaPagarAgora(forma){
+function mesaReceberFinalizar(){
+  const c=garantirComandaMesaQR(modoMesa.mesa);const t=totaisComanda(c);
+  const restante=validarPagamentos(t.total,c.pagamentos||[]).restante;
+  const valor=arred(Math.min(parseValor(modoMesa.valorTexto)||restante,restante));
+  mesaPagarAgora(modoMesa.formaSel,valor);}
+function mesaPagarAgora(forma,valor){
   const c=garantirComandaMesaQR(modoMesa.mesa);const t=totaisComanda(c);
   const restante=validarPagamentos(t.total,c.pagamentos||[]).restante;
   if(restante<=0){alert('Sua comanda já está paga. Obrigado!');return;}
+  const v=arred(Math.min(valor||restante,restante));
+  if(forma==='Dinheiro'){
+    c.status='aguardando-conta';c.chamadoEm=agora();salvar();
+    modoMesa.etapa='comanda';renderModoMesa();
+    alert('Conta pedida! Você paga em dinheiro no caixa, na saída. Obrigado!');return;}
   if(forma==='Pix'){
     document.getElementById('mesa-pix').innerHTML=
-      `<div style="text-align:center;margin-top:12px"><div class="qr-box qr-grande">${qrSVG('PIX DEMO Seu Burguer Mesa '+modoMesa.mesa+' '+fmt(restante),5)}</div>
-       <p class="small muted">QR ilustrativo da demonstração — ${fmt(restante)}</p>
-       <button class="btn btn-gold btn-lg" onclick="mesaConfirmarPagamento('Pix')">Já paguei (simular)</button></div>`;
+      `<div style="text-align:center;margin-top:12px"><div class="qr-box qr-grande">${qrSVG('PIX DEMO Seu Burguer Mesa '+modoMesa.mesa+' '+fmt(v),5)}</div>
+       <p class="small muted">QR ilustrativo da demonstração — ${fmt(v)}</p>
+       <button class="btn btn-gold btn-lg" onclick="mesaConfirmarPagamento('Pix',${v})">Já paguei (simular)</button></div>`;
     return;}
-  mesaConfirmarPagamento(forma);}
-function mesaConfirmarPagamento(forma){
+  mesaConfirmarPagamento(forma,v);}
+function mesaConfirmarPagamento(forma,valor){
   const c=garantirComandaMesaQR(modoMesa.mesa);const t=totaisComanda(c);
   const restante=validarPagamentos(t.total,c.pagamentos||[]).restante;
-  registrarPagamentoComanda(c,{forma,valor:restante,obs:'Pago pelo celular (QR)'});
-  c.itens.forEach(i=>{if(!i.cancelado)i.pago=true;});
+  const v=arred(Math.min(valor||restante,restante));
+  if(v<=0)return;
+  registrarPagamentoComanda(c,{forma,valor:v,obs:'Pago pelo celular (QR)'});
+  modoMesa.valorTexto='';
+  const completo=validarPagamentos(t.total,c.pagamentos).ok;
+  if(completo)c.itens.forEach(i=>{if(!i.cancelado)i.pago=true;});
   salvar();
   const pendentes=c.itens.some(i=>!i.cancelado&&!i.pedidoId);
-  if(!pendentes&&validarPagamentos(t.total,c.pagamentos).ok){
+  if(completo&&!pendentes){
     fecharComanda(c.id);
     overlayCliente(`<div class="cliente-wrap" style="text-align:center;padding-top:60px">
       <h1>Obrigado! 🎩</h1><p>Conta da Mesa ${modoMesa.mesa} paga (${fmt(t.total)}).</p>
       <p class="muted">Você merece o extraordinário.</p>
       <button class="btn btn-gold btn-lg" onclick="fecharModoMesa()">Fechar</button></div>`);
     return;}
-  renderModoMesa();alert('Pagamento registrado: '+fmt(restante)+' no '+forma+'. Obrigado!');}
+  modoMesa.etapa='comanda';renderModoMesa();
+  alert('Pagamento registrado: '+fmt(v)+' no '+forma+'. Obrigado!');}
 
 // ---------- modo totem de autoatendimento ----------
 let totem=null,totemTimer=null;
 function entrarTotem(){
   if(DB.totem&&!DB.totem.ativo){alert('O totem está desativado nas Configurações.');return;}
-  totem={etapa:'inicio',tipo:null,carrinho:{},cat:'Hambúrgueres',itemSel:null,
+  totem={etapa:'inicio',tipo:null,carrinho:{},cat:'Todos',itemSel:null,formaSel:'Pix',
     adicionais:{},obsItem:'',nome:'',telefone:'',pagamento:null,senha:null,pedidoId:null};
   renderTotem();reiniciarInatividadeTotem();}
 function sairTotem(){
@@ -3127,12 +3715,54 @@ function totemItens(){
     (linha.adicionais||[]).forEach(pid=>itens.push({pid,q:linha.q,obs:'Adicional de '+prod(linha.pid).nome}));});
   return itens;}
 function totemTotal(){return arred(totemItens().reduce((s,i)=>s+precoCanal(prod(i.pid),'Balcão')*i.q,0));}
+// Totem (v13): mesmo modelo touch do PDV, abas do cliente —
+// Início / Cardápio / Meu pedido / Pagamento. Sem função interna.
+function totemSetCat(cat){totem.cat=cat;renderTotem();}
+function totemSetForma(forma){totem.formaSel=forma;renderTotem();}
+function totemIrAba(aba){
+  const qtd=Object.values(totem.carrinho).reduce((s2,l)=>s2+l.q,0);
+  if(aba==='inicio')totem.etapa=totem.tipo?'local':'inicio';
+  else if(aba==='cardapio'){if(!totem.tipo){totem.etapa='local';}else totem.etapa='cardapio';}
+  else if(aba==='pedido'){if(!qtd){alert('Escolha um item no cardápio primeiro 🙂');return;}
+    totem.etapa='carrinho';}
+  else if(aba==='pagamento'){if(!qtd){alert('Escolha um item no cardápio primeiro 🙂');return;}
+    totem.etapa='ident';}
+  renderTotem();}
+function totemAbasHTML(){
+  const ativa={inicio:'inicio',local:'inicio',cardapio:'cardapio',
+    carrinho:'pedido',ident:'pagamento',pagamento:'pagamento'}[totem.etapa];
+  if(!ativa)return '';
+  const abas=[['inicio','🏠 Início'],['cardapio','🍔 Cardápio'],
+    ['pedido','🧾 Meu pedido'],['pagamento','💳 Pagamento']];
+  return `<nav class="cliente-abas totem-abas" aria-label="Autoatendimento">
+    ${abas.map(([id,label])=>`<button class="${ativa===id?'ativo':''}"
+      onclick="totemIrAba('${id}')">${label}</button>`).join('')}</nav>`;}
+function totemCupomHTML(comAcoes=true){
+  const total=totemTotal();
+  const linhas=Object.values(totem.carrinho).map(l=>{
+    const unit=arred(precoCanal(prod(l.pid),'Balcão')
+      +(l.adicionais||[]).reduce((s2,a)=>s2+precoCanal(prod(a),'Balcão'),0));
+    return {nome:prod(l.pid).nome,q:l.q,unit,
+      extra:[...(l.adicionais||[]).map(a=>'+ '+esc(prod(a).nome)),
+        l.obs?'Obs.: '+esc(l.obs):''].filter(Boolean).join('<br>'),
+      menos:`totemMudarQtd('${l.pid}',-1)`,mais:`totemMudarQtd('${l.pid}',1)`,
+      remover:`delete totem.carrinho['${l.pid}'];renderTotem()`};});
+  return `<aside class="card cupom totem-cupom"><h3>🧾 Meu pedido</h3>
+    ${cupomTabelaHTML(linhas,'Toque num item do cardápio para adicionar.')}
+    <div class="cupom-total"><span>Valor Total</span><strong>${fmt(total)}</strong></div>
+    ${comAcoes?`<div class="cupom-acoes">
+      <button class="btn btn-cancelar" ${linhas.length?'':'disabled'} onclick="totemCancelarPedido()">Cancelar</button>
+      <button class="btn btn-gold btn-receber" ${linhas.length?'':'disabled'}
+        onclick="totem.etapa='ident';renderTotem()">Receber e Finalizar</button>
+    </div>`:''}</aside>`;}
+function totemCancelarPedido(){
+  if(!confirm('Cancelar o pedido e começar de novo?'))return;
+  totem.carrinho={};totem.etapa='cardapio';renderTotem();}
 function renderTotem(){
   if(!totem)return;
   reiniciarInatividadeTotem();
-  const cats=[...new Set(CARDAPIO.map(p=>p.cat))].filter(c=>c!=='Adicionais');
   const total=totemTotal();
-  const qtd=Object.values(totem.carrinho).reduce((s,l)=>s+l.q,0);
+  const qtd=Object.values(totem.carrinho).reduce((s2,l)=>s2+l.q,0);
   let corpo='';
   if(totem.etapa==='inicio'){
     corpo=`<div class="totem-inicio" onclick="totem.etapa='local';renderTotem()">
@@ -3141,66 +3771,72 @@ function renderTotem(){
       <div class="totem-toque">👆 Toque para pedir</div>
       <p class="small" style="opacity:.8">${esc(DB.totem.nome||'Totem')} · Rua Tuiuti, 2083 · 11h às 23h</p></div>`;
   }else if(totem.etapa==='local'){
-    corpo=`<h1 class="totem-titulo">Como você quer?</h1>
+    corpo=`${totemAbasHTML()}<h1 class="totem-titulo">Como você quer?</h1>
       <div class="totem-opcoes">
         <button class="totem-opcao" onclick="totem.tipo='local';totem.etapa='cardapio';renderTotem()">🍽️<strong>Comer no local</strong><small>Retire no balcão quando chamarmos sua senha</small></button>
         <button class="totem-opcao" onclick="totem.tipo='levar';totem.etapa='cardapio';renderTotem()">🛍️<strong>Para levar</strong><small>Embala pra viagem</small></button>
       </div>`;
   }else if(totem.etapa==='cardapio'){
-    corpo=`<h1 class="totem-titulo">Cardápio <small>${totem.tipo==='local'?'· comer no local':'· para levar'}</small></h1>
-      <div class="cliente-cats">${cats.map(cat=>`<button class="chip chip-lg ${totem.cat===cat?'ativo':''}"
-        onclick="totem.cat='${cat}';renderTotem()">${cat}</button>`).join('')}</div>
-      <div class="totem-grade">${CARDAPIO.filter(p=>p.cat===totem.cat).map(p=>`
-        <button class="totem-produto" onclick="totemAbrirItem('${p.id}')">
-          <span class="totem-prod-emoji">${p.cat==='Bebidas'?'🥤':p.cat==='Porções'?'🍟':p.cat==='Tortilhas'?'🌯':'🍔'}</span>
-          <strong>${esc(p.nome)}</strong><small>${esc(p.desc)}</small>
-          <span class="preco">${fmt(precoCanal(p,'Balcão'))}</span>
-          ${totem.carrinho[p.id]?'<span class="totem-qtd-badge">'+totem.carrinho[p.id].q+'</span>':''}
-        </button>`).join('')}</div>
+    corpo=`${totemAbasHTML()}
+      <h1 class="totem-titulo">Cardápio <small>${totem.tipo==='local'?'· comer no local':'· para levar'}</small></h1>
+      <div class="totem-pdv">
+        <section class="card totem-cardapio">
+          ${gradeTouchHTML({cat:totem.cat,canal:'Balcão',fnCat:'totemSetCat',
+            aoTocar:'totemAbrirItem',incluirAdicionais:false,
+            qtdDe:pid=>totem.carrinho[pid]?.q||0})}
+        </section>
+        ${totemCupomHTML()}
+      </div>
       ${totem.itemSel?totemItemHTML():''}
       <div class="totem-barra">
         <button class="btn btn-lg" onclick="totem.etapa='local';renderTotem()">Voltar</button>
         <strong>${qtd} item(ns) · ${fmt(total)}</strong>
-        <button class="btn btn-gold btn-lg" ${qtd?'':'disabled'} onclick="totem.etapa='carrinho';renderTotem()">Ver pedido →</button>
+        <button class="btn btn-gold btn-lg" ${qtd?'':'disabled'} onclick="totem.etapa='carrinho';renderTotem()">Meu pedido →</button>
       </div>`;
   }else if(totem.etapa==='carrinho'){
-    corpo=`<h1 class="totem-titulo">Seu pedido</h1>
-      <div class="card">${Object.values(totem.carrinho).map(l=>`
-        <div class="linha"><span><strong>${l.q}x ${esc(prod(l.pid).nome)}</strong>
-          ${(l.adicionais||[]).map(a=>'<div class="small muted">+ '+esc(prod(a).nome)+' '+fmt(precoCanal(prod(a),'Balcão'))+'</div>').join('')}
-          ${l.obs?'<div class="small muted">Obs.: '+esc(l.obs)+'</div>':''}</span>
-          <span style="white-space:nowrap"><span class="qty qty-lg">
-            <button onclick="totemMudarQtd('${l.pid}',-1)">−</button>${l.q}
-            <button onclick="totemMudarQtd('${l.pid}',1)">+</button></span>
-            <strong>${fmt((precoCanal(prod(l.pid),'Balcão')+(l.adicionais||[]).reduce((s,a)=>s+precoCanal(prod(a),'Balcão'),0))*l.q)}</strong></span>
-        </div>`).join('')||'<p class="muted">Pedido vazio.</p>'}
-        <div class="linha"><strong>Total</strong><strong>${fmt(total)}</strong></div></div>
+    corpo=`${totemAbasHTML()}<h1 class="totem-titulo">Meu pedido</h1>
+      <div class="totem-pdv totem-pdv-centro">${totemCupomHTML()}</div>
       <div class="totem-barra">
         <button class="btn btn-lg" onclick="totem.etapa='cardapio';renderTotem()">Continuar pedindo</button>
-        <button class="btn btn-gold btn-lg" ${qtd?'':'disabled'} onclick="totem.etapa='ident';renderTotem()">Finalizar →</button>
+        <strong>${fmt(total)}</strong>
+        <button class="btn btn-gold btn-lg" ${qtd?'':'disabled'} onclick="totem.etapa='ident';renderTotem()">Receber e Finalizar →</button>
       </div>`;
   }else if(totem.etapa==='ident'){
-    corpo=`<h1 class="totem-titulo">Como te chamamos?</h1>
-      <div class="card totem-form">
-        <label>Seu nome<input id="totem-nome" placeholder="Nome" value="${esc(totem.nome)}"></label>
-        <label>Telefone (opcional — acumula pontos e conta suas compras)
-          <input id="totem-tel" inputmode="tel" placeholder="(55) 99999-0000" value="${esc(totem.telefone)}"></label>
-        <p class="small muted">Pode pular: a gente te chama pela senha.</p>
+    corpo=`${totemAbasHTML()}<h1 class="totem-titulo">Como te chamamos?</h1>
+      <div class="totem-pdv">
+        <div class="card totem-form">
+          <label>Seu nome<input id="totem-nome" placeholder="Nome" value="${esc(totem.nome)}"
+            onchange="totem.nome=this.value"></label>
+          <label>Telefone (opcional — acumula pontos e conta suas compras)
+            <input id="totem-tel" inputmode="tel" placeholder="(55) 99999-0000"
+              value="${esc(totem.telefone)}" onchange="totem.telefone=this.value.replace(/\\D/g,'')"></label>
+          ${tecladoHTML('totemTel')}
+          <p class="small muted">Pode pular: a gente te chama pela senha.</p>
+        </div>
+        ${totemCupomHTML(false)}
       </div>
       <div class="totem-barra">
         <button class="btn btn-lg" onclick="totem.etapa='carrinho';renderTotem()">Voltar</button>
         <button class="btn btn-gold btn-lg" onclick="totemIdentificar()">Ir para o pagamento · ${fmt(total)}</button>
       </div>`;
   }else if(totem.etapa==='pagamento'){
-    corpo=`<h1 class="totem-titulo">Pagamento · ${fmt(total)}</h1>
-      <p class="small muted" style="text-align:center">Demonstração: pagamento real exige gateway/maquininha integrada ao totem.</p>
-      <div class="totem-opcoes">
-        <button class="totem-opcao" onclick="totemPagar('Pix')">📱<strong>Pix</strong><small>QR Code na tela</small></button>
-        <button class="totem-opcao" onclick="totemPagar('Cartão crédito')">💳<strong>Cartão</strong><small>Crédito ou débito</small></button>
-        <button class="totem-opcao" onclick="totemPagar('Pagar no caixa')">🧾<strong>Pagar no caixa</strong><small>Pague com a equipe</small></button>
-      </div>
-      <div id="totem-pix"></div>
-      <div class="totem-barra"><button class="btn btn-lg" onclick="totem.etapa='ident';renderTotem()">Voltar</button></div>`;
+    corpo=`${totemAbasHTML()}<h1 class="totem-titulo">Pagamento</h1>
+      <div class="totem-pdv">
+        <div class="card cupom">
+          <h3>Como você quer pagar?</h3>
+          ${formasGradeHTML(totem.formaSel||'Pix','totemSetForma',[...FORMAS_CLIENTE,'Pagar no caixa'])}
+          <div class="cupom-total"><span>Valor Total</span><strong>${fmt(total)}</strong></div>
+          <div class="cupom-acoes">
+            <button class="btn btn-cancelar" onclick="totem.etapa='ident';renderTotem()">Voltar</button>
+            <button class="btn btn-gold btn-receber" onclick="totemPagar(totem.formaSel||'Pix')">
+              Receber e Finalizar · ${fmt(total)}</button>
+          </div>
+          <div id="totem-pix"></div>
+          <p class="small muted">Demonstração: pagamento real exige gateway/maquininha integrada ao totem.
+          Pagando aqui, a venda entra no caixa aberto, na forma escolhida.</p>
+        </div>
+        ${totemCupomHTML(false)}
+      </div>`;
   }else if(totem.etapa==='sucesso'){
     corpo=`<div class="totem-sucesso"><div class="totem-logo">🎩</div>
       <h1>Pedido recebido${totem.nome?', '+esc(totem.nome.split(' ')[0]):''}!</h1>
@@ -3242,8 +3878,8 @@ function totemAdicionar(){
 function totemMudarQtd(pid,d){const l=totem.carrinho[pid];if(!l)return;
   l.q+=d;if(l.q<=0)delete totem.carrinho[pid];renderTotem();}
 function totemIdentificar(){
-  totem.nome=(document.getElementById('totem-nome')?.value||'').trim();
-  totem.telefone=(document.getElementById('totem-tel')?.value||'').replace(/\D/g,'');
+  totem.nome=(document.getElementById('totem-nome')?.value||totem.nome||'').trim();
+  totem.telefone=(document.getElementById('totem-tel')?.value||totem.telefone||'').replace(/\D/g,'');
   totem.etapa='pagamento';renderTotem();}
 function totemPagar(forma){
   if(forma==='Pix'){
@@ -3261,6 +3897,7 @@ function totemFinalizar(forma){
     totem.tipo==='local'?'balcao':'retirada',
     'Totem de autoatendimento · '+(totem.tipo==='local'?'comer no local':'para levar'),
     {pagamentos,telefone:totem.telefone||''});
+  lancarPagamentosNoCaixa(pedido.pagamentos,'Totem',{pedidoId:pedido.id,motivo:'Venda totem · pedido #'+pedido.id});
   pedido.senha='T'+String(pedido.id).slice(-3);
   pedido.totemNome=DB.totem.nome||'Totem';
   salvar();

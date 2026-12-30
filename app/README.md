@@ -164,3 +164,37 @@ Pedido do Renato (30/12/2026): desconto no caixa, várias formas de pagamento
 - Lógica de desconto/pagamento dividido testada em Node (16 casos: %/R$,
   trava no subtotal, dividido Pix+dinheiro com troco, parcial, três formas,
   fiado, excesso sem dinheiro).
+
+## Clientes e contador de compras (v7)
+Pedido do Renato (30/12/2026): aviso e controle de primeira/segunda/terceira
+compra — quantas compras o cliente já fez.
+
+- **Cadastro de clientes** (nome, telefone, endereço) ligado aos pedidos de
+  **todos os canais**. Identificação automática: **telefone** (balcão,
+  cardápio digital, WhatsApp) ou **identificador do cliente no app**
+  (iFood/99Food/Keeta, campo `canalIds`, pronto para a API). Pedido de
+  mesa/balcão sem identificação não cria cliente.
+- **Contador por cliente**: total de compras, primeira compra, última
+  compra, ticket médio e total gasto (inclui histórico anterior ao sistema,
+  quando lançado). Pedido cancelado não conta como compra.
+- **Selo/aviso visual** no pedido (lista e detalhe), no **KDS** e na
+  **comanda**: "1ª compra · cliente novo" (destaque dourado, com aviso para
+  caprichar e oferecer cupom de 2ª compra), "2ª compra", "3ª compra",
+  "4ª compra" e **"Cliente fiel · X compras"** a partir de 5. Dashboard
+  mostra as primeiras compras do dia; PDV e cardápio digital mostram qual
+  compra será a próxima / acabaram de fazer.
+- **Tela Clientes** (Vendas): busca por nome/telefone/endereço, ranking por
+  compras ou gasto (ou compra mais recente), cadastro, detalhe com
+  estatísticas, histórico completo de pedidos, edição de telefone/endereço,
+  atalho para WhatsApp e para a fidelidade, exportação CSV.
+- Integração com a **fidelidade** existente: mesmos clientes, pontos e
+  resgate; a tela de Fidelidade também mostra o nº de compras.
+- Simulação de pedido dos apps alterna cliente novo (identificador novo do
+  canal) e cliente já conhecido, para ver os selos funcionando.
+- **iFood/API**: documentado em `PLANO-INTEGRACOES.md` — com a API oficial
+  dá para contar as compras do cliente na loja pelo identificador que o
+  pedido traz, com limitações de privacidade (telefone pode vir mascarado,
+  cruzamento com balcão só com dado comum, histórico só a partir da
+  integração, LGPD). Nenhum dado é prometido além do que a API garante.
+- Lógica testada em Node (17 casos: selos da demo, vínculo por telefone e
+  por id do app, cliente novo 1ª→2ª, mesa sem cadastro, cancelado não conta).

@@ -77,3 +77,41 @@ Telas e fluxo completos (dashboard, fila unificada, PDV, cardápio digital,
 estoque, insumos com baixa automática pela ficha técnica, financeiro e
 simulador do bot) para o Renato validar a operação antes de investir nas
 integrações.
+
+## Contador de compras por cliente (1ª, 2ª, 3ª compra...) — e o iFood
+
+O app já tem cadastro de clientes, contador de compras, selo no pedido/KDS/
+comanda ("1ª compra · cliente novo", "2ª", "3ª", "Cliente fiel · X compras")
+e tela de clientes com ranking e histórico. A identificação é por **telefone**
+(balcão, cardápio digital, WhatsApp) ou pelo **identificador do cliente no
+app de delivery**. A pergunta do Renato: dá para pegar isso também no iFood
+ao implementar a API? Resposta honesta:
+
+- **Sim, em grande parte.** Na API oficial de pedidos do iFood, cada pedido
+  traz os dados do cliente que a plataforma disponibiliza para a loja
+  (em geral nome e um identificador do cliente; telefone e endereço de
+  entrega conforme o tipo de entrega — própria ou do iFood — e as
+  permissões da integração). Com um identificador estável por cliente,
+  o nosso backend conta quantos pedidos aquela pessoa já fez **na nossa
+  loja pelo iFood** e mostra o selo de 1ª/2ª/3ª compra igual aos outros canais.
+- **Limitações reais, sem promessa indevida:**
+  - O iFood pode **mascarar o telefone** (número intermediário/anonimizado)
+    e limitar dados pessoais por privacidade. Nem sempre vem o telefone
+    real do cliente.
+  - Sem telefone real, o cruzamento "mesma pessoa no iFood e no balcão"
+    **não é garantido**: tratamos como clientes separados (um identificado
+    pelo app, outro pelo telefone) e só unificamos quando houver um dado
+    comum confiável (ex.: telefone informado no cardápio digital/WhatsApp).
+  - O contador nasce **quando a integração entra no ar**: pedidos antigos
+    do iFood (antes da API) não vêm retroativamente pela API de pedidos.
+    Dá para lançar um histórico inicial manual, se a loja tiver esse registro.
+  - **LGPD**: guardar nome/telefone/endereço exige finalidade clara,
+    política de privacidade, controle de acesso e retenção adequada;
+    marketing para o cliente (ex.: cupom de 2ª compra) precisa de base
+    legal/consentimento conforme o canal.
+- O mesmo raciocínio vale para 99Food/Keeta **se** houver API/agregador que
+  entregue identificador do cliente; isso precisa ser confirmado com cada
+  plataforma/agregador na implantação — não assumir.
+- Na prática: primeira compra detectada → a equipe capricha e oferece cupom
+  de segunda compra; cliente fiel → reconhecimento e fidelidade. O sistema
+  já está pronto para receber esses identificadores quando a API ligar.

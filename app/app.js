@@ -203,8 +203,12 @@ function seed(){
   const config={lojaAberta:true,delivery:true,retirada:true,balcao:true,taxaEntrega:0,tempoPreparo:25,
     canais:{'Balcão':true,'Cardápio Digital':true,'WhatsApp':true,'iFood':true,'99Food':true,'Keeta':true}};
   const movimentacoes=Object.values(insumos).map(i=>({id:'m'+(++seq),data:agora(),insumoId:i.id,tipo:'estoque inicial',qtd:i.qtd,saldo:i.qtd,motivo:'Saldo inicial da demonstração'}));
+  const vinculoSeed={'Maria S. (demo)':'cli-1','João P. (demo)':'cli-3','Ana L. (demo)':'cli-4',
+    'Carlos M. (demo)':'cli-2','Fernanda R. (demo)':'cli-5','Pedro H. (demo)':'cli-6',
+    'Juliana T. (demo)':'cli-7','Rafael D. (demo)':'cli-8'};
   pedidos.forEach(p=>{p.subtotal=p.total;p.desconto=null;p.descontoValor=0;
-    p.pagamentos=[{forma:p.pagamento,valor:p.total}];p.motoboyId=null;p.taxaEntrega=0;});
+    p.pagamentos=[{forma:p.pagamento,valor:p.total}];p.motoboyId=null;p.taxaEntrega=0;
+    p.clienteId=vinculoSeed[p.cliente]||null;p.pontosGanhos=0;p.pontosUsados=0;});
   const emDias=d=>new Date(Date.now()+d*86400000).toISOString().slice(0,10);
   const motoboys=[
     {id:'moto-1',nome:'Lucas (demo)',telefone:'(55) 99999-0001',veiculo:'Moto própria',taxaPadrao:7,ativo:true},
@@ -218,9 +222,26 @@ function seed(){
   const cupons=[
     {id:'cupom-voltei10',codigo:'VOLTEI10',tipo:'%',valor:10,ativo:true,validade:'2027-01-11',descricao:'10% no 1º pedido delivery de seguidor (05/01 a 11/01/2027)'},
     {id:'cupom-bemvindo',codigo:'BEMVINDO5',tipo:'R$',valor:5,ativo:true,validade:'',descricao:'R$ 5 off (demonstração)'}];
+  const diasAtras=d=>new Date(Date.now()-d*86400000).toISOString();
+  // comprasAnteriores/gastoAnterior = histórico anterior ao sistema (demo);
+  // na operação real, o contador nasce na integração e cresce a cada pedido.
   const clientes=[
-    {id:'cli-1',nome:'Maria S. (demo)',telefone:'55999990003',pontos:132},
-    {id:'cli-2',nome:'Carlos M. (demo)',telefone:'55999990004',pontos:48}];
+    {id:'cli-1',nome:'Maria S. (demo)',telefone:'55999990003',endereco:'Rua Exemplo, 100 — Centro (demo)',pontos:132,
+     canalIds:{iFood:'ifood-demo-maria'},comprasAnteriores:2,gastoAnterior:118.00,primeiraCompraEm:diasAtras(21)},
+    {id:'cli-2',nome:'Carlos M. (demo)',telefone:'55999990004',endereco:'Av. Exemplo, 250 — Centro (demo)',pontos:48,
+     canalIds:{},comprasAnteriores:6,gastoAnterior:342.00,primeiraCompraEm:diasAtras(64)},
+    {id:'cli-3',nome:'João P. (demo)',telefone:'',endereco:'',pontos:0,
+     canalIds:{'99Food':'99food-demo-joao'},comprasAnteriores:0,gastoAnterior:0,primeiraCompraEm:null},
+    {id:'cli-4',nome:'Ana L. (demo)',telefone:'',endereco:'',pontos:0,
+     canalIds:{Keeta:'keeta-demo-ana'},comprasAnteriores:1,gastoAnterior:35.00,primeiraCompraEm:diasAtras(9)},
+    {id:'cli-5',nome:'Fernanda R. (demo)',telefone:'55999990005',endereco:'',pontos:25,
+     canalIds:{},comprasAnteriores:0,gastoAnterior:0,primeiraCompraEm:null},
+    {id:'cli-6',nome:'Pedro H. (demo)',telefone:'',endereco:'',pontos:0,
+     canalIds:{iFood:'ifood-demo-pedro'},comprasAnteriores:4,gastoAnterior:210.00,primeiraCompraEm:diasAtras(40)},
+    {id:'cli-7',nome:'Juliana T. (demo)',telefone:'55999990006',endereco:'Rua Exemplo, 77 — Centro (demo)',pontos:60,
+     canalIds:{},comprasAnteriores:1,gastoAnterior:48.00,primeiraCompraEm:diasAtras(14)},
+    {id:'cli-8',nome:'Rafael D. (demo)',telefone:'',endereco:'',pontos:0,
+     canalIds:{'99Food':'99food-demo-rafael'},comprasAnteriores:0,gastoAnterior:0,primeiraCompraEm:null}];
   const fidelidade={pontosPorReal:1,pontosResgate:100,valorResgate:10,historico:[
     {data:agora(),cliente:'Maria S. (demo)',pontos:132,motivo:'Saldo inicial da demonstração'},
     {data:agora(),cliente:'Carlos M. (demo)',pontos:48,motivo:'Saldo inicial da demonstração'}]};
@@ -237,7 +258,17 @@ if(!DB||!DB.config){DB=seed();aplicarItensIfood();salvar();}else{seq=DB.seq||100
    DB.fidelidade=DB.fidelidade||novo.fidelidade;
    DB.pedidos.forEach(p=>{if(p.subtotal==null){p.subtotal=p.total;p.desconto=p.desconto||null;p.descontoValor=p.descontoValor||0;}
      if(!p.pagamentos)p.pagamentos=p.pagamento?[{forma:p.pagamento,valor:p.total}]:[];
-     if(p.motoboyId===undefined)p.motoboyId=null;if(p.taxaEntrega==null)p.taxaEntrega=0;});}
+     if(p.motoboyId===undefined)p.motoboyId=null;if(p.taxaEntrega==null)p.taxaEntrega=0;});
+   // clientes v7: endereço, ids por canal e histórico anterior ao sistema
+   DB.clientes.forEach(c=>{c.endereco=c.endereco||'';c.canalIds=c.canalIds||{};
+     c.comprasAnteriores=c.comprasAnteriores||0;c.gastoAnterior=c.gastoAnterior||0;
+     if(c.primeiraCompraEm===undefined)c.primeiraCompraEm=null;});
+   // vincula pedidos antigos ao cliente pelo nome (quando não é mesa/balcão genérico)
+   DB.pedidos.forEach(p=>{if(p.clienteId)return;
+     const nome=(p.cliente||'').replace(/ \(demo\)$/,'').trim().toLowerCase();
+     if(!nome||/^(mesa|balcão|balcao|cliente)/.test(nome))return;
+     const cli=DB.clientes.find(c=>c.nome.replace(/ \(demo\)$/,'').trim().toLowerCase()===nome);
+     if(cli)p.clienteId=cli.id;});}
   DB.canaisCfg=DB.canaisCfg||canaisCfgPadrao();
   CANAIS.forEach(c=>{DB.canaisCfg[c]={acrescimo:0,comissao:0,...(DB.canaisCfg[c]||{})};});
   ['iFood','99Food','Keeta'].forEach(c=>{
@@ -296,6 +327,62 @@ function estornarInsumos(p){
       registrarMov(ins,'estorno (cancelamento)',qtd*q,`Pedido #${p.id} cancelado`);}});
     if(prod(pid).cat!=='Bebidas'&&DB.insumos.embalagem){DB.insumos.embalagem.qtd+=q;
       registrarMov('embalagem','estorno (cancelamento)',q,`Pedido #${p.id} cancelado`);}});}
+
+// ---------- clientes: identificação e contador de compras ----------
+const soDigitos=v=>String(v||'').replace(/\D/g,'');
+const clientePorId=id=>DB.clientes.find(c=>c.id===id)||null;
+// Identifica (ou cadastra) o cliente de um pedido de qualquer canal:
+// 1) clienteId já escolhido · 2) telefone · 3) identificador do cliente no
+// app de delivery (canalIds). Pedido de balcão/mesa sem identificação não
+// cria cliente. Retorna o cliente ou null.
+function identificarCliente({clienteId=null,telefone='',nome='',canal='',canalClienteId='',endereco=''}={}){
+  const tel=soDigitos(telefone);
+  let cli=clienteId?clientePorId(clienteId):null;
+  if(!cli&&tel)cli=DB.clientes.find(c=>soDigitos(c.telefone)===tel)||null;
+  if(!cli&&canalClienteId)cli=DB.clientes.find(c=>c.canalIds&&c.canalIds[canal]===canalClienteId)||null;
+  const nomeLimpo=(nome||'').trim();
+  const generico=!nomeLimpo||/^(mesa|balcão|balcao|cliente)/i.test(nomeLimpo);
+  if(!cli&&(tel||canalClienteId||(nomeLimpo&&!generico&&canal!=='Balcão'))){
+    cli={id:'cli-'+(++seq),nome:nomeLimpo||'Cliente sem nome',telefone:tel,endereco:endereco||'',
+      pontos:0,canalIds:canalClienteId?{[canal]:canalClienteId}:{},
+      comprasAnteriores:0,gastoAnterior:0,primeiraCompraEm:null};
+    DB.clientes.push(cli);}
+  if(cli){
+    if(tel&&!cli.telefone)cli.telefone=tel;
+    if(endereco&&!cli.endereco)cli.endereco=endereco;
+    if(canalClienteId){cli.canalIds=cli.canalIds||{};if(!cli.canalIds[canal])cli.canalIds[canal]=canalClienteId;}
+    if(nomeLimpo&&!generico&&(cli.nome==='Cliente sem nome'))cli.nome=nomeLimpo;}
+  return cli;}
+// Pedidos válidos (não cancelados) do cliente, do mais antigo ao mais novo
+const pedidosDoCliente=cliId=>DB.pedidos
+  .filter(p=>p.clienteId===cliId&&p.status!=='cancelado')
+  .sort((a,b)=>new Date(a.criado)-new Date(b.criado));
+function statsCliente(cli){
+  const ps=pedidosDoCliente(cli.id);
+  const compras=(cli.comprasAnteriores||0)+ps.length;
+  const gasto=(cli.gastoAnterior||0)+ps.reduce((s,p)=>s+p.total,0);
+  const primeira=cli.primeiraCompraEm||(ps[0]?.criado||null);
+  const ultima=ps.length?ps[ps.length-1].criado:(cli.comprasAnteriores?cli.primeiraCompraEm:null);
+  return {compras,gasto,ticket:compras?gasto/compras:0,primeira,ultima,pedidos:ps};}
+// Qual compra é esta para o cliente (1ª, 2ª, 3ª...), contando o histórico
+// anterior ao sistema. Pedido cancelado não conta como compra.
+function numeroDaCompra(p){
+  if(!p.clienteId)return null;
+  const cli=clientePorId(p.clienteId);if(!cli)return null;
+  if(p.status==='cancelado')return p.numeroCompra||null;
+  const idx=pedidosDoCliente(cli.id).findIndex(x=>x.id===p.id);
+  return idx<0?(p.numeroCompra||null):(cli.comprasAnteriores||0)+idx+1;}
+const rotuloCompra=n=>n===1?'1ª compra · cliente novo':n===2?'2ª compra':n===3?'3ª compra'
+  :n===4?'4ª compra':`Cliente fiel · ${n} compras`;
+function seloCompra(p,grande=false){
+  const n=numeroDaCompra(p);if(!n)return '';
+  const cls=n===1?'compra-1':n===2?'compra-2':n===3?'compra-3':n>=5?'compra-fiel':'compra-4';
+  const titulo=n===1?'Primeira compra: capriche no atendimento e ofereça cupom para a 2ª compra'
+    :`Este é o pedido nº ${n} deste cliente`;
+  return `<span class="selo-compra ${cls}${grande?' selo-grande':''}" title="${titulo}">${rotuloCompra(n)}</span>`;}
+// Próxima compra de um cliente (para PDV/cardápio digital antes de fechar)
+const proximaCompra=cli=>statsCliente(cli).compras+1;
+
 function novoPedido(canal,cliente,itens,pagamento,tipo,obs='',opts={}){
   itens=itens.map(i=>({...i,precoUnit:precoCanal(prod(i.pid),canal)}));
   const subtotal=arred(itens.reduce((s,i)=>s+i.precoUnit*i.q,0));
@@ -304,10 +391,14 @@ function novoPedido(canal,cliente,itens,pagamento,tipo,obs='',opts={}){
   const total=arred(subtotal-descontoValor);
   const pagamentos=(opts.pagamentos&&opts.pagamentos.length)?opts.pagamentos
     :(pagamento?[{forma:pagamento,valor:total}]:[]);
-  const p={id:++seq,canal,cliente,itens,pagamento:resumoPagamentos(pagamentos),pagamentos,
+  const cliPedido=identificarCliente({clienteId:opts.clienteId,telefone:opts.telefone,
+    nome:cliente,canal,canalClienteId:opts.canalClienteId,endereco:opts.endereco});
+  const p={id:++seq,canal,cliente:cliPedido?cliPedido.nome:cliente,itens,pagamento:resumoPagamentos(pagamentos),pagamentos,
     subtotal,desconto,descontoValor,status:'novo',tipo,obs,criado:agora(),total,
     motoboyId:opts.motoboyId||null,taxaEntrega:opts.taxaEntrega||0,
-    clienteId:opts.clienteId||null,pontosGanhos:0,pontosUsados:opts.pontosUsados||0,
+    clienteId:cliPedido?cliPedido.id:null,numeroCompra:cliPedido?proximaCompra(cliPedido):null,
+    canalClienteId:opts.canalClienteId||null,
+    pontosGanhos:0,pontosUsados:opts.pontosUsados||0,
     custo:itens.reduce((s,i)=>s+custoPrato(prod(i.pid))*i.q,0)};
   DB.pedidos.unshift(p);const faltas=baixarInsumos(itens,p.id);
   // fiado vira conta a receber
@@ -316,8 +407,8 @@ function novoPedido(canal,cliente,itens,pagamento,tipo,obs='',opts={}){
       categoria:'Vendas',valor:x.valor,vencimento:new Date(Date.now()+7*86400000).toISOString().slice(0,10),
       status:'aberta',baixaEm:null,pedidoId:p.id});});
   // fidelidade: ganha pontos sobre o total pago
-  if(opts.clienteId){const cli=DB.clientes.find(c=>c.id===opts.clienteId);
-    if(cli){const ganhos=Math.floor(total*(DB.fidelidade.pontosPorReal||1));
+  if(cliPedido&&(opts.clienteId||opts.telefone)){const cli=cliPedido;
+    {const ganhos=Math.floor(total*(DB.fidelidade.pontosPorReal||1));
       p.pontosGanhos=ganhos;cli.pontos+=ganhos-(opts.pontosUsados||0);
       DB.fidelidade.historico.unshift({data:agora(),cliente:cli.nome,pontos:ganhos-(opts.pontosUsados||0),
         motivo:`Pedido #${p.id}${opts.pontosUsados?` (resgate de ${opts.pontosUsados} pontos)`:''}`});}}
@@ -339,13 +430,14 @@ const ICONS={
   entregas:'<circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M5.5 17.5 9 9h4l2.5 8.5M9 9H6.5M13 9l3-4h3"/>',
   promocoes:'<path d="M3 9V4a1 1 0 0 1 1-1h5l11 11-6 6L3 9Z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
   fidelidade:'<path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6C19 16.4 12 21 12 21Z"/>',
+  clientes:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 15.2c2.6.2 4.7 1.7 5.5 4.8"/>',
   contas:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 14h4M7 17h7"/>',
   config:'<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/>',
 };
 const ico=(n,s=18)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||''}</svg>`;
 const NAV=[
   ['Operação',[['dashboard','Dashboard'],['pedidos','Pedidos'],['kds','Cozinha · KDS'],['pdv','Caixa / PDV'],['entregas','Entregas · Motoboys']]],
-  ['Vendas',[['cardapio','Cardápio Digital'],['promocoes','Promoções e cupons'],['fidelidade','Fidelidade'],['bot','Bot WhatsApp']]],
+  ['Vendas',[['cardapio','Cardápio Digital'],['clientes','Clientes'],['promocoes','Promoções e cupons'],['fidelidade','Fidelidade'],['bot','Bot WhatsApp']]],
   ['Gestão',[['estoque','Estoque'],['insumos','Insumos'],['precos','Preços por canal'],['custos','Custos & CMV'],['contas','Contas a pagar/receber'],['financeiro','Financeiro'],['config','Configurações']]],
 ];
 const canalClass=c=>({'iFood':'ch-ifood','99Food':'ch-99food','Keeta':'ch-keeta','WhatsApp':'ch-whatsapp','Balcão':'ch-balcao','Cardápio Digital':'ch-cardapio'}[c]||'ch-balcao');
@@ -394,7 +486,7 @@ function render(){
   const b=document.getElementById('badge-novos');if(b){b.textContent=novos;b.style.display=novos?'grid':'none';}
   document.getElementById('store-status-text').textContent=DB.config.lojaAberta?'Loja aberta · delivery':'Loja fechada';
   ({dashboard:telaDashboard,pedidos:telaPedidos,kds:telaKDS,pdv:telaPDV,entregas:telaEntregas,cardapio:telaCardapio,
-    promocoes:telaPromocoes,fidelidade:telaFidelidade,estoque:telaEstoque,insumos:telaInsumos,precos:telaPrecos,
+    clientes:telaClientes,promocoes:telaPromocoes,fidelidade:telaFidelidade,estoque:telaEstoque,insumos:telaInsumos,precos:telaPrecos,
     custos:telaCustos,contas:telaContas,financeiro:telaFinanceiro,bot:telaBot,config:telaConfig}[tela])();
 }
 function filtraBusca(lista){
@@ -421,6 +513,7 @@ function telaDashboard(){
     ${kpiCard(fmt(Object.values(DB.insumos).reduce((s,i)=>s+i.qtd*i.custo,0)),'Valor em estoque de insumos')}
     ${kpiCard(DB.contas.filter(c=>c.status==='aberta'&&c.vencimento<=new Date(Date.now()+3*86400000).toISOString().slice(0,10)).length,'Contas vencendo em até 3 dias')}
     ${kpiCard(DB.pedidos.filter(p=>p.tipo==='delivery'&&['pronto','saiu'].includes(p.status)).length,'Entregas em andamento')}
+    ${kpiCard(hj.filter(p=>numeroDaCompra(p)===1).length,'Primeiras compras hoje')}
   </div>
   <div class="two-col" style="margin-top:16px">
     <div class="card"><h3>Vendas por canal (hoje)</h3><div class="chart-box"><canvas id="ch-canais"></canvas></div></div>
@@ -450,7 +543,7 @@ function tabelaPedidos(lista){
   if(!lista.length)return '<div class="card empty">Nenhum pedido encontrado.</div>';
   return `<div class="table-wrap"><table><thead><tr><th>Pedido</th><th>Hora</th><th>Origem</th><th>Cliente</th><th>Itens</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>
   ${lista.map(p=>`<tr><td><strong>#${p.id}</strong></td><td>${hora(p.criado)}</td><td>${canalBadge(p.canal)}</td>
-    <td>${esc(p.cliente)}</td><td class="small">${p.itens.map(i=>`${i.q}x ${prod(i.pid).nome}`).join(', ')}</td>
+    <td>${esc(p.cliente)} ${seloCompra(p)}</td><td class="small">${p.itens.map(i=>`${i.q}x ${prod(i.pid).nome}`).join(', ')}</td>
     <td><strong>${fmt(p.total)}</strong></td><td>${statusBadge(p.status)}</td>
     <td><button class="btn btn-sm" onclick="abrirPedido(${p.id})">Abrir</button></td></tr>`).join('')}</tbody></table></div>`;
 }
@@ -478,8 +571,15 @@ function detalhePedido(id){
   return `<div class="card" style="margin-top:16px">
   <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center">
     <h2 style="margin:0">Pedido #${p.id}</h2><span>${canalBadge(p.canal)} ${statusBadge(p.status)}</span></div>
-  <p class="muted" style="margin-top:10px"><strong>Cliente:</strong> ${esc(p.cliente)} · <strong>Tipo:</strong> ${p.tipo}
+  <p class="muted" style="margin-top:10px"><strong>Cliente:</strong> ${esc(p.cliente)} ${seloCompra(p,true)} · <strong>Tipo:</strong> ${p.tipo}
     · <strong>Pagamento:</strong> ${esc(p.pagamento)} · <strong>Recebido:</strong> ${hora(p.criado)} (há ${minutosDesde(p.criado)} min)</p>
+  ${(()=>{const cli=p.clienteId?clientePorId(p.clienteId):null;if(!cli)return '';
+    const st=statsCliente(cli),n=numeroDaCompra(p);
+    return `<div class="aviso-cliente ${n===1?'aviso-novo':''}">
+      ${n===1?'<strong>Primeira compra deste cliente!</strong> Capriche no atendimento e ofereça um cupom para a 2ª compra (fidelizar).'
+        :`<strong>${rotuloCompra(n||st.compras)}.</strong> Histórico: ${st.compras} compra(s) · total gasto ${fmt(st.gasto)} · ticket médio ${fmt(st.ticket)}${st.primeira?' · cliente desde '+new Date(st.primeira).toLocaleDateString('pt-BR'):''}.`}
+      ${cli.telefone?' · Tel. '+esc(cli.telefone):''}${cli.endereco?' · '+esc(cli.endereco):''}
+      <button class="btn btn-sm" style="margin-left:8px" onclick="abrirCliente('${cli.id}')">Ver cliente</button></div>`;})()}
   ${p.obs?`<p><strong>Observações:</strong> ${esc(p.obs)}</p>`:''}
   ${p.itens.map(i=>`<div class="linha"><span>${i.q}x ${prod(i.pid).nome} <span class="muted small">(${fmt(precoItemPedido(p,i))} no ${p.canal})</span></span><span>${fmt(precoItemPedido(p,i)*i.q)}</span></div>`).join('')}
   <div class="linha"><span>Subtotal</span><span>${fmt(subtotalDe(p))}</span></div>
@@ -510,16 +610,28 @@ function simularPedido(){
   const canais=['iFood','99Food','Keeta','WhatsApp'].filter(c=>DB.config.canais[c]);
   const canal=canais[Math.floor(Math.random()*canais.length)]||'iFood';
   const itens=[{pid:CARDAPIO[Math.floor(Math.random()*12)].id,q:1},{pid:'refri-lata',q:1}];
-  const {pedido}=novoPedido(canal,'Cliente simulado',itens,'Pago online ('+canal+')','delivery');
+  // alterna: cliente novo do app (identificador do canal) e cliente já conhecido
+  const conhecidos=DB.clientes.filter(c=>c.canalIds&&c.canalIds[canal]);
+  let pedido;
+  if(conhecidos.length&&Math.random()<0.5){
+    const cli=conhecidos[Math.floor(Math.random()*conhecidos.length)];
+    pedido=novoPedido(canal,cli.nome,itens,'Pago online ('+canal+')','delivery','',
+      {canalClienteId:cli.canalIds[canal]}).pedido;
+  }else{
+    const nomes=['Beatriz','Thiago','Camila','Rodrigo','Larissa','Felipe'];
+    const nome=nomes[Math.floor(Math.random()*nomes.length)]+' (demo)';
+    pedido=novoPedido(canal,nome,itens,'Pago online ('+canal+')','delivery','',
+      {canalClienteId:canal.toLowerCase()+'-demo-'+(++seq)}).pedido;
+  }
   pedidoAberto=pedido.id;if(tela!=='pedidos')tela='pedidos';montarMenu();render();
-  toast(`Novo pedido #${pedido.id} pelo ${canal} (simulação)`);
+  toast(`Novo pedido #${pedido.id} pelo ${canal} — ${rotuloCompra(pedido.numeroCompra||1)} (simulação)`);
 }
 function imprimirComanda(id){
   const p=DB.pedidos.find(x=>x.id===id);
   document.getElementById('comanda-print').innerHTML=`
    <h2>SEU BURGUER</h2><div style="text-align:center">Você merece o extraordinário<br>Rua Tuiuti, 2083 — Santa Maria/RS<br>(55) 99170-1028</div><hr>
    <div><strong>PEDIDO #${p.id}</strong> — ${p.canal}<br>${new Date(p.criado).toLocaleString('pt-BR')}<br>
-   Cliente: ${esc(p.cliente)}<br>Tipo: ${p.tipo}</div><hr>
+   Cliente: ${esc(p.cliente)}${numeroDaCompra(p)?' — '+rotuloCompra(numeroDaCompra(p)).toUpperCase():''}<br>Tipo: ${p.tipo}</div><hr>
    ${p.itens.map(i=>`<div>${i.q}x ${prod(i.pid).nome} (${fmt(precoItemPedido(p,i))}) .... ${fmt(precoItemPedido(p,i)*i.q)}</div>`).join('')}
    ${p.obs?`<hr><div>OBS: ${esc(p.obs)}</div>`:''}<hr>
    <div>Subtotal: ${fmt(subtotalDe(p))}${descontoDe(p)?`<br>Desconto${p.desconto?.cupom?' ('+esc(p.desconto.cupom)+')':''}${p.desconto?.motivo?' — '+esc(p.desconto.motivo):''}: -${fmt(descontoDe(p))}`:''}
@@ -544,7 +656,7 @@ function telaKDS(){
       return `<article class="kds-card ${atrasado?'atrasado':''}">
         <div style="display:flex;justify-content:space-between;align-items:center">
           <h3>#${p.id}</h3><span class="timer">${min} min</span></div>
-        <p style="margin:2px 0 10px">${canalBadge(p.canal)} ${statusBadge(p.status)} <span class="small">${esc(p.cliente)} · ${p.tipo}</span></p>
+        <p style="margin:2px 0 10px">${canalBadge(p.canal)} ${statusBadge(p.status)} <span class="small">${esc(p.cliente)} · ${p.tipo}</span> ${seloCompra(p)}</p>
         ${p.itens.map(i=>`<div class="kds-item">${i.q}x ${prod(i.pid).nome}</div>`).join('')}
         ${p.obs?`<div class="kds-obs">OBS: ${esc(p.obs)}</div>`:''}
         <div style="display:flex;gap:8px;margin-top:14px">
@@ -609,7 +721,7 @@ function telaPDV(){
     <label>Fidelidade (opcional)<select onchange="pdvClienteId=this.value;render()" aria-label="Cliente fidelidade">
       <option value="">— sem cliente —</option>
       ${DB.clientes.map(c=>`<option value="${c.id}" ${pdvClienteId===c.id?'selected':''}>${esc(c.nome)} · ${c.pontos} pontos</option>`).join('')}</select></label>
-    ${cli?`<p class="small muted">Saldo: <strong>${cli.pontos} pontos</strong> · resgate de ${DB.fidelidade.pontosResgate} pontos = ${fmt(DB.fidelidade.valorResgate)} de desconto · esta venda gera ${Math.floor(total*DB.fidelidade.pontosPorReal)} pontos</p>
+    ${cli?`<p class="small muted">${rotuloCompra(proximaCompra(cli))} deste cliente · ${statsCliente(cli).compras} compra(s) anteriores · ticket médio ${fmt(statsCliente(cli).ticket)}</p><p class="small muted">Saldo: <strong>${cli.pontos} pontos</strong> · resgate de ${DB.fidelidade.pontosResgate} pontos = ${fmt(DB.fidelidade.valorResgate)} de desconto · esta venda gera ${Math.floor(total*DB.fidelidade.pontosPorReal)} pontos</p>
     ${cli.pontos>=DB.fidelidade.pontosResgate?`<button class="btn btn-sm" onclick="pdvDesconto={tipo:'R$',valor:${DB.fidelidade.valorResgate},motivo:'Resgate fidelidade (${DB.fidelidade.pontosResgate} pontos)'};render()">Usar ${DB.fidelidade.pontosResgate} pontos (−${fmt(DB.fidelidade.valorResgate)})</button>`:''}`:''}
     <h3 style="margin-top:16px">Desconto</h3>
     <div class="form-grid">
@@ -677,7 +789,7 @@ function telaCardapio(){
     <label>Pagamento<select id="dig-pag"><option>Pix</option><option>Cartão crédito</option><option>Cartão débito</option><option>Vale-refeição/alimentação</option><option>Dinheiro</option></select></label>
     <label>Cupom de desconto<input id="dig-cupom" placeholder="Ex.: VOLTEI10"></label>
     <p class="small muted">Cupons ativos: ${DB.cupons.filter(c=>c.ativo).map(c=>'<strong>'+esc(c.codigo)+'</strong> ('+(c.tipo==='%'?c.valor+'%':fmt(c.valor))+' off)').join(' · ')||'nenhum'}</p>
-    <label>Telefone para fidelidade (opcional)<input id="dig-tel" placeholder="Ex.: 55999990003"></label>
+    <label>Telefone (identifica você e acumula pontos)<input id="dig-tel" placeholder="Ex.: 55999990003"></label>
     <button class="btn btn-gold btn-block" ${r.itens.length?'':'disabled'} onclick="finalizarDigital()">Finalizar pedido</button>
     <p class="small muted">Demo: pagamento online real exige gateway (ver plano). O pedido cai na fila e gera confirmação no WhatsApp.</p>
   </div></div>`;
@@ -698,13 +810,14 @@ function finalizarDigital(){
   const desconto=cupom?{tipo:cupom.tipo,valor:cupom.valor,cupom:cupom.codigo,motivo:cupom.descricao||'Cupom '+cupom.codigo}:null;
   const obs=[end&&tipo==='delivery'?'Endereço: '+end:'',cupom?`Cupom ${cupom.codigo}`:''].filter(Boolean).join(' · ');
   const {pedido}=novoPedido('Cardápio Digital',nome,r.itens,pag,tipo,obs,
-    {desconto,clienteId:cli?cli.id:null});
+    {desconto,clienteId:cli?cli.id:null,telefone:tel,endereco:end});
   carrinhoDigital={};pedidoAberto=pedido.id;
   const texto=encodeURIComponent(`Olá, Seu Burguer! Fiz o pedido #${pedido.id} pelo cardápio digital (${fmt(pedido.total)}). Pode confirmar?`);
   app().innerHTML=`<div class="card empty" style="padding:48px">
     <h1>Pedido #${pedido.id} recebido</h1>
     ${pedido.descontoValor?`<p>Subtotal ${fmt(pedido.subtotal)} · desconto do cupom ${esc(codigo)}: <span class="ok">− ${fmt(pedido.descontoValor)}</span></p>`:''}
     <p>Total: <strong>${fmt(pedido.total)}</strong> · Pagamento: ${esc(pag)} · ${tipo}</p>
+    ${pedido.numeroCompra?`<p>${pedido.numeroCompra===1?'Seja bem-vindo(a) ao Seu Burguer — é a sua <strong>1ª compra</strong> com a gente!':`É a sua <strong>${pedido.numeroCompra}ª compra</strong> com a gente. Obrigado pela preferência!`}</p>`:''}
     ${cli?`<p class="small muted">Fidelidade: +${pedido.pontosGanhos} pontos · saldo ${cli.pontos} pontos</p>`:''}
     <p style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px">
       <a class="btn btn-gold" target="_blank" rel="noopener" href="https://wa.me/5555991701028?text=${texto}">Confirmar no WhatsApp</a>
@@ -1318,6 +1431,124 @@ function alternarCupom(id){const c=DB.cupons.find(x=>x.id===id);c.ativo=!c.ativo
 function excluirCupom(id){if(!confirm('Excluir este cupom?'))return;
   DB.cupons=DB.cupons.filter(x=>x.id!==id);salvar();toast('Cupom excluído');render();}
 
+
+// ---------- clientes ----------
+let clienteAberto=null,buscaCliente='',ordemClientes='compras',mostrarFormNovoCliente=false;
+function abrirCliente(id){clienteAberto=id;tela='clientes';montarMenu();render();
+  document.getElementById('cliente-detalhe')?.scrollIntoView({behavior:'smooth'});}
+const dataBR=iso=>iso?new Date(iso).toLocaleDateString('pt-BR'):'—';
+function telaClientes(){
+  const q=(buscaCliente||buscaGlobal).trim().toLowerCase();
+  let lista=DB.clientes.map(c=>({c,st:statsCliente(c)}))
+    .filter(({c})=>!q||c.nome.toLowerCase().includes(q)||soDigitos(c.telefone).includes(soDigitos(q))
+      ||(c.endereco||'').toLowerCase().includes(q));
+  lista.sort((a,b)=>ordemClientes==='gasto'?b.st.gasto-a.st.gasto
+    :ordemClientes==='recente'?new Date(b.st.ultima||0)-new Date(a.st.ultima||0)
+    :b.st.compras-a.st.compras||b.st.gasto-a.st.gasto);
+  const todos=DB.clientes.map(c=>statsCliente(c));
+  const novos=validos().filter(p=>numeroDaCompra(p)===1).length;
+  app().innerHTML=head('Clientes','Quem compra, quantas vezes já comprou e quanto já gastou — em todos os canais',
+    `<button class="btn btn-gold" onclick="mostrarFormNovoCliente=!mostrarFormNovoCliente;render()">${mostrarFormNovoCliente?'Fechar cadastro':'+ Novo cliente'}</button>
+     <button class="btn" onclick="exportarClientesCSV()">Exportar CSV</button>`)
+  +`<div class="grid">
+    ${kpiCard(DB.clientes.length,'Clientes cadastrados')}
+    ${kpiCard(todos.filter(st=>st.compras>=5).length,'Clientes fiéis (5+ compras)')}
+    ${kpiCard(novos,'Primeiras compras registradas')}
+    ${kpiCard(DB.clientes.reduce((s,c)=>s+c.pontos,0),'Pontos de fidelidade em circulação')}
+  </div>
+  <p class="small muted" style="margin-top:10px">Identificação: pelo <strong>telefone</strong> (balcão, cardápio digital e WhatsApp) ou pelo
+  <strong>identificador do cliente no app</strong> (iFood, 99Food, Keeta — quando a API estiver integrada; ver plano de integrações).
+  Pedidos cancelados não contam como compra.</p>
+  ${mostrarFormNovoCliente?`<div class="card" style="margin-top:14px"><h3>Novo cliente</h3>
+    <div class="form-grid">
+      <label>Nome<input id="ncli-nome" placeholder="Nome"></label>
+      <label>Telefone<input id="ncli-tel" placeholder="55999990000"></label>
+      <label>Endereço<input id="ncli-end" placeholder="Rua, número, bairro"></label>
+    </div>
+    <button class="btn btn-gold" style="margin-top:12px" onclick="cadastrarClienteCompleto()">Salvar cliente</button></div>`:''}
+  <div class="toolbar" style="margin-top:14px">
+    <input placeholder="Buscar por nome, telefone ou endereço…" value="${esc(buscaCliente)}"
+      oninput="buscaCliente=this.value;render();const el=document.querySelector('.toolbar input');el.focus();el.setSelectionRange(el.value.length,el.value.length)" style="min-width:260px">
+    <select onchange="ordemClientes=this.value;render()" aria-label="Ordenar clientes">
+      <option value="compras" ${ordemClientes==='compras'?'selected':''}>Ranking: mais compras</option>
+      <option value="gasto" ${ordemClientes==='gasto'?'selected':''}>Ranking: maior gasto</option>
+      <option value="recente" ${ordemClientes==='recente'?'selected':''}>Compra mais recente</option>
+    </select>
+    <span class="muted small">${lista.length} cliente(s)</span>
+  </div>
+  <div class="table-wrap"><table><thead><tr><th>#</th><th>Cliente</th><th>Telefone</th><th>Compras</th><th>Total gasto</th><th>Ticket médio</th><th>1ª compra</th><th>Última compra</th><th>Pontos</th><th></th></tr></thead><tbody>
+  ${lista.map(({c,st},i)=>`<tr>
+    <td>${i+1}</td>
+    <td><strong>${esc(c.nome)}</strong>${st.compras>=5?' <span class="selo-compra compra-fiel">Cliente fiel</span>':st.compras===1?' <span class="selo-compra compra-1">Novo</span>':''}
+      ${c.endereco?`<div class="small muted">${esc(c.endereco)}</div>`:''}
+      ${Object.keys(c.canalIds||{}).length?`<div class="small muted">Apps: ${Object.keys(c.canalIds).join(', ')}</div>`:''}</td>
+    <td>${esc(c.telefone||'—')}</td>
+    <td><strong>${st.compras}</strong></td><td>${fmt(st.gasto)}</td><td>${st.compras?fmt(st.ticket):'—'}</td>
+    <td>${dataBR(st.primeira)}</td><td>${dataBR(st.ultima)}</td><td>${c.pontos}</td>
+    <td><button class="btn btn-sm" onclick="abrirCliente('${c.id}')">Histórico</button></td></tr>`).join('')
+    ||'<tr><td colspan="10">Nenhum cliente encontrado.</td></tr>'}
+  </tbody></table></div>
+  <div id="cliente-detalhe">${clienteAberto?detalheCliente(clienteAberto):''}</div>`;
+}
+function detalheCliente(id){
+  const cli=clientePorId(id);if(!cli)return '';
+  const st=statsCliente(cli),f=DB.fidelidade;
+  const hist=[...st.pedidos].reverse();
+  return `<div class="card" style="margin-top:16px">
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center">
+    <h2 style="margin:0">${esc(cli.nome)}</h2>
+    <span>${st.compras?`<span class="selo-compra ${st.compras>=5?'compra-fiel':st.compras===1?'compra-1':'compra-4'} selo-grande">${rotuloCompra(st.compras)}</span>`:'<span class="muted small">Ainda sem compras</span>'}</span></div>
+  <div class="grid" style="margin-top:14px">
+    ${kpiCard(st.compras,'Compras (total)')}
+    ${kpiCard(fmt(st.gasto),'Total gasto')}
+    ${kpiCard(st.compras?fmt(st.ticket):'—','Ticket médio')}
+    ${kpiCard(cli.pontos,'Pontos de fidelidade')}
+  </div>
+  <p class="small muted" style="margin-top:10px">Cliente desde ${dataBR(st.primeira)} · última compra ${dataBR(st.ultima)}
+    ${cli.comprasAnteriores?` · inclui ${cli.comprasAnteriores} compra(s) anteriores ao sistema (${fmt(cli.gastoAnterior||0)})`:''}
+    ${Object.keys(cli.canalIds||{}).length?' · identificado nos apps: '+Object.keys(cli.canalIds).join(', '):''}</p>
+  <div class="form-grid">
+    <label>Telefone<input id="edit-cli-tel" value="${esc(cli.telefone||'')}" placeholder="55999990000"></label>
+    <label>Endereço<input id="edit-cli-end" value="${esc(cli.endereco||'')}" placeholder="Rua, número, bairro"></label>
+  </div>
+  <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+    <button class="btn btn-sm btn-gold" onclick="salvarCliente('${cli.id}')">Salvar telefone/endereço</button>
+    <button class="btn btn-sm" onclick="ir('fidelidade')">Fidelidade (${cli.pontos} pontos${cli.pontos>=f.pontosResgate?' · resgate de '+fmt(f.valorResgate)+' disponível':''})</button>
+    ${cli.telefone?`<a class="btn btn-sm" target="_blank" rel="noopener" href="https://wa.me/${soDigitos(cli.telefone)}">Chamar no WhatsApp</a>`:''}
+  </p>
+  <h3 style="margin-top:16px">Histórico de pedidos</h3>
+  ${hist.length?`<div class="table-wrap"><table><thead><tr><th>Compra</th><th>Pedido</th><th>Data</th><th>Canal</th><th>Itens</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>
+    ${hist.map(p=>`<tr><td>${seloCompra(p)}</td><td><strong>#${p.id}</strong></td>
+      <td>${new Date(p.criado).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td>
+      <td>${canalBadge(p.canal)}</td>
+      <td class="small">${p.itens.map(i=>`${i.q}x ${prod(i.pid).nome}`).join(', ')}</td>
+      <td><strong>${fmt(p.total)}</strong></td><td>${statusBadge(p.status)}</td>
+      <td><button class="btn btn-sm" onclick="abrirPedido(${p.id})">Abrir</button></td></tr>`).join('')}
+    </tbody></table></div>`:'<p class="muted">Nenhum pedido registrado no sistema ainda.</p>'}
+  </div>`;
+}
+function cadastrarClienteCompleto(){
+  const nome=document.getElementById('ncli-nome').value.trim();
+  if(!nome){toast('Informe o nome do cliente');return;}
+  const tel=soDigitos(document.getElementById('ncli-tel').value);
+  if(tel&&DB.clientes.some(c=>soDigitos(c.telefone)===tel)){toast('Já existe cliente com esse telefone');return;}
+  const cli={id:'cli-'+(++seq),nome,telefone:tel,
+    endereco:document.getElementById('ncli-end').value.trim(),pontos:0,canalIds:{},
+    comprasAnteriores:0,gastoAnterior:0,primeiraCompraEm:null};
+  DB.clientes.push(cli);mostrarFormNovoCliente=false;clienteAberto=cli.id;
+  salvar();toast('Cliente cadastrado: '+nome);render();}
+function salvarCliente(id){
+  const cli=clientePorId(id);if(!cli)return;
+  cli.telefone=soDigitos(document.getElementById('edit-cli-tel').value);
+  cli.endereco=document.getElementById('edit-cli-end').value.trim();
+  salvar();toast('Cliente atualizado: '+cli.nome);render();}
+function exportarClientesCSV(){
+  baixarCSV('clientes-seu-burguer.csv',[['Cliente','Telefone','Endereço','Compras','Total gasto','Ticket médio','Primeira compra','Última compra','Pontos','Apps'],
+    ...DB.clientes.map(c=>{const st=statsCliente(c);
+      return [c.nome,c.telefone||'',c.endereco||'',st.compras,st.gasto.toFixed(2),st.compras?st.ticket.toFixed(2):'',
+        st.primeira?st.primeira.slice(0,10):'',st.ultima?st.ultima.slice(0,10):'',c.pontos,Object.keys(c.canalIds||{}).join(' ')];})]);
+  toast('CSV de clientes exportado');}
+
 // ---------- fidelidade ----------
 let mostrarFormCliente=false;
 function telaFidelidade(){
@@ -1344,16 +1575,17 @@ function telaFidelidade(){
     <div class="form-grid">
       <label>Nome<input id="cli-nome" placeholder="Nome"></label>
       <label>Telefone<input id="cli-tel" placeholder="55999990000"></label>
+      <label>Endereço<input id="cli-end" placeholder="Rua, número, bairro"></label>
       <label>Pontos iniciais<input id="cli-pontos" type="number" min="0" value="0"></label>
     </div>
     <button class="btn btn-gold" style="margin-top:12px" onclick="cadastrarCliente()">Salvar cliente</button></div>`:''}
-  <div class="table-wrap" style="margin-top:16px"><table><thead><tr><th>Cliente</th><th>Telefone</th><th>Pontos</th><th>Resgate</th><th>Ajuste manual</th></tr></thead><tbody>
+  <div class="table-wrap" style="margin-top:16px"><table><thead><tr><th>Cliente</th><th>Telefone</th><th>Compras</th><th>Pontos</th><th>Resgate</th><th>Ajuste manual</th></tr></thead><tbody>
   ${DB.clientes.map(c=>`<tr><td><strong>${esc(c.nome)}</strong></td><td>${esc(c.telefone||'—')}</td>
-    <td><strong>${c.pontos}</strong></td>
+    <td><strong>${statsCliente(c).compras}</strong></td><td><strong>${c.pontos}</strong></td>
     <td>${c.pontos>=f.pontosResgate?`<span class="ok">${fmt(f.valorResgate)} disponível</span>`:`<span class="muted small">faltam ${f.pontosResgate-c.pontos} pontos</span>`}</td>
     <td style="white-space:nowrap"><button class="btn btn-sm" onclick="ajustarPontos('${c.id}',10)">+10</button>
     <button class="btn btn-sm" onclick="ajustarPontos('${c.id}',-10)">−10</button></td></tr>`).join('')
-    ||'<tr><td colspan="5">Nenhum cliente cadastrado.</td></tr>'}
+    ||'<tr><td colspan="6">Nenhum cliente cadastrado.</td></tr>'}
   </tbody></table></div>
   <h2>Histórico de pontos</h2>
   <div class="table-wrap"><table><thead><tr><th>Data</th><th>Cliente</th><th>Pontos</th><th>Motivo</th></tr></thead><tbody>
@@ -1366,7 +1598,9 @@ function cadastrarCliente(){
   const nome=document.getElementById('cli-nome').value.trim();
   if(!nome){toast('Informe o nome do cliente');return;}
   const pontos=parseInt(document.getElementById('cli-pontos').value)||0;
-  DB.clientes.push({id:'cli-'+(++seq),nome,telefone:document.getElementById('cli-tel').value.replace(/\D/g,''),pontos});
+  DB.clientes.push({id:'cli-'+(++seq),nome,telefone:document.getElementById('cli-tel').value.replace(/\D/g,''),
+    endereco:document.getElementById('cli-end')?.value.trim()||'',pontos,canalIds:{},
+    comprasAnteriores:0,gastoAnterior:0,primeiraCompraEm:null});
   if(pontos)DB.fidelidade.historico.unshift({data:agora(),cliente:nome,pontos,motivo:'Saldo inicial (cadastro)'});
   mostrarFormCliente=false;salvar();toast('Cliente cadastrado: '+nome);render();}
 function ajustarPontos(id,delta){

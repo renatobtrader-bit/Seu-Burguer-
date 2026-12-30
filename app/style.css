@@ -160,3 +160,14 @@ th.ordenavel:hover{color:var(--green-900)}
   .sidebar.open{left:0}.only-mobile{display:grid}
   .content{padding:20px 16px 36px}.user-meta{display:none}.demo-pill{display:none}
 }
+
+/* selo de nº da compra do cliente */
+.selo-compra{display:inline-flex;align-items:center;font-size:11px;font-weight:800;padding:2px 9px;border-radius:999px;white-space:nowrap;vertical-align:middle}
+.selo-grande{font-size:13px;padding:5px 14px}
+.compra-1{background:#c9a227;color:#fff;box-shadow:0 0 0 2px rgba(201,162,39,.35)}
+.compra-2{background:#e6f6ec;color:#0d7a43}
+.compra-3{background:#e3edfb;color:#1d5fa8}
+.compra-4{background:#ecefec;color:#3f4a43}
+.compra-fiel{background:var(--green-900,#0b3d2e);color:#f5c542}
+.aviso-cliente{border:1px solid #d8e6dc;background:#f2f8f3;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:14px}
+.aviso-novo{border-color:#c9a227;background:#fdf6e0}

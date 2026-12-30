@@ -24,10 +24,11 @@
     <label>Usuário<input id="login-user" value="renato" autocomplete="username"></label>
     <label>Senha<input id="login-pass" type="password" value="demo" autocomplete="current-password"></label>
     <label>Perfil
-      <select id="login-perfil"><option>Administrador</option><option>Caixa</option><option>Cozinha</option><option>Atendimento</option></select>
+      <select id="login-perfil"><option>Administrador</option><option>Caixa</option><option>Cozinha</option><option>Atendimento</option><option>Garçom</option></select>
     </label>
     <button class="btn btn-gold btn-block" type="submit">Entrar no sistema</button>
-    <p class="login-hint">Demonstração — qualquer usuário/senha entra. Login real exige backend.</p>
+    <button class="btn btn-block" type="button" style="margin-top:10px" onclick="entrarTotem()">Modo totem (autoatendimento)</button>
+    <p class="login-hint">Demonstração — qualquer usuário/senha entra. Perfil Garçom: use o nome/código do garçom (ex.: Rafael ou G1) para ver só as mesas dele. Login real exige backend.</p>
   </form>
 </section>
 

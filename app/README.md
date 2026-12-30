@@ -284,3 +284,90 @@ pedidos (padrão de UX, sem copiar marca/código): a tela **Pedidos** virou
   KDS, detalhe, comanda e relatórios seguem como estavam.
 - Lógica de agrupamento/filtro/período/transições testada em Node
   (20 casos) + teste de fumaça da tela e do KDS.
+
+## Salão: garçons, mesas e comanda digital (v10)
+Pedido do Renato (30/12/2026): controle de garçom com comanda digital,
+mesas e pedidos do salão, integrado ao Gestor de Pedidos, KDS, caixa,
+clientes, financeiro e baixa de insumos.
+
+- **Garçons** (menu Operação → Garçons): cadastro com nome, código,
+  PIN (demonstração), ativo/inativo e **comissão % configurável**
+  (padrão 10% = taxa de serviço). Relatório por período: mesas
+  atendidas, vendas, ticket médio, **taxa/comissão arrecadada**,
+  mesas abertas agora e exportação **CSV**.
+- **Salão · Mesas**: mapa das 12 mesas (quantidade editável) com
+  status **livre / ocupada / aguardando conta / reservada**, tempo de
+  ocupação, total parcial e garçom de cada mesa. Reserva com nome e
+  horário; aviso de **pedido pronto para entregar** e de **mesa
+  chamando o garçom**.
+- **Comanda digital por mesa**: abrir com garçom responsável, nº de
+  pessoas e cliente opcional; adicionar itens do cardápio com
+  **observação por item**; **enviar rodada para a cozinha** gera
+  pedido no kanban e no KDS (canal Balcão, identificado com mesa e
+  garçom) e baixa os insumos; novas rodadas na mesma comanda.
+  **Transferir itens** marcados para outra comanda ou mesa livre,
+  **juntar mesas/comandas**, **transferir de mesa**, trocar o garçom,
+  pedir a conta, desconto %, taxa de serviço opcional por mesa.
+- **Dividir a conta**: por pessoa ou por itens marcados (com serviço
+  proporcional), registrando o pagamento de cada parte; fechamento
+  com **pagamento dividido igual ao caixa** (dinheiro com troco, Pix,
+  cartões, vale, fiado vira conta a receber) e **impressão da conta
+  80mm**. Ao fechar, a taxa de serviço vira a comissão do garçom no
+  relatório e os pedidos da mesa ficam pagos no financeiro, sem
+  duplicar a venda.
+- **Tela do garçom** (mobile-first): minhas mesas com parcial e
+  tempo, **itens prontos para entregar** com aviso, pedir conta,
+  imprimir conta e abrir mesa livre. Login com perfil **Garçom**
+  (nome ou código, ex.: Rafael/G1) vê **só as próprias mesas** e o
+  menu reduzido; Caixa/Administrador veem tudo.
+
+## Totem de autoatendimento (v11)
+Pedido do Renato (30/12/2026): modo totem para tablet, em tela cheia.
+
+- Tela inicial **"Toque para pedir"** na identidade verde/dourado →
+  **comer no local ou para levar** → cardápio visual por categorias
+  com nomes, descrições e preços do balcão → item com **adicionais e
+  observação** → carrinho → identificação opcional por nome/telefone
+  (liga ao contador de compras e à fidelidade) → pagamento.
+- Pagamento **simulado**: Pix com QR ilustrativo, cartão
+  crédito/débito ou **pagar no caixa** — a tela avisa que pagamento
+  real exige gateway/maquininha integrada.
+- Ao finalizar: **senha de chamada** grande na tela, pedido entra no
+  Gestor de Pedidos e no KDS com canal **Totem**, baixa insumos e
+  imprime a comanda.
+- Configurações → Totem: ativar/desativar, nome do totem, tempo de
+  inatividade para voltar à tela inicial (limpa o pedido) e **PIN do
+  admin** para sair do modo totem. Botão de entrada nas
+  Configurações e na tela de login.
+
+## Cardápio digital na mesa — QR Code (v12)
+Pedido do Renato (30/12/2026): cliente pede pelo celular escaneando
+o QR da mesa, sem depender do garçom.
+
+- Cada mesa tem **QR/link próprio** (QR de verdade, gerado no app com
+  a biblioteca qrcode-generator, MIT, embutida). Na demonstração o
+  link abre o próprio app em **modo mesa** (`#mesa=N&cod=XXXX`).
+- Cliente abre o cardápio mobile daquela mesa, monta o pedido com
+  observação e envia: os itens caem na **mesma comanda digital da
+  mesa** (criada na hora se a mesa estava livre, com garçom ativo
+  menos ocupado), vão para cozinha/KDS e kanban identificados como
+  **Mesa N · QR** (canal Mesa QR, preço de balcão).
+- Pelo celular dá para **acompanhar a comanda** (itens e status),
+  **chamar o garçom** (aviso no Salão e na tela do garçom), **pedir a
+  conta** e **pagar agora** (Pix/cartão simulados, demo) ou pagar
+  depois na saída, no caixa. Pagando tudo, a mesa fecha e libera.
+- Painel no Salão: **imprimir a folha de QR de todas as mesas**,
+  ativar/desativar o QR geral ou **por mesa**, abrir como cliente
+  para testar e **trocar o código** de uma mesa ou de todas.
+- Segurança (demo): **código rotativo por mesa** no link — QR antigo
+  com código trocado é recusado, para não pedirem de fora. Na versão
+  real, o código deve ser validado no servidor e a sessão da mesa
+  expira no fechamento.
+
+Lógica de comanda/divisão/comissão/código testada em Node (21 casos:
+totais com desconto e serviço, dividir por pessoa e por itens,
+status de mesa, rodada → pedido + baixa de insumos, pagamento
+dividido com troco, fechamento, relatório do garçom, código QR,
+fluxo totem com adicional e identificação) + fumaça das telas
+(Salão, Garçom, Garçons, kanban, KDS, Configurações, totem e modo
+mesa QR).

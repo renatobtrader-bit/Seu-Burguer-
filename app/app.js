@@ -123,8 +123,8 @@ const INSUMOS_SEED = [
  ['embalagem','Embalagem (caixa/saco delivery)','un',300,100,0.60,'Distribuidora (demo)'],
 ];
 
-const CANAIS = ['Balcão','Cardápio Digital','WhatsApp','iFood','99Food','Keeta'];
-const CANAIS_BASE = ['Balcão','Cardápio Digital','WhatsApp']; // preço próprio, sem taxa de app
+const CANAIS = ['Balcão','Cardápio Digital','WhatsApp','Totem','Mesa QR','iFood','99Food','Keeta'];
+const CANAIS_BASE = ['Balcão','Cardápio Digital','WhatsApp','Totem','Mesa QR']; // preço próprio, sem taxa de app
 // Preço por canal (decisão do Renato, 29/12/2026): devido à porcentagem dos
 // apps de delivery, o preço no balcão é diferente do preço nos apps.
 // acrescimo = % sobre o preço base; comissao = % do app sobre a venda.
@@ -133,7 +133,7 @@ const CANAIS_BASE = ['Balcão','Cardápio Digital','WhatsApp']; // preço própr
 // Preços por canal (ajustar se o contrato de cada app tiver taxa diferente).
 function canaisCfgPadrao(){return {
   'Balcão':{acrescimo:0,comissao:0},'Cardápio Digital':{acrescimo:0,comissao:0},
-  'WhatsApp':{acrescimo:0,comissao:0},'iFood':{acrescimo:25,comissao:25},
+  'WhatsApp':{acrescimo:0,comissao:0},'Totem':{acrescimo:0,comissao:0},'Mesa QR':{acrescimo:0,comissao:0},'iFood':{acrescimo:25,comissao:25},
   '99Food':{acrescimo:25,comissao:25},'Keeta':{acrescimo:25,comissao:25}};}
 function precosCanalPadrao(){
   const pc={};
@@ -246,7 +246,7 @@ function seed(){
     mk('iFood','Maria S. (demo)',[['leve',1],['refri-lata',1]],'Pago online (iFood)','entregue','delivery',1500),
   ];
   const config={lojaAberta:true,delivery:true,retirada:true,balcao:true,taxaEntrega:0,tempoPreparo:25,
-    canais:{'Balcão':true,'Cardápio Digital':true,'WhatsApp':true,'iFood':true,'99Food':true,'Keeta':true}};
+    canais:{'Balcão':true,'Cardápio Digital':true,'WhatsApp':true,'Totem':true,'Mesa QR':true,'iFood':true,'99Food':true,'Keeta':true},taxaServicoPadrao:10};
   const movimentacoes=Object.values(insumos).map(i=>({id:'m'+(++seq),data:agora(),insumoId:i.id,tipo:'estoque inicial',qtd:i.qtd,saldo:i.qtd,motivo:'Saldo inicial da demonstração'}));
   const vinculoSeed={'Maria S. (demo)':'cli-1','João P. (demo)':'cli-3','Ana L. (demo)':'cli-4',
     'Carlos M. (demo)':'cli-2','Fernanda R. (demo)':'cli-5','Pedro H. (demo)':'cli-6',
@@ -292,7 +292,11 @@ function seed(){
   const fidelidade={pontosPorReal:1,pontosResgate:100,valorResgate:10,historico:[
     {data:agora(),cliente:'Maria S. (demo)',pontos:132,motivo:'Saldo inicial da demonstração'},
     {data:agora(),cliente:'Carlos M. (demo)',pontos:48,motivo:'Saldo inicial da demonstração'}]};
-  return {insumos,produtosEstoque:{},importacoes:[],pedidos,seq,config,mesas:{total:12},
+  const garcons=[
+    {id:'gar-1',nome:'Rafael (demo)',codigo:'G1',pin:'1111',ativo:true,comissaoPct:10},
+    {id:'gar-2',nome:'Camila (demo)',codigo:'G2',pin:'2222',ativo:true,comissaoPct:10},
+    {id:'gar-3',nome:'Diego (demo)',codigo:'G3',pin:'3333',ativo:false,comissaoPct:8}];
+  return {insumos,produtosEstoque:{},importacoes:[],pedidos,seq,config,mesas:{total:12},garcons,comandas:[],mesasReservas:{},totem:{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'},mesaQR:{ativo:true,desativadas:{},codigos:{}},
     automacao:{aceitarAutomatico:false,imprimirAoAceitar:true,avisarAtraso:true},
     notasLote:{emitirAoEntregar:false,serie:'1'},movimentacoes,precos:{},fichas:{},origens:{},canaisCfg,precosCanal,motoboys,contas,cupons,clientes,fidelidade,ifood:{aplicado:true,data:IFOOD_IMPORT.data,pedidoMinimo:IFOOD_IMPORT.pedidoMinimo}};
 }
@@ -304,12 +308,18 @@ if(!DB||!DB.config){DB=seed();aplicarItensIfood();salvar();}else{seq=DB.seq||100
   DB.produtosEstoque=DB.produtosEstoque||{};DB.importacoes=DB.importacoes||[];
   DB.mesas=DB.mesas||{total:12};DB.automacao=DB.automacao||{aceitarAutomatico:false,imprimirAoAceitar:true,avisarAtraso:true};
   DB.notasLote=DB.notasLote||{emitirAoEntregar:false,serie:'1'};
+  DB.garcons=DB.garcons||null;DB.comandas=DB.comandas||[];DB.mesasReservas=DB.mesasReservas||{};
+  if(DB.config.taxaServicoPadrao==null)DB.config.taxaServicoPadrao=10;
+  DB.totem=DB.totem||{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'};
+  DB.mesaQR=DB.mesaQR||{ativo:true,desativadas:{},codigos:{}};
+  DB.mesaQR.desativadas=DB.mesaQR.desativadas||{};DB.mesaQR.codigos=DB.mesaQR.codigos||{};
+  ['Totem','Mesa QR'].forEach(c=>{if(DB.config.canais[c]==null)DB.config.canais[c]=true;});
   DB.pedidos.forEach(p=>{if(p.numeroCanal===undefined)p.numeroCanal=['iFood','99Food','Keeta'].includes(p.canal)?p.id+4000:null;
     if(p.entregaParceira===undefined)p.entregaParceira=['iFood','99Food','Keeta'].includes(p.canal)&&p.tipo==='delivery';});
   {const novo=seed(); // completa módulos novos em demos antigas sem apagar dados
    DB.motoboys=DB.motoboys||novo.motoboys;DB.contas=DB.contas||novo.contas;
    DB.cupons=DB.cupons||novo.cupons;DB.clientes=DB.clientes||novo.clientes;
-   DB.fidelidade=DB.fidelidade||novo.fidelidade;
+   DB.fidelidade=DB.fidelidade||novo.fidelidade;DB.garcons=DB.garcons||novo.garcons;
    DB.pedidos.forEach(p=>{if(p.subtotal==null){p.subtotal=p.total;p.desconto=p.desconto||null;p.descontoValor=p.descontoValor||0;}
      if(!p.pagamentos)p.pagamentos=p.pagamento?[{forma:p.pagamento,valor:p.total}]:[];
      if(p.motoboyId===undefined)p.motoboyId=null;if(p.taxaEntrega==null)p.taxaEntrega=0;});
@@ -482,6 +492,9 @@ const ICONS={
   custos:'<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
   financeiro:'<path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/>',
   bot:'<path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5Z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/>',
+  salao:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  garcom:'<circle cx="12" cy="8" r="3.5"/><path d="M5 21c.8-3.8 3.6-5.5 7-5.5s6.2 1.7 7 5.5"/>',
+  garcons:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 15.2c2.6.2 4.7 1.7 5.5 4.8"/>',
   entregas:'<circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M5.5 17.5 9 9h4l2.5 8.5M9 9H6.5M13 9l3-4h3"/>',
   promocoes:'<path d="M3 9V4a1 1 0 0 1 1-1h5l11 11-6 6L3 9Z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
   fidelidade:'<path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6C19 16.4 12 21 12 21Z"/>',
@@ -491,11 +504,11 @@ const ICONS={
 };
 const ico=(n,s=18)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||''}</svg>`;
 const NAV=[
-  ['Operação',[['dashboard','Dashboard'],['pedidos','Pedidos'],['kds','Cozinha · KDS'],['pdv','Caixa / PDV'],['entregas','Entregas · Motoboys']]],
+  ['Operação',[['dashboard','Dashboard'],['pedidos','Pedidos'],['kds','Cozinha · KDS'],['salao','Salão · Mesas'],['garcom','Garçom'],['garcons','Garçons'],['pdv','Caixa / PDV'],['entregas','Entregas · Motoboys']]],
   ['Vendas',[['cardapio','Cardápio Digital'],['clientes','Clientes'],['promocoes','Promoções e cupons'],['fidelidade','Fidelidade'],['bot','Bot WhatsApp']]],
   ['Gestão',[['estoque','Estoque'],['insumos','Insumos'],['importacao','Importação em massa'],['precos','Preços por canal'],['custos','Custos & CMV'],['contas','Contas a pagar/receber'],['financeiro','Financeiro'],['config','Configurações']]],
 ];
-const canalClass=c=>({'iFood':'ch-ifood','99Food':'ch-99food','Keeta':'ch-keeta','WhatsApp':'ch-whatsapp','Balcão':'ch-balcao','Cardápio Digital':'ch-cardapio'}[c]||'ch-balcao');
+const canalClass=c=>({'iFood':'ch-ifood','99Food':'ch-99food','Keeta':'ch-keeta','WhatsApp':'ch-whatsapp','Balcão':'ch-balcao','Cardápio Digital':'ch-cardapio','Totem':'ch-totem','Mesa QR':'ch-mesaqr'}[c]||'ch-balcao');
 const canalBadge=c=>`<span class="ch ${canalClass(c)}">${c}</span>`;
 const statusBadge=s=>`<span class="badge st-${s}">${s}</span>`;
 let toastTimer;
@@ -510,8 +523,11 @@ function head(titulo,sub,acoes=''){return `<div class="page-head"><div><h1>${tit
 let tela='dashboard',filtroCanal='Todos',filtroStatus='Todos',pedidoAberto=null,buscaGlobal='';
 let periodoPedidos='hoje',buscaPedidos='',colunaMobile='aguardando',painelPedidos=null,mesaSelecionada=null;
 let carrinhoPDV={},carrinhoDigital={},chat=[],charts=[];
+function usuarioAtual(){try{return JSON.parse(sessionStorage.getItem('sb-user'))||{};}catch(e){return {};}}
 function montarMenu(){
-  document.getElementById('menu').innerHTML=NAV.map(([sec,itens])=>
+  const perfil=usuarioAtual().perfil;
+  const nav=perfil==='Garçom'?[['Salão',[['garcom','Minhas mesas'],['salao','Mapa de mesas'],['pedidos','Pedidos']]]]:NAV;
+  document.getElementById('menu').innerHTML=nav.map(([sec,itens])=>
     `<div class="nav-section">${sec}</div>`+itens.map(([id,label])=>
       `<button data-tela="${id}" class="${tela===id?'ativo':''}" onclick="ir('${id}')">${ico(id)}<span>${label}</span>${id==='pedidos'?'<span class="count" id="badge-novos"></span>':''}</button>`).join('')
   ).join('');
@@ -542,7 +558,7 @@ function render(){
   const b=document.getElementById('badge-novos');if(b){b.textContent=novos;b.style.display=novos?'grid':'none';}
   document.getElementById('store-status-text').textContent=DB.config.lojaAberta?'Loja aberta · delivery':'Loja fechada';
   ({dashboard:telaDashboard,pedidos:telaPedidos,kds:telaKDS,pdv:telaPDV,entregas:telaEntregas,cardapio:telaCardapio,
-    clientes:telaClientes,promocoes:telaPromocoes,fidelidade:telaFidelidade,estoque:telaEstoque,insumos:telaInsumos,importacao:telaImportacao,precos:telaPrecos,
+    salao:telaSalao,garcom:telaGarcom,garcons:telaGarcons,clientes:telaClientes,promocoes:telaPromocoes,fidelidade:telaFidelidade,estoque:telaEstoque,insumos:telaInsumos,importacao:telaImportacao,precos:telaPrecos,
     custos:telaCustos,contas:telaContas,financeiro:telaFinanceiro,bot:telaBot,config:telaConfig}[tela])();
 }
 function filtraBusca(lista){
@@ -626,6 +642,7 @@ function cardPedido(p){
     <div class="ped-cliente">${esc(p.cliente)} ${tipoSelo(p)}</div>
     <div class="ped-itens">${p.itens.map(i=>i.q+'x '+esc(prod(i.pid).nome)).join(' · ')}</div>
     ${cli&&cli.telefone?'<div class="small muted">'+esc(cli.telefone)+'</div>':''}
+    ${p.garcomNome?'<div class="small muted">Garçom: '+esc(p.garcomNome)+(p.mesa?' · Mesa '+p.mesa:'')+'</div>':''}
     <div class="ped-rodape">
       <span class="ped-status stc-${colunaDoPedido(p)}">${ROTULO_STATUS[p.status]||p.status}</span>
       <button class="icon-btn ped-print" title="Imprimir comanda" aria-label="Imprimir comanda do pedido ${p.id}"
@@ -665,7 +682,7 @@ function painelPedidosHTML(grupos){
     const ocupada=n=>DB.pedidos.find(p=>p.tipo==='balcao'&&!['entregue','cancelado'].includes(p.status)
       &&new RegExp('^mesa\\s*'+n+'\\b','i').test(p.cliente||''));
     return `<div class="card" style="margin-bottom:14px"><h3>Mesas</h3>
-      <p class="small muted">Toque numa mesa livre para abrir a venda no caixa já identificada; mesa ocupada abre o pedido. (Salão em breve — hoje a operação é delivery.)</p>
+      <p class="small muted">Mapa rápido — o controle completo (comanda digital, garçom, divisão de conta) fica em <strong>Salão · Mesas</strong>.</p>
       <div class="mesas-grid">${Array.from({length:total},(_,i)=>i+1).map(n=>{const p=ocupada(n);
         return `<button class="mesa ${p?'mesa-ocupada':''}" onclick="${p?'abrirPedido('+p.id+')':'abrirMesa('+n+')'}">
           <strong>Mesa ${n}</strong><small>${p?'Pedido #'+p.id+' · '+fmt(p.total):'Livre'}</small></button>`;}).join('')}</div>
@@ -738,7 +755,7 @@ function detalhePedido(id){
   <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center">
     <h2 style="margin:0">Pedido #${p.id}</h2><span>${canalBadge(p.canal)} ${statusBadge(p.status)}</span></div>
   <p class="muted" style="margin-top:10px"><strong>Cliente:</strong> ${esc(p.cliente)} ${seloCompra(p,true)} · <strong>Tipo:</strong> ${p.tipo}
-    · <strong>Pagamento:</strong> ${esc(p.pagamento)} · <strong>Recebido:</strong> ${hora(p.criado)} (há ${minutosDesde(p.criado)} min)</p>
+    · <strong>Pagamento:</strong> ${esc(p.pagamento)}${p.garcomNome?' · <strong>Garçom:</strong> '+esc(p.garcomNome)+(p.mesa?' · <strong>Mesa:</strong> '+p.mesa:''):''} · <strong>Recebido:</strong> ${hora(p.criado)} (há ${minutosDesde(p.criado)} min)</p>
   ${(()=>{const cli=p.clienteId?clientePorId(p.clienteId):null;if(!cli)return '';
     const st=statsCliente(cli),n=numeroDaCompra(p);
     return `<div class="aviso-cliente ${n===1?'aviso-novo':''}">
@@ -823,7 +840,8 @@ function telaKDS(){
         <div style="display:flex;justify-content:space-between;align-items:center">
           <h3>#${p.id}</h3><span class="timer">${min} min</span></div>
         <p style="margin:2px 0 10px">${canalBadge(p.canal)} ${statusBadge(p.status)} <span class="small">${esc(p.cliente)} · ${p.tipo}</span> ${seloCompra(p)}</p>
-        ${p.itens.map(i=>`<div class="kds-item">${i.q}x ${prod(i.pid).nome}</div>`).join('')}
+        ${p.itens.map(i=>`<div class="kds-item">${i.q}x ${prod(i.pid).nome}${i.obs?' <span class="kds-obs">'+esc(i.obs)+'</span>':''}</div>`).join('')}
+        ${p.garcomNome?'<div class="small muted">Garçom: '+esc(p.garcomNome)+(p.mesa?' · Mesa '+p.mesa:'')+'</div>':''}
         ${p.obs?`<div class="kds-obs">OBS: ${esc(p.obs)}</div>`:''}
         <div style="display:flex;gap:8px;margin-top:14px">
           <button class="btn btn-gold" style="flex:1" onclick="mudarStatus(${p.id},'${prox}')">${p.status==='novo'?'Começar preparo':'Marcar pronto'}</button>
@@ -1871,6 +1889,17 @@ function telaConfig(){
     </p>
     <p class="small muted">Exemplo: Seu Clássico <strong>R$ 20 no balcão · R$ 25 no iFood</strong> — a diferença cobre a porcentagem do app. Ajuste acréscimo e comissão de cada canal em Preços por canal.</p>
   </div>
+  <div class="card" style="margin-top:16px"><h3>Totem de autoatendimento</h3>
+    <p class="small muted">Tela cheia para tablet: cliente pede sozinho, paga simulado (Pix/cartão/caixa) e recebe senha de chamada. Pagamento real exige gateway/maquininha integrada.</p>
+    <div class="switch-row"><div><strong>Totem ativo</strong><div class="small muted">Permite entrar no modo totem</div></div>
+      <label class="switch"><input type="checkbox" ${DB.totem.ativo?'checked':''} onchange="DB.totem.ativo=this.checked;salvar();toast('Totem '+(this.checked?'ativado':'desativado'))"><span></span></label></div>
+    <div class="form-grid">
+      <label>Nome do totem<input value="${esc(DB.totem.nome)}" onchange="DB.totem.nome=this.value;salvar();toast('Nome do totem salvo')"></label>
+      <label>Voltar à tela inicial após (segundos)<input type="number" min="15" max="600" value="${DB.totem.inatividadeSeg}" onchange="DB.totem.inatividadeSeg=Math.max(15,+this.value||60);salvar();toast('Inatividade salva')"></label>
+      <label>PIN do admin p/ sair do totem (demo)<input value="${esc(DB.totem.pinAdmin)}" onchange="DB.totem.pinAdmin=this.value;salvar();toast('PIN do totem salvo')"></label>
+    </div>
+    <p style="margin-top:12px"><button class="btn btn-gold" onclick="entrarTotem()">Entrar no modo totem</button></p>
+  </div>
   <div class="card" style="margin-top:16px"><h3>Dados da loja</h3>
     <div class="linha"><span>Nome</span><strong>Seu Burguer</strong></div>
     <div class="linha"><span>Endereço</span><strong>Rua Tuiuti, 2083 — Centro, Santa Maria/RS · 97050-421</strong></div>
@@ -2284,8 +2313,968 @@ function enviarChat(texto){
   chat.push({de:'bot',texto:r});render();
 }
 
+
+// ---------- salão: garçons, mesas e comanda digital ----------
+// === lógica pura: comanda/mesas/garçons (testada em Node) ===
+function totaisComanda(c){
+  const itens=(c.itens||[]).filter(i=>!i.cancelado);
+  const subtotal=arred(itens.reduce((s,i)=>s+(i.precoUnit||0)*i.q,0));
+  const descontoValor=calcularDesconto(subtotal,c.desconto&&c.desconto.valor>0?c.desconto:null);
+  const base=arred(subtotal-descontoValor);
+  const servicoValor=c.cobrarServico?arred(base*(c.servicoPct||0)/100):0;
+  return {subtotal,descontoValor,base,servicoValor,total:arred(base+servicoValor)};}
+function dividirPorPessoa(total,pessoas){
+  const n=Math.max(1,parseInt(pessoas)||1);
+  const parte=arred(total/n);
+  return {pessoas:n,parte,ultima:arred(total-parte*(n-1))};}
+// itens selecionados (uids) + taxa de serviço proporcional sobre eles
+function dividirPorItens(c,uids){
+  const sel=(c.itens||[]).filter(i=>!i.cancelado&&uids.includes(i.uid));
+  const subtotal=arred(sel.reduce((s,i)=>s+(i.precoUnit||0)*i.q,0));
+  const servico=c.cobrarServico?arred(subtotal*(c.servicoPct||0)/100):0;
+  return {itens:sel.length,subtotal,servico,total:arred(subtotal+servico)};}
+function comandaDaMesa(comandas,n){
+  return (comandas||[]).find(c=>['aberta','aguardando-conta'].includes(c.status)
+    &&(c.mesas||[c.mesa]).includes(n))||null;}
+function statusDaMesa(n,comandas,reservas){
+  const c=comandaDaMesa(comandas,n);
+  if(c)return c.status==='aguardando-conta'?'aguardando-conta':'ocupada';
+  if(reservas&&reservas[n])return 'reservada';
+  return 'livre';}
+function relatorioGarcons(comandas,garcons,periodo,agoraMs){
+  return (garcons||[]).map(g=>{
+    const fechadas=(comandas||[]).filter(c=>c.garcomId===g.id&&c.status==='fechada'
+      &&noPeriodo(c.fechadaEm||c.abertaEm,periodo||'hoje',agoraMs));
+    const vendas=arred(fechadas.reduce((s,c)=>s+(c.totalFinal??totaisComanda(c).total),0));
+    const servico=arred(fechadas.reduce((s,c)=>s+(c.servicoValorFinal??totaisComanda(c).servicoValor),0));
+    const pessoas=fechadas.reduce((s,c)=>s+(c.pessoas||0),0);
+    return {garcom:g,mesas:fechadas.length,vendas,servico,comissao:servico,pessoas,
+      ticket:fechadas.length?arred(vendas/fechadas.length):0,
+      abertas:(comandas||[]).filter(c=>c.garcomId===g.id&&['aberta','aguardando-conta'].includes(c.status)).length};
+  }).sort((a,b)=>b.vendas-a.vendas);}
+// === fim lógica pura salão ===
+const garcomPorId=id=>(DB.garcons||[]).find(g=>g.id===id)||null;
+const iniciaisGarcom=nome=>String(nome||'?').replace(/ \(demo\)$/,'').trim().split(/\s+/)
+  .slice(0,2).map(p=>p[0]).join('').toUpperCase();
+function garcomLogado(){
+  const u=usuarioAtual();
+  if(u.perfil!=='Garçom')return null;
+  if(u.garcomId&&garcomPorId(u.garcomId))return garcomPorId(u.garcomId);
+  const nome=String(u.nome||'').trim().toLowerCase();
+  return (DB.garcons||[]).find(g=>g.codigo.toLowerCase()===nome
+    ||g.nome.replace(/ \(demo\)$/,'').toLowerCase()===nome
+    ||g.nome.toLowerCase().startsWith(nome))||null;}
+const ehGarcom=()=>usuarioAtual().perfil==='Garçom';
+let comandaAberta=null,abaSalao='mapa',periodoGarcons='hoje',mostrarFormGarcom=false;
+let abrirMesaForm=null; // {mesa}
+let divisaoSel={}; // uid -> true (dividir por itens)
+const comandasAbertas=()=>DB.comandas.filter(c=>['aberta','aguardando-conta'].includes(c.status));
+const comandaPorId=id=>DB.comandas.find(c=>c.id===id)||null;
+function podeVerComanda(c){if(!ehGarcom())return true;const g=garcomLogado();return !!g&&c.garcomId===g.id;}
+function tempoOcupacao(c){const m=minutosDesde(c.abertaEm);
+  return m<60?m+' min':Math.floor(m/60)+'h'+String(m%60).padStart(2,'0');}
+const ROTULO_MESA={livre:'Livre',ocupada:'Ocupada','aguardando-conta':'Aguardando conta',reservada:'Reservada'};
+
+function telaSalao(){
+  const total=DB.mesas.total||12;
+  const gLog=garcomLogado();
+  const abertas=comandasAbertas().filter(podeVerComanda);
+  const prontos=DB.pedidos.filter(p=>p.comandaId&&p.status==='pronto'&&(!ehGarcom()||(gLog&&p.garcomId===gLog.id)));
+  app().innerHTML=head('Salão · Mesas e comandas',
+    ehGarcom()?(gLog?'Você está vendo só as suas mesas ('+esc(gLog.nome)+') e as mesas livres'
+      :'Perfil Garçom sem cadastro vinculado — escolha quem você é na tela Garçom')
+      :'Mapa do salão, comanda digital por mesa e garçom responsável',
+    `<button class="btn" onclick="ir('garcom')">Tela do garçom</button>
+     <button class="btn" onclick="ir('garcons')">Garçons e relatório</button>`)
+  +`<div class="grid">
+    ${kpiCard(abertas.length,'Mesas ocupadas')}
+    ${kpiCard(fmt(abertas.reduce((s,c)=>s+totaisComanda(c).total,0)),'Total parcial nas mesas')}
+    ${kpiCard(prontos.length,'Pedidos prontos p/ entregar')}
+    ${kpiCard((DB.garcons||[]).filter(g=>g.ativo).length,'Garçons ativos')}
+  </div>
+  ${abertas.filter(c=>c.chamadoEm).length?`<div class="card aviso-pronto" style="margin-top:14px"><strong>🔔 Mesa chamando o garçom:</strong>
+    ${abertas.filter(c=>c.chamadoEm).map(c=>`<span class="chip">Mesa ${(c.mesas||[c.mesa]).join('+')} · ${esc(garcomPorId(c.garcomId)?.nome||'sem garçom')}
+      <button class="btn btn-sm btn-gold" onclick="atenderChamado('${c.id}')">Atender</button></span>`).join(' ')}</div>`:''}
+  ${prontos.length?`<div class="card aviso-pronto" style="margin-top:14px"><strong>Pronto para entregar:</strong>
+    ${prontos.map(p=>`<span class="chip">Mesa ${p.mesa} · pedido #${p.id} · ${esc(p.garcomNome||'')}
+      <button class="btn btn-sm btn-gold" onclick="entregarNaMesa(${p.id})">Entregar</button></span>`).join(' ')}</div>`:''}
+  <div class="mesas-grid" style="margin-top:16px">
+    ${Array.from({length:total},(_,i)=>i+1).map(n=>{
+      const st=statusDaMesa(n,DB.comandas,DB.mesasReservas);
+      const c=comandaDaMesa(DB.comandas,n);
+      const reserva=DB.mesasReservas[n];
+      const minha=!c||podeVerComanda(c);
+      return `<button class="mesa mesa-${st}" ${minha?'':'disabled title="Mesa de outro garçom"'}
+        onclick="tocarMesa(${n})">
+        <strong>Mesa ${n}</strong><span class="mesa-status">${ROTULO_MESA[st]}</span>
+        ${c?`<small>${esc(garcomPorId(c.garcomId)?.nome||'sem garçom')} · ${c.pessoas||1} pessoa(s)</small>
+             <small>${tempoOcupacao(c)} · parcial <strong>${fmt(totaisComanda(c).total)}</strong></small>
+             ${(c.mesas||[]).length>1?'<small>juntada com mesa(s) '+c.mesas.filter(m=>m!==n).join(', ')+'</small>':''}`
+          :reserva?`<small>${esc(reserva.nome||'Reserva')}${reserva.hora?' · '+esc(reserva.hora):''}</small>`
+          :'<small>Toque para abrir comanda</small>'}
+      </button>`;}).join('')}
+  </div>
+  <div class="toolbar" style="margin-top:14px">
+    <label style="margin:0">Nº de mesas <input type="number" min="1" max="60" value="${total}" style="width:80px"
+      onchange="DB.mesas.total=Math.max(1,Math.min(60,+this.value||12));salvar();render()"></label>
+    <span class="small muted">Legenda: <span class="leg leg-livre"></span> livre
+      <span class="leg leg-ocupada"></span> ocupada
+      <span class="leg leg-aguardando-conta"></span> aguardando conta
+      <span class="leg leg-reservada"></span> reservada</span>
+  </div>
+  ${painelQRMesasHTML()}
+  <div id="comanda-area">${abrirMesaForm?formAbrirMesa(abrirMesaForm.mesa):''}
+  ${comandaAberta&&comandaPorId(comandaAberta)?detalheComanda(comandaPorId(comandaAberta)):''}</div>`;
+}
+function tocarMesa(n){
+  const c=comandaDaMesa(DB.comandas,n);
+  if(c){if(!podeVerComanda(c)){toast('Mesa de outro garçom');return;}
+    comandaAberta=c.id;abrirMesaForm=null;divisaoSel={};render();
+    document.getElementById('comanda-area')?.scrollIntoView({behavior:'smooth'});return;}
+  abrirMesaForm={mesa:n};comandaAberta=null;render();
+  document.getElementById('comanda-area')?.scrollIntoView({behavior:'smooth'});}
+function formAbrirMesa(n){
+  const reserva=DB.mesasReservas[n];
+  const gLog=garcomLogado();
+  const ativos=(DB.garcons||[]).filter(g=>g.ativo);
+  return `<div class="card" style="margin-top:16px"><h3>Abrir comanda — Mesa ${n}${reserva?' (reservada p/ '+esc(reserva.nome||'')+')':''}</h3>
+    <div class="form-grid">
+      <label>Garçom responsável<select id="abrir-garcom" ${ehGarcom()&&gLog?'disabled':''}>
+        ${ativos.map(g=>`<option value="${g.id}" ${gLog&&gLog.id===g.id?'selected':''}>${esc(g.nome)} · ${esc(g.codigo)}</option>`).join('')}
+      </select></label>
+      <label>Nº de pessoas<input id="abrir-pessoas" type="number" min="1" max="30" value="2"></label>
+      <label>Cliente (opcional)<input id="abrir-cliente" placeholder="Nome do cliente" value="${esc(reserva?.nome||'')}"></label>
+      <label>Taxa de serviço<select id="abrir-servico">
+        <option value="1">Cobrar taxa de serviço (comissão do garçom)</option>
+        <option value="0">Não cobrar</option></select></label>
+    </div>
+    <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn btn-gold" onclick="abrirComanda(${n})">Abrir comanda</button>
+      ${reserva?`<button class="btn" onclick="cancelarReserva(${n})">Cancelar reserva</button>`
+        :`<button class="btn" onclick="reservarMesa(${n})">Reservar mesa</button>`}
+      <button class="btn" onclick="abrirMesaForm=null;render()">Voltar</button></p>
+    ${!ativos.length?'<p class="small alerta">Nenhum garçom ativo — cadastre em Garçons.</p>':''}
+  </div>`;}
+function abrirComanda(n){
+  const gLog=garcomLogado();
+  const garcomId=ehGarcom()&&gLog?gLog.id:document.getElementById('abrir-garcom')?.value;
+  const g=garcomPorId(garcomId);
+  if(!g){toast('Escolha um garçom ativo');return;}
+  if(comandaDaMesa(DB.comandas,n)){toast('Mesa '+n+' já tem comanda aberta');return;}
+  const c={id:'comanda-'+(++seq),mesa:n,mesas:[n],garcomId:g.id,
+    pessoas:Math.max(1,+document.getElementById('abrir-pessoas').value||1),
+    cliente:document.getElementById('abrir-cliente').value.trim(),
+    abertaEm:agora(),fechadaEm:null,status:'aberta',itens:[],rodadaAtual:1,
+    cobrarServico:document.getElementById('abrir-servico').value==='1',
+    servicoPct:g.comissaoPct??DB.config.taxaServicoPadrao??10,
+    desconto:null,pagamentos:[]};
+  DB.comandas.unshift(c);delete DB.mesasReservas[n];
+  abrirMesaForm=null;comandaAberta=c.id;divisaoSel={};salvar();render();
+  toast('Comanda aberta na Mesa '+n+' com '+g.nome);}
+function reservarMesa(n){
+  const nome=prompt('Reserva da Mesa '+n+' — nome de quem?');if(nome===null)return;
+  const horaR=prompt('Horário da reserva (ex.: 20:00)','')||'';
+  DB.mesasReservas[n]={nome:nome.trim(),hora:horaR.trim(),criadaEm:agora()};
+  abrirMesaForm=null;salvar();toast('Mesa '+n+' reservada');render();}
+function cancelarReserva(n){delete DB.mesasReservas[n];abrirMesaForm=null;salvar();toast('Reserva da Mesa '+n+' cancelada');render();}
+function statusItemComanda(i){
+  if(i.cancelado)return 'cancelado';
+  if(!i.pedidoId)return 'pendente';
+  const p=DB.pedidos.find(x=>x.id===i.pedidoId);
+  if(!p)return 'enviado';
+  if(p.status==='pronto')return 'pronto';
+  if(p.status==='entregue')return 'entregue';
+  if(p.status==='cancelado')return 'cancelado';
+  return p.status==='preparando'?'em produção':'aguardando';}
+function detalheComanda(c){
+  const g=garcomPorId(c.garcomId),t=totaisComanda(c);
+  const pendentes=c.itens.filter(i=>!i.cancelado&&!i.pedidoId);
+  const val=validarPagamentos(t.total,c.pagamentos||[]);
+  const outras=comandasAbertas().filter(x=>x.id!==c.id&&podeVerComanda(x));
+  const livres=Array.from({length:DB.mesas.total||12},(_,i)=>i+1)
+    .filter(n=>statusDaMesa(n,DB.comandas,DB.mesasReservas)==='livre');
+  const divP=dividirPorPessoa(t.total,c.pessoas);
+  const divI=dividirPorItens(c,Object.keys(divisaoSel).filter(k=>divisaoSel[k]));
+  return `<div class="card" style="margin-top:16px">
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center">
+    <h2 style="margin:0">Comanda · Mesa ${(c.mesas||[c.mesa]).join(' + ')}</h2>
+    <span class="badge ${c.status==='aguardando-conta'?'st-pronto':'st-preparando'}">${ROTULO_MESA[c.status==='aguardando-conta'?'aguardando-conta':'ocupada']}</span></div>
+  <p class="muted" style="margin-top:8px"><span class="avatar avatar-sm">${iniciaisGarcom(g?.nome)}</span>
+    <strong>${esc(g?.nome||'—')}</strong> · ${c.pessoas} pessoa(s) · aberta há ${tempoOcupacao(c)} (${hora(c.abertaEm)})
+    ${c.cliente?' · Cliente: '+esc(c.cliente):''} · rodada ${c.rodadaAtual}</p>
+  <div class="toolbar">
+    <label style="margin:0">Pessoas <input type="number" min="1" max="30" value="${c.pessoas}" style="width:70px"
+      onchange="comandaPorId('${c.id}').pessoas=Math.max(1,+this.value||1);salvar();render()"></label>
+    <label style="margin:0">Garçom <select onchange="trocarGarcomComanda('${c.id}',this.value)" ${ehGarcom()?'disabled':''}>
+      ${(DB.garcons||[]).filter(x=>x.ativo||x.id===c.garcomId).map(x=>
+        `<option value="${x.id}" ${x.id===c.garcomId?'selected':''}>${esc(x.nome)}</option>`).join('')}</select></label>
+    <button class="btn btn-sm" onclick="pedirConta('${c.id}')">${c.status==='aguardando-conta'?'Voltar p/ ocupada':'Pedir a conta'}</button>
+    <button class="btn btn-sm" onclick="imprimirContaMesa('${c.id}')">Imprimir conta 80mm</button>
+    <button class="btn btn-sm" onclick="comandaAberta=null;render()">Fechar painel</button>
+  </div>
+  <h3 style="margin-top:14px">Itens da comanda</h3>
+  ${c.itens.length?c.itens.map(i=>{const st=statusItemComanda(i);return `<div class="linha comanda-item ${i.cancelado?'item-cancelado':''}">
+    <span><label class="check-inline"><input type="checkbox" ${divisaoSel[i.uid]?'checked':''} ${i.cancelado?'disabled':''}
+      onchange="divisaoSel['${i.uid}']=this.checked;render()"> ${i.q}x ${esc(prod(i.pid)?.nome||i.pid)}</label>
+      <span class="muted small">rodada ${i.rodada} · ${st}${i.pedidoId?' · pedido #'+i.pedidoId:''}${i.pago?' · pago':''}</span>
+      ${i.obs?'<div class="small muted">Obs.: '+esc(i.obs)+'</div>':''}</span>
+    <span style="white-space:nowrap">${fmt(i.precoUnit*i.q)}
+      ${!i.pedidoId&&!i.cancelado?`<button class="btn btn-sm" onclick="removerItemComanda('${c.id}','${i.uid}')" aria-label="Remover item">×</button>`:''}
+    </span></div>`;}).join(''):'<p class="muted">Nenhum item ainda — adicione abaixo.</p>'}
+  <div class="linha"><span>Subtotal</span><span>${fmt(t.subtotal)}</span></div>
+  ${t.descontoValor?`<div class="linha"><span>Desconto</span><span class="ok">− ${fmt(t.descontoValor)}</span></div>`:''}
+  <div class="linha"><span>Taxa de serviço (${c.servicoPct}%${c.cobrarServico?'':' — não cobrada'})</span><span>${fmt(t.servicoValor)}</span></div>
+  <div class="linha"><strong>Total parcial</strong><strong>${fmt(t.total)}</strong></div>
+  <div class="toolbar">
+    <label class="check-inline"><input type="checkbox" ${c.cobrarServico?'checked':''}
+      onchange="comandaPorId('${c.id}').cobrarServico=this.checked;salvar();render()"> Cobrar taxa de serviço</label>
+    <label style="margin:0">% <input type="number" min="0" max="30" step="0.5" value="${c.servicoPct}" style="width:70px"
+      onchange="comandaPorId('${c.id}').servicoPct=Math.max(0,+this.value||0);salvar();render()"></label>
+    <label style="margin:0">Desconto % <input type="number" min="0" max="100" step="0.5" value="${c.desconto?.valor||''}" style="width:70px"
+      onchange="descontoComanda('${c.id}',this.value)"></label>
+  </div>
+  <h3 style="margin-top:16px">Adicionar itens (rodada ${c.rodadaAtual})</h3>
+  <div class="form-grid">
+    <label>Item<select id="comanda-item">${CARDAPIO.map(p=>
+      `<option value="${p.id}">${esc(p.nome)} — ${fmt(precoCanal(p,'Balcão'))}</option>`).join('')}</select></label>
+    <label>Qtd<input id="comanda-qtd" type="number" min="1" max="50" value="1"></label>
+    <label>Observação do item<input id="comanda-obs" placeholder="Ex.: sem cebola, ponto mal passado"></label>
+  </div>
+  <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+    <button class="btn" onclick="adicionarItemComanda('${c.id}')">+ Adicionar à comanda</button>
+    <button class="btn btn-gold" ${pendentes.length?'':'disabled'} onclick="enviarRodada('${c.id}')">
+      Enviar ${pendentes.length} item(ns) p/ cozinha</button>
+  </p>
+  <h3 style="margin-top:16px">Transferir / juntar</h3>
+  <div class="form-grid">
+    <label>Transferir itens marcados acima para<select id="transf-destino">
+      <option value="">— escolha —</option>
+      ${outras.map(x=>`<option value="${x.id}">Mesa ${(x.mesas||[x.mesa]).join('+')} (${esc(garcomPorId(x.garcomId)?.nome||'')})</option>`).join('')}
+      ${livres.map(n=>`<option value="nova:${n}">Nova comanda na Mesa ${n} (livre)</option>`).join('')}
+    </select></label>
+    <label>Juntar com outra mesa/comanda<select id="juntar-destino">
+      <option value="">— escolha —</option>
+      ${outras.map(x=>`<option value="${x.id}">Mesa ${(x.mesas||[x.mesa]).join('+')} (${esc(garcomPorId(x.garcomId)?.nome||'')})</option>`).join('')}
+      ${livres.map(n=>`<option value="livre:${n}">Mesa ${n} (livre)</option>`).join('')}
+    </select></label>
+    <label>Transferir esta comanda para a mesa<select id="transf-mesa">
+      <option value="">— escolha mesa livre —</option>
+      ${livres.map(n=>`<option value="${n}">Mesa ${n}</option>`).join('')}
+    </select></label>
+  </div>
+  <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+    <button class="btn btn-sm" onclick="transferirItensComanda('${c.id}')">Transferir itens marcados</button>
+    <button class="btn btn-sm" onclick="juntarComanda('${c.id}')">Juntar mesas</button>
+    <button class="btn btn-sm" onclick="transferirMesaComanda('${c.id}')">Transferir de mesa</button>
+  </p>
+  <h3 style="margin-top:16px">Dividir a conta</h3>
+  <div class="linha"><span>Por pessoa (${divP.pessoas} pessoas)</span>
+    <strong>${fmt(divP.parte)}${divP.ultima!==divP.parte?' · última '+fmt(divP.ultima):''}</strong></div>
+  <div class="linha"><span>Por itens marcados (${divI.itens} item(ns)${c.cobrarServico?' + serviço':''})</span>
+    <strong>${fmt(divI.total)}</strong></div>
+  <p class="small muted">Marque os itens na lista acima para somar a parte de alguém. Registrar pagamento da parte entra no fechamento abaixo.</p>
+  <h3 style="margin-top:16px">Fechamento (pagamento dividido igual ao caixa)</h3>
+  ${(c.pagamentos||[]).map((x,i)=>`<div class="linha"><span>${esc(x.forma)}${x.obs?' · '+esc(x.obs):''}${x.forma==='Dinheiro'&&x.recebido>x.valor?' (recebido '+fmt(x.recebido)+' · troco '+fmt(x.recebido-x.valor)+')':''}</span>
+    <span>${fmt(x.valor)} <button class="btn btn-sm" onclick="removerPagamentoComanda('${c.id}',${i})">×</button></span></div>`).join('')
+    ||'<p class="muted small">Nenhum pagamento registrado.</p>'}
+  <div class="linha"><span>Pago</span><span>${fmt(val.pago)}</span></div>
+  <div class="linha"><span>${val.restante>0?'Falta receber':'Troco'}</span>
+    <strong class="${val.restante>0?'alerta':'ok'}">${fmt(val.restante>0?val.restante:val.troco)}</strong></div>
+  <div class="form-grid">
+    <label>Forma<select id="comanda-forma">${FORMAS_PAGAMENTO.map(f=>`<option>${f}</option>`).join('')}</select></label>
+    <label>Valor (R$)<input id="comanda-valor" type="number" step="0.01" min="0" value="${val.restante>0?val.restante.toFixed(2):''}"></label>
+    <label>Recebido em dinheiro (troco)<input id="comanda-recebido" type="number" step="0.01" min="0" placeholder="Ex.: 100"></label>
+  </div>
+  <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+    <button class="btn btn-sm" onclick="pagarComanda('${c.id}')">+ Registrar pagamento</button>
+    <button class="btn btn-sm" onclick="pagarParteComanda('${c.id}','pessoa')">Pagar 1 parte (por pessoa)</button>
+    <button class="btn btn-sm" ${divI.total>0?'':'disabled'} onclick="pagarParteComanda('${c.id}','itens')">Pagar itens marcados</button>
+    ${['Dinheiro','Pix','Cartão crédito'].map(f=>`<button class="btn btn-sm" onclick="pagarTudoComanda('${c.id}','${f}')">Tudo no ${f==='Dinheiro'?'dinheiro':f}</button>`).join('')}
+  </p>
+  ${val.erro&&(c.pagamentos||[]).length?`<p class="small alerta">${val.erro}</p>`:''}
+  ${pendentes.length?'<p class="small alerta">Há itens não enviados para a cozinha — envie a rodada ou remova antes de fechar.</p>':''}
+  <button class="btn btn-gold btn-block" ${val.ok&&!pendentes.length&&t.total>0?'':'disabled'}
+    onclick="fecharComanda('${c.id}')">Fechar mesa e liberar</button>
+  <p style="margin-top:10px"><button class="btn btn-sm btn-danger" onclick="cancelarComanda('${c.id}')">Cancelar comanda</button></p>
+  </div>`;}
+function descontoComanda(id,valor){const c=comandaPorId(id);const v=Math.max(0,+valor||0);
+  c.desconto=v>0?{tipo:'%',valor:v,motivo:'Desconto na mesa'}:null;salvar();render();}
+function trocarGarcomComanda(id,garcomId){const c=comandaPorId(id);c.garcomId=garcomId;
+  const g=garcomPorId(garcomId);if(g)c.servicoPct=g.comissaoPct??c.servicoPct;salvar();render();
+  toast('Mesa '+(c.mesas||[c.mesa]).join('+')+' agora é do garçom '+(g?.nome||''));}
+function pedirConta(id){const c=comandaPorId(id);
+  c.status=c.status==='aguardando-conta'?'aberta':'aguardando-conta';salvar();render();
+  toast(c.status==='aguardando-conta'?'Mesa '+(c.mesas||[c.mesa]).join('+')+' aguardando a conta':'Mesa voltou para ocupada');}
+function adicionarItemComanda(id){
+  const c=comandaPorId(id);const pid=document.getElementById('comanda-item').value;
+  const q=Math.max(1,Math.min(50,+document.getElementById('comanda-qtd').value||1));
+  const obs=document.getElementById('comanda-obs').value.trim();
+  c.itens.push({uid:'item-'+(++seq),pid,q,precoUnit:precoCanal(prod(pid),'Balcão'),obs,
+    rodada:c.rodadaAtual,pedidoId:null,criadoEm:agora()});
+  salvar();render();toast(q+'x '+prod(pid).nome+' na comanda da Mesa '+(c.mesas||[c.mesa]).join('+'));}
+function removerItemComanda(id,uid){const c=comandaPorId(id);
+  c.itens=c.itens.filter(i=>i.uid!==uid);delete divisaoSel[uid];salvar();render();}
+function enviarRodada(id){
+  const c=comandaPorId(id);const pendentes=c.itens.filter(i=>!i.cancelado&&!i.pedidoId);
+  if(!pendentes.length){toast('Nenhum item pendente para enviar');return;}
+  const g=garcomPorId(c.garcomId);
+  const obsItens=pendentes.filter(i=>i.obs).map(i=>i.q+'x '+prod(i.pid).nome+': '+i.obs).join(' · ');
+  const {pedido,faltas}=novoPedido('Balcão','Mesa '+(c.mesas||[c.mesa]).join('+')+(c.cliente?' · '+c.cliente:''),
+    pendentes.map(i=>({pid:i.pid,q:i.q,obs:i.obs||''})),'','balcao',
+    ['Comanda digital · rodada '+c.rodadaAtual,g?'Garçom: '+g.nome:'',obsItens].filter(Boolean).join(' · '),{});
+  pedido.comandaId=c.id;pedido.mesa=(c.mesas||[c.mesa])[0];pedido.mesas=c.mesas;
+  pedido.garcomId=c.garcomId;pedido.garcomNome=g?g.nome:'';
+  // preço da comanda manda (pode ter sido transferido de outra mesa)
+  pedido.itens.forEach((pi,idx)=>{pi.precoUnit=pendentes[idx].precoUnit;pi.obs=pendentes[idx].obs||'';});
+  pedido.subtotal=arred(pedido.itens.reduce((s,i)=>s+i.precoUnit*i.q,0));
+  pedido.total=pedido.subtotal;pedido.pagamentos=[];pedido.pagamento='A receber (mesa)';
+  pendentes.forEach(i=>{i.pedidoId=pedido.id;i.enviadoEm=agora();});
+  c.rodadaAtual=(c.rodadaAtual||1)+1;salvar();render();
+  toast('Rodada enviada p/ cozinha — pedido #'+pedido.id+' no Gestor e no KDS'
+    +(faltas.length?' · insumos abaixo do mínimo: '+faltas.join(', '):''));}
+function entregarNaMesa(pedidoId){const p=DB.pedidos.find(x=>x.id===pedidoId);
+  if(p){p.status='entregue';salvar();render();toast('Pedido #'+pedidoId+' entregue na Mesa '+(p.mesa||''));}}
+function transferirItensComanda(id){
+  const c=comandaPorId(id);const destino=document.getElementById('transf-destino').value;
+  const uids=Object.keys(divisaoSel).filter(k=>divisaoSel[k]);
+  if(!destino){toast('Escolha o destino da transferência');return;}
+  if(!uids.length){toast('Marque os itens que quer transferir');return;}
+  let alvo;
+  if(destino.startsWith('nova:')){
+    const n=+destino.slice(5);
+    alvo={id:'comanda-'+(++seq),mesa:n,mesas:[n],garcomId:c.garcomId,pessoas:1,cliente:'',
+      abertaEm:agora(),fechadaEm:null,status:'aberta',itens:[],rodadaAtual:1,
+      cobrarServico:c.cobrarServico,servicoPct:c.servicoPct,desconto:null,pagamentos:[]};
+    DB.comandas.unshift(alvo);delete DB.mesasReservas[n];
+  }else alvo=comandaPorId(destino);
+  if(!alvo){toast('Destino não encontrado');return;}
+  const movidos=c.itens.filter(i=>uids.includes(i.uid));
+  c.itens=c.itens.filter(i=>!uids.includes(i.uid));
+  movidos.forEach(i=>{i.transferidoDe=(c.mesas||[c.mesa]).join('+');alvo.itens.push(i);
+    if(i.pedidoId){const p=DB.pedidos.find(x=>x.id===i.pedidoId);
+      if(p){p.mesa=(alvo.mesas||[alvo.mesa])[0];p.mesas=alvo.mesas;p.comandaId=alvo.id;
+        p.cliente='Mesa '+(alvo.mesas||[alvo.mesa]).join('+');}}});
+  divisaoSel={};salvar();render();
+  toast(movidos.length+' item(ns) transferido(s) para a Mesa '+(alvo.mesas||[alvo.mesa]).join('+'));}
+function juntarComanda(id){
+  const c=comandaPorId(id);const destino=document.getElementById('juntar-destino').value;
+  if(!destino){toast('Escolha a mesa para juntar');return;}
+  if(destino.startsWith('livre:')){
+    const n=+destino.slice(6);
+    if(!(c.mesas||[]).includes(n))c.mesas=[...(c.mesas||[c.mesa]),n].sort((a,b)=>a-b);
+    delete DB.mesasReservas[n];salvar();render();
+    toast('Mesas '+(c.mesas).join(' + ')+' juntadas na mesma comanda');return;}
+  const outra=comandaPorId(destino);if(!outra){toast('Comanda não encontrada');return;}
+  c.itens.push(...outra.itens);
+  c.mesas=[...new Set([...(c.mesas||[c.mesa]),...(outra.mesas||[outra.mesa])])].sort((a,b)=>a-b);
+  c.pessoas=(c.pessoas||1)+(outra.pessoas||1);
+  c.pagamentos=[...(c.pagamentos||[]),...(outra.pagamentos||[])];
+  outra.itens.forEach(i=>{if(i.pedidoId){const p=DB.pedidos.find(x=>x.id===i.pedidoId);
+    if(p){p.comandaId=c.id;p.mesa=c.mesas[0];p.mesas=c.mesas;p.cliente='Mesa '+c.mesas.join('+');}}});
+  outra.status='juntada';outra.fechadaEm=agora();outra.juntadaEm=c.id;
+  salvar();render();toast('Comandas juntadas — Mesa '+c.mesas.join(' + '));}
+function transferirMesaComanda(id){
+  const c=comandaPorId(id);const n=+document.getElementById('transf-mesa').value;
+  if(!n){toast('Escolha uma mesa livre');return;}
+  const antes=(c.mesas||[c.mesa]).join('+');
+  c.mesa=n;c.mesas=[n];delete DB.mesasReservas[n];
+  c.itens.forEach(i=>{if(i.pedidoId){const p=DB.pedidos.find(x=>x.id===i.pedidoId);
+    if(p&&!['entregue','cancelado'].includes(p.status)){p.mesa=n;p.mesas=[n];p.cliente='Mesa '+n;}}});
+  salvar();render();toast('Comanda transferida da Mesa '+antes+' para a Mesa '+n);}
+function registrarPagamentoComanda(c,pag){
+  const t=totaisComanda(c);const val=validarPagamentos(t.total,c.pagamentos||[]);
+  const p={forma:pag.forma,valor:arred(Math.min(pag.valor,Math.max(val.restante,0)||pag.valor))};
+  if(pag.obs)p.obs=pag.obs;
+  if(pag.forma==='Dinheiro')p.recebido=arred(Math.max(pag.recebido||pag.valor,p.valor));
+  c.pagamentos=[...(c.pagamentos||[]),p];
+  if(p.forma==='Fiado / a receber')DB.contas.unshift({id:'conta-'+(++seq),tipo:'receber',
+    descricao:'Fiado — Mesa '+(c.mesas||[c.mesa]).join('+')+' (comanda)',categoria:'Vendas',valor:p.valor,
+    vencimento:new Date(Date.now()+7*86400000).toISOString().slice(0,10),status:'aberta',baixaEm:null});
+  return p;}
+function pagarComanda(id){
+  const c=comandaPorId(id);
+  const forma=document.getElementById('comanda-forma').value;
+  const valor=parseFloat(document.getElementById('comanda-valor').value.replace(',','.'))||0;
+  const recebido=parseFloat((document.getElementById('comanda-recebido').value||'').replace(',','.'))||0;
+  if(valor<=0){toast('Informe o valor do pagamento');return;}
+  const p=registrarPagamentoComanda(c,{forma,valor,recebido});
+  salvar();render();toast('Pagamento registrado: '+forma+' '+fmt(p.valor));}
+function pagarParteComanda(id,modo){
+  const c=comandaPorId(id);const t=totaisComanda(c);
+  const forma=document.getElementById('comanda-forma').value;
+  let valor,obs;
+  if(modo==='pessoa'){valor=dividirPorPessoa(t.total,c.pessoas).parte;obs='Parte por pessoa';}
+  else{const uids=Object.keys(divisaoSel).filter(k=>divisaoSel[k]);
+    valor=dividirPorItens(c,uids).total;obs='Parte por itens';
+    c.itens.forEach(i=>{if(uids.includes(i.uid))i.pago=true;});divisaoSel={};}
+  if(valor<=0){toast('Nada para pagar nessa parte');return;}
+  const p=registrarPagamentoComanda(c,{forma,valor,obs});
+  salvar();render();toast(obs+' paga: '+forma+' '+fmt(p.valor));}
+function pagarTudoComanda(id,forma){
+  const c=comandaPorId(id);const t=totaisComanda(c);
+  c.pagamentos=[{forma,valor:t.total}];salvar();render();
+  toast('Total da mesa no '+forma+': '+fmt(t.total));}
+function removerPagamentoComanda(id,i){const c=comandaPorId(id);
+  c.pagamentos.splice(i,1);salvar();render();}
+function fecharComanda(id){
+  const c=comandaPorId(id);const t=totaisComanda(c);
+  const val=validarPagamentos(t.total,c.pagamentos||[]);
+  if(c.itens.some(i=>!i.cancelado&&!i.pedidoId)){toast('Envie ou remova os itens pendentes antes de fechar');return;}
+  if(!val.ok){toast(val.erro||'Pagamento incompleto');return;}
+  c.status='fechada';c.fechadaEm=agora();
+  c.subtotalFinal=t.subtotal;c.descontoValorFinal=t.descontoValor;
+  c.servicoValorFinal=t.servicoValor;c.totalFinal=t.total;
+  // pedidos da cozinha desta comanda ficam pagos (financeiro sem duplicar)
+  const pedidosComanda=DB.pedidos.filter(p=>p.comandaId===c.id&&p.status!=='cancelado');
+  pedidosComanda.forEach(p=>{if(!['entregue'].includes(p.status))p.status='entregue';
+    p.pagamento=resumoPagamentos(c.pagamentos);});
+  if(pedidosComanda.length){
+    const somaPedidos=arred(pedidosComanda.reduce((s,p)=>s+p.total,0));
+    const ajuste=arred(t.total-somaPedidos); // serviço − desconto
+    const ultimo=pedidosComanda[0];
+    ultimo.total=arred(ultimo.total+ajuste);
+    ultimo.subtotal=arred((ultimo.subtotal??ultimo.total));
+    ultimo.desconto=c.desconto;ultimo.descontoValor=t.descontoValor;
+    ultimo.taxaServico=t.servicoValor;ultimo.pagamentos=c.pagamentos;
+  }
+  const g=garcomPorId(c.garcomId);
+  comandaAberta=null;divisaoSel={};salvar();render();
+  toast('Mesa '+(c.mesas||[c.mesa]).join('+')+' fechada: '+fmt(t.total)
+    +(t.servicoValor?' (serviço/comissão de '+(g?.nome||'garçom')+': '+fmt(t.servicoValor)+')':''));}
+function cancelarComanda(id){
+  const c=comandaPorId(id);
+  if(!confirm('Cancelar a comanda da Mesa '+(c.mesas||[c.mesa]).join('+')+'? Pedidos já enviados à cozinha serão cancelados e os insumos estornados.'))return;
+  DB.pedidos.filter(p=>p.comandaId===c.id&&!['entregue','cancelado'].includes(p.status))
+    .forEach(p=>{estornarInsumos(p);p.status='cancelado';});
+  c.status='cancelada';c.fechadaEm=agora();comandaAberta=null;divisaoSel={};
+  salvar();render();toast('Comanda cancelada e mesa liberada');}
+function imprimirContaMesa(id){
+  const c=comandaPorId(id);const t=totaisComanda(c);const g=garcomPorId(c.garcomId);
+  const divP=dividirPorPessoa(t.total,c.pessoas);
+  document.getElementById('comanda-print').innerHTML=`
+   <h2>SEU BURGUER</h2><div style="text-align:center">Você merece o extraordinário<br>Rua Tuiuti, 2083 — Santa Maria/RS<br>(55) 99170-1028</div><hr>
+   <div><strong>CONTA — MESA ${(c.mesas||[c.mesa]).join(' + ')}</strong><br>${new Date().toLocaleString('pt-BR')}
+   <br>Garçom: ${esc(g?.nome||'—')} · ${c.pessoas} pessoa(s)${c.cliente?'<br>Cliente: '+esc(c.cliente):''}</div><hr>
+   ${c.itens.filter(i=>!i.cancelado).map(i=>`<div>${i.q}x ${esc(prod(i.pid)?.nome||i.pid)} .... ${fmt(i.precoUnit*i.q)}${i.obs?'<br>&nbsp;&nbsp;Obs.: '+esc(i.obs):''}</div>`).join('')}<hr>
+   <div>Subtotal: ${fmt(t.subtotal)}${t.descontoValor?'<br>Desconto: -'+fmt(t.descontoValor):''}
+   ${c.cobrarServico?'<br>Taxa de serviço ('+c.servicoPct+'%): '+fmt(t.servicoValor):''}
+   <br><strong>TOTAL: ${fmt(t.total)}</strong>
+   <br>Por pessoa (${divP.pessoas}): ${fmt(divP.parte)}
+   ${(c.pagamentos||[]).map(x=>'<br>'+esc(x.forma)+': '+fmt(x.valor)).join('')}
+   ${validarPagamentos(t.total,c.pagamentos||[]).restante>0?'<br><strong>FALTA: '+fmt(validarPagamentos(t.total,c.pagamentos||[]).restante)+'</strong>':''}</div><hr>
+   <div style="text-align:center">Obrigado pela preferência!</div>`;
+  document.body.className='print-comanda';window.print();document.body.className='';}
+
+// ---------- tela do garçom (mobile-first) ----------
+function telaGarcom(){
+  const gLog=garcomLogado();
+  const ativos=(DB.garcons||[]).filter(g=>g.ativo);
+  const meuId=gLog?gLog.id:(ehGarcom()?'':(window._garcomSel||ativos[0]?.id||''));
+  const g=garcomPorId(meuId);
+  const minhas=g?comandasAbertas().filter(c=>c.garcomId===g.id):[];
+  const prontos=g?DB.pedidos.filter(p=>p.garcomId===g.id&&p.status==='pronto'):[];
+  const livres=Array.from({length:DB.mesas.total||12},(_,i)=>i+1)
+    .filter(n=>statusDaMesa(n,DB.comandas,DB.mesasReservas)==='livre');
+  app().innerHTML=head('Garçom','Suas mesas, itens prontos para entregar e abertura rápida de comanda')
+  +(!g?`<div class="card"><h3>Quem é você?</h3>
+      <p class="small muted">Perfil Garçom: escolha seu cadastro para ver só as suas mesas. (Demo — PIN real entra com login no backend.)</p>
+      <div class="form-grid"><label>Garçom<select id="garcom-quem">${ativos.map(x=>
+        `<option value="${x.id}">${esc(x.nome)} · ${esc(x.codigo)}</option>`).join('')}</select></label>
+      <label>PIN (demo)<input id="garcom-pin" type="password" inputmode="numeric" placeholder="Ex.: 1111"></label></div>
+      <button class="btn btn-gold" style="margin-top:12px" onclick="vincularGarcom()">Entrar como garçom</button></div>`
+    :`<div class="card garcom-head"><span class="avatar avatar-lg">${iniciaisGarcom(g.nome)}</span>
+        <div><strong>${esc(g.nome)}</strong><div class="small muted">Código ${esc(g.codigo)} · comissão/taxa ${g.comissaoPct}% · ${minhas.length} mesa(s) aberta(s)</div></div>
+        ${!ehGarcom()?`<label style="margin:0 0 0 auto">Ver como<select onchange="window._garcomSel=this.value;render()">
+          ${ativos.map(x=>`<option value="${x.id}" ${x.id===g.id?'selected':''}>${esc(x.nome)}</option>`).join('')}</select></label>`:''}
+      </div>
+      ${prontos.length?`<div class="card aviso-pronto" style="margin-top:14px"><h3>🔔 Pronto para entregar</h3>
+        ${prontos.map(p=>`<div class="linha"><span><strong>Mesa ${p.mesa}</strong> · pedido #${p.id} — ${p.itens.map(i=>i.q+'x '+esc(prod(i.pid).nome)).join(', ')}</span>
+          <button class="btn btn-gold" onclick="entregarNaMesa(${p.id})">Entregar</button></div>`).join('')}</div>`
+        :'<div class="card" style="margin-top:14px"><p class="muted" style="margin:0">Nenhum item pronto aguardando entrega.</p></div>'}
+      <h2>Minhas mesas</h2>
+      ${minhas.length?`<div class="garcom-mesas">${minhas.map(c=>{const t=totaisComanda(c);
+        const pend=c.itens.filter(i=>!i.cancelado&&!i.pedidoId).length;
+        return `<div class="card garcom-mesa">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong style="font-size:18px">Mesa ${(c.mesas||[c.mesa]).join(' + ')}</strong>
+            <span class="badge ${c.status==='aguardando-conta'?'st-pronto':'st-preparando'}">${ROTULO_MESA[c.status==='aguardando-conta'?'aguardando-conta':'ocupada']}</span></div>
+          <p class="small muted">${c.pessoas} pessoa(s) · ${tempoOcupacao(c)} · parcial <strong>${fmt(t.total)}</strong>
+            ${pend?' · '+pend+' item(ns) p/ enviar':''}</p>
+          <p style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-gold" style="flex:1" onclick="comandaAberta='${c.id}';ir('salao')">Abrir comanda</button>
+            <button class="btn" onclick="pedirConta('${c.id}')">${c.status==='aguardando-conta'?'Desfazer conta':'Pedir conta'}</button>
+            <button class="btn" onclick="imprimirContaMesa('${c.id}')">Conta 80mm</button></p>
+        </div>`;}).join('')}</div>`
+        :'<div class="card empty">Nenhuma mesa sua aberta. Abra uma mesa livre abaixo.</div>'}
+      <h2>Mesas livres</h2>
+      <div class="mesas-grid">${livres.length?livres.map(n=>
+        `<button class="mesa mesa-livre" onclick="abrirMesaForm={mesa:${n}};ir('salao')"><strong>Mesa ${n}</strong><small>Livre · abrir comanda</small></button>`).join('')
+        :'<p class="muted">Nenhuma mesa livre agora.</p>'}</div>
+      <div id="comanda-area">${comandaAberta&&comandaPorId(comandaAberta)&&podeVerComanda(comandaPorId(comandaAberta))
+        ?detalheComanda(comandaPorId(comandaAberta)):''}</div>`);
+}
+function vincularGarcom(){
+  const id=document.getElementById('garcom-quem').value;
+  const pin=document.getElementById('garcom-pin').value.trim();
+  const g=garcomPorId(id);
+  if(g&&g.pin&&pin&&pin!==g.pin){toast('PIN incorreto (demo: confira o cadastro do garçom)');return;}
+  const u=usuarioAtual();u.garcomId=id;u.nome=g?g.nome:u.nome;
+  sessionStorage.setItem('sb-user',JSON.stringify(u));
+  document.getElementById('user-nome').textContent=u.nome;
+  render();toast('Olá, '+(g?g.nome:'garçom')+'! Suas mesas estão aqui.');}
+
+// ---------- cadastro e relatório de garçons ----------
+function telaGarcons(){
+  const rel=relatorioGarcons(DB.comandas,DB.garcons,periodoGarcons,Date.now());
+  const periodos=[['hoje','Hoje'],['ontem','Ontem'],['7dias','7 dias'],['30dias','30 dias'],['todos','Todos']];
+  app().innerHTML=head('Garçons','Cadastro, comissão (taxa de serviço) e desempenho por garçom',
+    `<button class="btn btn-gold" onclick="mostrarFormGarcom=!mostrarFormGarcom;render()">${mostrarFormGarcom?'Fechar cadastro':'+ Novo garçom'}</button>
+     <button class="btn" onclick="exportarGarconsCSV()">Exportar relatório CSV</button>`)
+  +(mostrarFormGarcom?`<div class="card" style="margin-bottom:14px"><h3>Novo garçom</h3>
+    <div class="form-grid">
+      <label>Nome<input id="gar-nome" placeholder="Nome do garçom"></label>
+      <label>Código<input id="gar-codigo" placeholder="Ex.: G4"></label>
+      <label>PIN (demo)<input id="gar-pin" inputmode="numeric" placeholder="Ex.: 4444"></label>
+      <label>Comissão / taxa de serviço (%)<input id="gar-comissao" type="number" min="0" max="30" step="0.5" value="${DB.config.taxaServicoPadrao??10}"></label>
+    </div>
+    <button class="btn btn-gold" style="margin-top:12px" onclick="cadastrarGarcom()">Salvar garçom</button></div>`:'')
+  +`<div class="toolbar"><div class="segmentos">${periodos.map(([id,label])=>
+      `<button class="${periodoGarcons===id?'ativo':''}" onclick="periodoGarcons='${id}';render()">${label}</button>`).join('')}</div>
+    <span class="small muted">Relatório das comandas fechadas no período · comissão = taxa de serviço arrecadada nas mesas do garçom</span></div>
+  <div class="table-wrap"><table><thead><tr><th>Garçom</th><th>Código</th><th>Comissão %</th><th>Mesas atendidas</th>
+    <th>Vendas</th><th>Ticket médio</th><th>Taxa/comissão</th><th>Abertas agora</th><th>Status</th><th></th></tr></thead><tbody>
+  ${rel.map(r=>`<tr>
+    <td><span class="avatar avatar-sm">${iniciaisGarcom(r.garcom.nome)}</span> <strong>${esc(r.garcom.nome)}</strong></td>
+    <td>${esc(r.garcom.codigo)}</td>
+    <td><input type="number" min="0" max="30" step="0.5" value="${r.garcom.comissaoPct}" style="width:72px;padding:6px"
+      onchange="editarGarcom('${r.garcom.id}','comissaoPct',this.value)" aria-label="Comissão de ${esc(r.garcom.nome)}"></td>
+    <td>${r.mesas}</td><td>${fmt(r.vendas)}</td><td>${fmt(r.ticket)}</td>
+    <td><strong>${fmt(r.comissao)}</strong></td><td>${r.abertas}</td>
+    <td>${r.garcom.ativo?'<span class="ok">ativo</span>':'<span class="muted">inativo</span>'}</td>
+    <td style="white-space:nowrap"><button class="btn btn-sm" onclick="editarGarcom('${r.garcom.id}','ativo',${!r.garcom.ativo})">${r.garcom.ativo?'Desativar':'Ativar'}</button>
+    <button class="btn btn-sm" onclick="excluirGarcom('${r.garcom.id}')">Excluir</button></td></tr>`).join('')}
+  </tbody></table></div>
+  <div class="card" style="margin-top:16px"><h3>Como funciona</h3>
+    <p class="small muted" style="margin:0">Ao abrir a mesa, o garçom responsável é escolhido e a taxa de serviço (padrão ${DB.config.taxaServicoPadrao??10}%, editável por garçom e por mesa) pode ser cobrada ou não.
+    No fechamento, a taxa vira a comissão do garçom no relatório. Perfil <strong>Garçom</strong> no login vê só as próprias mesas; Caixa e Administrador veem tudo.
+    PIN aqui é só demonstração — login real com senha entra com o backend.</p></div>`;
+}
+function cadastrarGarcom(){
+  const nome=document.getElementById('gar-nome').value.trim();
+  if(!nome){toast('Informe o nome do garçom');return;}
+  const codigo=document.getElementById('gar-codigo').value.trim().toUpperCase()
+    ||('G'+((DB.garcons||[]).length+1));
+  if((DB.garcons||[]).some(g=>g.codigo.toLowerCase()===codigo.toLowerCase())){
+    toast('Já existe garçom com o código '+codigo);return;}
+  DB.garcons.unshift({id:'gar-'+(++seq),nome,codigo,
+    pin:document.getElementById('gar-pin').value.trim(),ativo:true,
+    comissaoPct:Math.max(0,+document.getElementById('gar-comissao').value||0)});
+  mostrarFormGarcom=false;salvar();toast('Garçom cadastrado: '+nome+' ('+codigo+')');render();}
+function editarGarcom(id,campo,valor){const g=garcomPorId(id);if(!g)return;
+  g[campo]=campo==='comissaoPct'?Math.max(0,+valor||0):valor;salvar();render();}
+function excluirGarcom(id){const g=garcomPorId(id);
+  if(comandasAbertas().some(c=>c.garcomId===id)){toast('Garçom tem mesa aberta — feche ou transfira antes de excluir');return;}
+  if(!confirm('Excluir o garçom '+(g?.nome||'')+'? O histórico de comandas fechadas é mantido.'))return;
+  DB.garcons=DB.garcons.filter(x=>x.id!==id);salvar();render();}
+function exportarGarconsCSV(){
+  const n=v=>v.toFixed(2).replace('.',',');
+  const rel=relatorioGarcons(DB.comandas,DB.garcons,periodoGarcons,Date.now());
+  baixarCSV('garcons-seu-burguer.csv',[['Garçom','Código','Comissão %','Período','Mesas atendidas','Pessoas','Vendas','Ticket médio','Taxa de serviço/comissão','Mesas abertas agora'],
+    ...rel.map(r=>[r.garcom.nome,r.garcom.codigo,n(r.garcom.comissaoPct||0),periodoGarcons,r.mesas,r.pessoas,
+      n(r.vendas),n(r.ticket),n(r.comissao),r.abertas])]);}
+
+
+// ---------- QR Code (qrcode-generator 1.4.4, MIT, Kazuhiko Arase) ----------
+// Biblioteca embutida logo abaixo deste comentário no arquivo final.
+/**
+ * Minified by jsDelivr using Terser v5.37.0.
+ * Original file: /npm/qrcode-generator@1.4.4/qrcode.js
+ *
+ * Do NOT use SRI with dynamically generated files! More information: https://www.jsdelivr.com/using-sri-with-dynamic-files
+ */
+var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],f={},c=function(t,r){o=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(i=4*e+17),l(0,0),l(i-7,0),l(0,i-7),s(),h(),d(t,r),e>=7&&v(t),null==a&&(a=p(e,n,u)),w(a,r)},l=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||i<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||i<=r+n||(o[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},h=function(){for(var t=8;t<i-8;t+=1)null==o[t][6]&&(o[t][6]=t%2==0);for(var r=8;r<i-8;r+=1)null==o[6][r]&&(o[6][r]=r%2==0)},s=function(){for(var t=B.getPatternPosition(e),r=0;r<t.length;r+=1)for(var n=0;n<t.length;n+=1){var i=t[r],a=t[n];if(null==o[i][a])for(var u=-2;u<=2;u+=1)for(var f=-2;f<=2;f+=1)o[i+u][a+f]=-2==u||2==u||-2==f||2==f||0==u&&0==f}},v=function(t){for(var r=B.getBCHTypeNumber(e),n=0;n<18;n+=1){var a=!t&&1==(r>>n&1);o[Math.floor(n/3)][n%3+i-8-3]=a}for(n=0;n<18;n+=1){a=!t&&1==(r>>n&1);o[n%3+i-8-3][Math.floor(n/3)]=a}},d=function(t,r){for(var e=n<<3|r,a=B.getBCHTypeInfo(e),u=0;u<15;u+=1){var f=!t&&1==(a>>u&1);u<6?o[u][8]=f:u<8?o[u+1][8]=f:o[i-15+u][8]=f}for(u=0;u<15;u+=1){f=!t&&1==(a>>u&1);u<8?o[8][i-u-1]=f:u<9?o[8][15-u-1+1]=f:o[8][15-u-1]=f}o[i-8][8]=!t},w=function(t,r){for(var e=-1,n=i-1,a=7,u=0,f=B.getMaskFunction(r),c=i-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var g=0;g<2;g+=1)if(null==o[n][c-g]){var l=!1;u<t.length&&(l=1==(t[u]>>>a&1)),f(n,c-g)&&(l=!l),o[n][c-g]=l,-1==(a-=1)&&(u+=1,a=7)}if((n+=e)<0||i<=n){n-=e,e=-e;break}}},p=function(t,r,e){for(var n=A.getRSBlocks(t,r),o=b(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw"code length overflow. ("+o.getLengthInBits()+">"+8*u+")";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=k(i[u],l.getLength()-1).mod(l);for(a[u]=new Array(l.getLength()-1),g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=s>=0?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};f.addData=function(t,r){var e=null;switch(r=r||"Byte"){case"Numeric":e=M(t);break;case"Alphanumeric":e=x(t);break;case"Byte":e=m(t);break;case"Kanji":e=L(t);break;default:throw"mode:"+r}u.push(e),a=null},f.isDark=function(t,r){if(t<0||i<=t||r<0||i<=r)throw t+","+r;return o[t][r]},f.getModuleCount=function(){return i},f.make=function(){if(e<1){for(var t=1;t<40;t++){for(var r=A.getRSBlocks(t,n),o=b(),i=0;i<u.length;i++){var a=u[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var g=0;for(i=0;i<r.length;i++)g+=r[i].dataCount;if(o.getLengthInBits()<=8*g)break}e=t}c(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){c(!0,e);var n=B.getLostPoint(f);(0==e||t>n)&&(t=n,r=e)}return r}())},f.createTableTag=function(t,r){t=t||2;var e="";e+='<table style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: "+(r=void 0===r?4*t:r)+"px;",e+='">',e+="<tbody>";for(var n=0;n<f.getModuleCount();n+=1){e+="<tr>";for(var o=0;o<f.getModuleCount();o+=1)e+='<td style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: 0px;",e+=" width: "+t+"px;",e+=" height: "+t+"px;",e+=" background-color: ",e+=f.isDark(n,o)?"#000000":"#ffffff",e+=";",e+='"/>';e+="</tr>"}return e+="</tbody>",e+="</table>"},f.createSvgTag=function(t,r,e,n){var o={};"object"==typeof arguments[0]&&(t=(o=arguments[0]).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e="string"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||"qrcode-description":null,(n="string"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||"qrcode-title":null;var i,a,u,c,g=f.getModuleCount()*t+2*r,l="";for(c="l"+t+",0 0,"+t+" -"+t+",0 0,-"+t+"z ",l+='<svg version="1.1" xmlns="http://www.w3.org/2000/svg"',l+=o.scalable?"":' width="'+g+'px" height="'+g+'px"',l+=' viewBox="0 0 '+g+" "+g+'" ',l+=' preserveAspectRatio="xMinYMin meet"',l+=n.text||e.text?' role="img" aria-labelledby="'+y([n.id,e.id].join(" ").trim())+'"':"",l+=">",l+=n.text?'<title id="'+y(n.id)+'">'+y(n.text)+"</title>":"",l+=e.text?'<description id="'+y(e.id)+'">'+y(e.text)+"</description>":"",l+='<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>',l+='<path d="',a=0;a<f.getModuleCount();a+=1)for(u=a*t+r,i=0;i<f.getModuleCount();i+=1)f.isDark(a,i)&&(l+="M"+(i*t+r)+","+u+c);return l+='" stroke="transparent" fill="black"/>',l+="</svg>"},f.createDataURL=function(t,r){t=t||2,r=void 0===r?4*t:r;var e=f.getModuleCount()*t+2*r,n=r,o=e-r;return I(e,e,(function(r,e){if(n<=r&&r<o&&n<=e&&e<o){var i=Math.floor((r-n)/t),a=Math.floor((e-n)/t);return f.isDark(a,i)?0:1}return 1}))},f.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=f.getModuleCount()*t+2*r,o="";return o+="<img",o+=' src="',o+=f.createDataURL(t,r),o+='"',o+=' width="',o+=n,o+='"',o+=' height="',o+=n,o+='"',e&&(o+=' alt="',o+=y(e),o+='"'),o+="/>"};var y=function(t){for(var r="",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case"<":r+="&lt;";break;case">":r+="&gt;";break;case"&":r+="&amp;";break;case'"':r+="&quot;";break;default:r+=n}}return r};return f.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*f.getModuleCount()+2*t,u=t,c=a-t,g={"██":"█","█ ":"▀"," █":"▄","  ":" "},l={"██":"▀","█ ":"▀"," █":" ","  ":" "},h="";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i="█",u<=e&&e<c&&u<=r&&r<c&&f.isDark(n,Math.floor((e-u)/1))&&(i=" "),u<=e&&e<c&&u<=r+1&&r+1<c&&f.isDark(o,Math.floor((e-u)/1))?i+=" ":i+="█",h+=t<1&&r+1>=c?l[i]:g[i];h+="\n"}return a%2&&t>0?h.substring(0,h.length-a-1)+Array(a+1).join("▀"):h.substring(0,h.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=f.getModuleCount()*t+2*r,u=r,c=a-r,g=Array(t+1).join("██"),l=Array(t+1).join("  "),h="",s="";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),s="",n=0;n<a;n+=1)i=1,u<=n&&n<c&&u<=e&&e<c&&f.isDark(o,Math.floor((n-u)/t))&&(i=0),s+=i?g:l;for(o=0;o<t;o+=1)h+=s+"\n"}return h.substring(0,h.length-1)},f.renderTo2dContext=function(t,r){r=r||2;for(var e=f.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=f.isDark(n,o)?"black":"white",t.fillRect(n*r,o*r,r,r)},f};t.stringToBytes=(t.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,t.createStringToBytes=function(t,r){var e=function(){for(var e=S(t),n=function(){var t=e.read();if(-1==t)throw"eof";return t},o=0,i={};;){var a=e.read();if(-1==a)break;var u=n(),f=n()<<8|n();i[String.fromCharCode(a<<8|u)]=f,o+=1}if(o!=r)throw o+" != "+r;return i}(),n="?".charCodeAt(0);return function(t){for(var r=[],o=0;o<t.length;o+=1){var i=t.charCodeAt(o);if(i<128)r.push(i);else{var a=e[t.charAt(o)];"number"==typeof a?(255&a)==a?r.push(a):(r.push(a>>>8),r.push(255&a)):r.push(n)}}return r}};var r,e,n,o,i,a=1,u=2,f=4,c=8,g={L:1,M:0,Q:3,H:2},l=0,h=1,s=2,v=3,d=4,w=5,p=6,y=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],e=1335,n=7973,i=function(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r},(o={}).getBCHTypeInfo=function(t){for(var r=t<<10;i(r)-i(e)>=0;)r^=e<<i(r)-i(e);return 21522^(t<<10|r)},o.getBCHTypeNumber=function(t){for(var r=t<<12;i(r)-i(n)>=0;)r^=n<<i(r)-i(n);return t<<12|r},o.getPatternPosition=function(t){return r[t-1]},o.getMaskFunction=function(t){switch(t){case l:return function(t,r){return(t+r)%2==0};case h:return function(t,r){return t%2==0};case s:return function(t,r){return r%3==0};case v:return function(t,r){return(t+r)%3==0};case d:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case w:return function(t,r){return t*r%2+t*r%3==0};case p:return function(t,r){return(t*r%2+t*r%3)%2==0};case y:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw"bad maskPattern:"+t}},o.getErrorCorrectPolynomial=function(t){for(var r=k([1],0),e=0;e<t;e+=1)r=r.multiply(k([1,C.gexp(e)],0));return r},o.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case f:case c:return 8;default:throw"mode:"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case f:return 16;case c:return 10;default:throw"mode:"+t}else{if(!(r<41))throw"type:"+r;switch(t){case a:return 14;case u:return 13;case f:return 16;case c:return 12;default:throw"mode:"+t}}},o.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);i>5&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},o),C=function(){for(var t=new Array(256),r=new Array(256),e=0;e<8;e+=1)t[e]=1<<e;for(e=8;e<256;e+=1)t[e]=t[e-4]^t[e-5]^t[e-6]^t[e-8];for(e=0;e<255;e+=1)r[t[e]]=e;var n={glog:function(t){if(t<1)throw"glog("+t+")";return r[t]},gexp:function(r){for(;r<0;)r+=255;for(;r>=256;)r-=255;return t[r]}};return n}();function k(t,r){if(void 0===t.length)throw t.length+"/"+r;var e=function(){for(var e=0;e<t.length&&0==t[e];)e+=1;for(var n=new Array(t.length-e+r),o=0;o<t.length-e;o+=1)n[o]=t[o+e];return n}(),n={getAt:function(t){return e[t]},getLength:function(){return e.length},multiply:function(t){for(var r=new Array(n.getLength()+t.getLength()-1),e=0;e<n.getLength();e+=1)for(var o=0;o<t.getLength();o+=1)r[e+o]^=C.gexp(C.glog(n.getAt(e))+C.glog(t.getAt(o)));return k(r,0)},mod:function(t){if(n.getLength()-t.getLength()<0)return n;for(var r=C.glog(n.getAt(0))-C.glog(t.getAt(0)),e=new Array(n.getLength()),o=0;o<n.getLength();o+=1)e[o]=n.getAt(o);for(o=0;o<t.getLength();o+=1)e[o]^=C.gexp(C.glog(t.getAt(o))+r);return k(e,0).mod(t)}};return n}var A=function(){var t=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],r=function(t,r){var e={};return e.totalCount=t,e.dataCount=r,e},e={};return e.getRSBlocks=function(e,n){var o=function(r,e){switch(e){case g.L:return t[4*(r-1)+0];case g.M:return t[4*(r-1)+1];case g.Q:return t[4*(r-1)+2];case g.H:return t[4*(r-1)+3];default:return}}(e,n);if(void 0===o)throw"bad rs block @ typeNumber:"+e+"/errorCorrectionLevel:"+n;for(var i=o.length/3,a=[],u=0;u<i;u+=1)for(var f=o[3*u+0],c=o[3*u+1],l=o[3*u+2],h=0;h<f;h+=1)a.push(r(c,l));return a},e}(),b=function(){var t=[],r=0,e={getBuffer:function(){return t},getAt:function(r){var e=Math.floor(r/8);return 1==(t[e]>>>7-r%8&1)},put:function(t,r){for(var n=0;n<r;n+=1)e.putBit(1==(t>>>r-n-1&1))},getLengthInBits:function(){return r},putBit:function(e){var n=Math.floor(r/8);t.length<=n&&t.push(0),e&&(t[n]|=128>>>r%8),r+=1}};return e},M=function(t){var r=a,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+2<r.length;)t.put(o(r.substring(n,n+3)),10),n+=3;n<r.length&&(r.length-n==1?t.put(o(r.substring(n,n+1)),4):r.length-n==2&&t.put(o(r.substring(n,n+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);throw"illegal char :"+t};return n},x=function(t){var r=u,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+1<r.length;)t.put(45*o(r.charAt(n))+o(r.charAt(n+1)),11),n+=2;n<r.length&&t.put(o(r.charAt(n)),6)}},o=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);if("A"<=t&&t<="Z")return t.charCodeAt(0)-"A".charCodeAt(0)+10;switch(t){case" ":return 36;case"$":return 37;case"%":return 38;case"*":return 39;case"+":return 40;case"-":return 41;case".":return 42;case"/":return 43;case":":return 44;default:throw"illegal char :"+t}};return n},m=function(r){var e=f,n=t.stringToBytes(r),o={getMode:function(){return e},getLength:function(t){return n.length},write:function(t){for(var r=0;r<n.length;r+=1)t.put(n[r],8)}};return o},L=function(r){var e=c,n=t.stringToBytesFuncs.SJIS;if(!n)throw"sjis not supported.";!function(){var t=n("友");if(2!=t.length||38726!=(t[0]<<8|t[1]))throw"sjis not supported."}();var o=n(r),i={getMode:function(){return e},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw"illegal char at "+(e+1)+"/"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw"illegal char at "+(e+1)}};return i},D=function(){var t=[],r={writeByte:function(r){t.push(255&r)},writeShort:function(t){r.writeByte(t),r.writeByte(t>>>8)},writeBytes:function(t,e,n){e=e||0,n=n||t.length;for(var o=0;o<n;o+=1)r.writeByte(t[o+e])},writeString:function(t){for(var e=0;e<t.length;e+=1)r.writeByte(t.charCodeAt(e))},toByteArray:function(){return t},toString:function(){var r="";r+="[";for(var e=0;e<t.length;e+=1)e>0&&(r+=","),r+=t[e];return r+="]"}};return r},S=function(t){var r=t,e=0,n=0,o=0,i={read:function(){for(;o<8;){if(e>=r.length){if(0==o)return-1;throw"unexpected end of file./"+o}var t=r.charAt(e);if(e+=1,"="==t)return o=0,-1;t.match(/^\s$/)||(n=n<<6|a(t.charCodeAt(0)),o+=6)}var i=n>>>o-8&255;return o-=8,i}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw"c:"+t};return i},I=function(t,r,e){for(var n=function(t,r){var e=t,n=r,o=new Array(t*r),i={setPixel:function(t,r,n){o[r*e+t]=n},write:function(t){t.writeString("GIF87a"),t.writeShort(e),t.writeShort(n),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(","),t.writeShort(0),t.writeShort(0),t.writeShort(e),t.writeShort(n),t.writeByte(0);var r=a(2);t.writeByte(2);for(var o=0;r.length-o>255;)t.writeByte(255),t.writeBytes(r,o,255),o+=255;t.writeByte(r.length-o),t.writeBytes(r,o,r.length-o),t.writeByte(0),t.writeString(";")}},a=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,i=u(),a=0;a<r;a+=1)i.add(String.fromCharCode(a));i.add(String.fromCharCode(r)),i.add(String.fromCharCode(e));var f,c,g,l=D(),h=(f=l,c=0,g=0,{write:function(t,r){if(t>>>r!=0)throw"length over";for(;c+r>=8;)f.writeByte(255&(t<<c|g)),r-=8-c,t>>>=8-c,g=0,c=0;g|=t<<c,c+=r},flush:function(){c>0&&f.writeByte(g)}});h.write(r,n);var s=0,v=String.fromCharCode(o[s]);for(s+=1;s<o.length;){var d=String.fromCharCode(o[s]);s+=1,i.contains(v+d)?v+=d:(h.write(i.indexOf(v),n),i.size()<4095&&(i.size()==1<<n&&(n+=1),i.add(v+d)),v=d)}return h.write(i.indexOf(v),n),h.write(e,n),h.flush(),l.toByteArray()},u=function(){var t={},r=0,e={add:function(n){if(e.contains(n))throw"dup key:"+n;t[n]=r,r+=1},size:function(){return r},indexOf:function(r){return t[r]},contains:function(r){return void 0!==t[r]}};return e};return i}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=D();n.write(a);for(var u=function(){var t=0,r=0,e=0,n="",o={},i=function(t){n+=String.fromCharCode(a(63&t))},a=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw"n:"+t};return o.writeByte=function(n){for(t=t<<8|255&n,r+=8,e+=1;r>=6;)i(t>>>r-6),r-=6},o.flush=function(){if(r>0&&(i(t<<6-r),t=0,r=0),e%3!=0)for(var o=3-e%3,a=0;a<o;a+=1)n+="="},o.toString=function(){return n},o}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),"data:image/gif;base64,"+u};return t}();qrcode.stringToBytesFuncs["UTF-8"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||n>=57344?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)},function(t){"function"==typeof define&&define.amd?define([],t):"object"==typeof exports&&(module.exports=t())}((function(){return qrcode}));
+//# sourceMappingURL=/sm/26b4b0d0b1e283d6b3ec9857ac597d7a60c76ac17be1ef4c965f03086de426bb.map
+// qrSVG(texto): devolve SVG escaneável do texto/link.
+function qrSVG(texto,cell=4){
+  try{const qr=qrcode(0,'M');qr.addData(String(texto));qr.make();
+    const n=qr.getModuleCount(),m=2,size=(n+m*2)*cell;let d='';
+    for(let r=0;r<n;r++){let c=0;while(c<n){if(!qr.isDark(r,c)){c++;continue;}
+      let len=1;while(c+len<n&&qr.isDark(r,c+len))len++;
+      d+='M'+((c+m)*cell)+' '+((r+m)*cell)+'h'+(len*cell)+'v'+cell+'h-'+(len*cell)+'z';c+=len;}}
+    return '<svg viewBox="0 0 '+size+' '+size+'" width="100%" height="100%" role="img" aria-label="QR Code"><rect width="'+size+'" height="'+size+'" fill="#fff"/><path fill="#06231a" d="'+d+'"/></svg>';
+  }catch(e){return '<div class="qr-fallback">'+esc(texto)+'</div>';}}
+
+// ---------- cardápio digital na mesa (QR) ----------
+// === lógica pura: código da mesa (testada em Node) ===
+function gerarCodigoMesa(n,semente){
+  const base='SB'+n+'-'+String(semente);
+  let h=0;for(let i=0;i<base.length;i++)h=((h<<5)-h+base.charCodeAt(i))|0;
+  return Math.abs(h).toString(36).toUpperCase().padStart(4,'0').slice(-4);}
+function codigoMesaValido(n,codigo,codigos){
+  const atual=codigos&&codigos[n]&&codigos[n].codigo;
+  return !!atual&&String(codigo||'').toUpperCase()===atual;}
+// === fim lógica pura QR mesa ===
+function codigoDaMesa(n){
+  DB.mesaQR.codigos=DB.mesaQR.codigos||{};
+  if(!DB.mesaQR.codigos[n]){DB.mesaQR.codigos[n]={codigo:gerarCodigoMesa(n,Date.now()+'-'+(++seq)),geradoEm:agora()};salvar();}
+  return DB.mesaQR.codigos[n].codigo;}
+function rotacionarCodigoMesa(n){
+  DB.mesaQR.codigos[n]={codigo:gerarCodigoMesa(n,Date.now()+'-'+(++seq)+'-r'),geradoEm:agora()};
+  salvar();render();toast('Código da Mesa '+n+' trocado — reimprima o QR dela (o antigo não vale mais)');}
+function linkMesaQR(n){
+  return location.href.split('#')[0]+'#mesa='+n+'&cod='+codigoDaMesa(n);}
+function painelQRMesasHTML(){
+  const total=DB.mesas.total||12;
+  return `<div class="card" style="margin-top:16px"><h3>Cardápio digital na mesa (QR Code)</h3>
+    <p class="small muted">Cliente escaneia o QR da mesa, pede pelo celular e o item cai na comanda da mesa,
+    indo para a cozinha/KDS e para o Gestor como <strong>Mesa N · QR</strong>. O código de cada mesa é rotativo:
+    ao trocar, o QR antigo para de funcionar (reimprima). Na demonstração o link abre este próprio app em modo mesa.</p>
+    <div class="switch-row"><div><strong>QR nas mesas ativo</strong><div class="small muted">Desliga o pedido por QR em todas as mesas</div></div>
+      <label class="switch"><input type="checkbox" ${DB.mesaQR.ativo?'checked':''}
+        onchange="DB.mesaQR.ativo=this.checked;salvar();toast('QR nas mesas '+(this.checked?'ativado':'desativado'));render()"><span></span></label></div>
+    <p style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+      <button class="btn btn-gold" onclick="imprimirQRMesas()">Imprimir QR de todas as mesas</button>
+      <button class="btn" onclick="rotacionarTodosCodigos()">Trocar códigos de todas</button></p>
+    <div class="qr-mesas-grid">${Array.from({length:total},(_,i)=>i+1).map(n=>{
+      const off=!!DB.mesaQR.desativadas[n];
+      return `<div class="qr-mesa-card ${off?'qr-off':''}">
+        <strong>Mesa ${n}</strong>
+        <div class="qr-box">${qrSVG(linkMesaQR(n),3)}</div>
+        <small class="muted">código ${codigoDaMesa(n)}${off?' · desativada':''}</small>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:6px">
+          <button class="btn btn-sm" onclick="abrirModoMesa(${n},'${codigoDaMesa(n)}')">Abrir como cliente</button>
+          <button class="btn btn-sm" onclick="rotacionarCodigoMesa(${n})">Trocar código</button>
+          <button class="btn btn-sm" onclick="alternarQRMesa(${n})">${off?'Ativar':'Desativar'}</button>
+        </div></div>`;}).join('')}</div></div>`;}
+function alternarQRMesa(n){DB.mesaQR.desativadas[n]=!DB.mesaQR.desativadas[n];
+  if(!DB.mesaQR.desativadas[n])delete DB.mesaQR.desativadas[n];
+  salvar();render();toast('QR da Mesa '+n+(DB.mesaQR.desativadas[n]?' desativado':' ativado'));}
+function rotacionarTodosCodigos(){
+  if(!confirm('Trocar o código de TODAS as mesas? Os QR já impressos param de funcionar e precisam ser reimpressos.'))return;
+  const total=DB.mesas.total||12;
+  for(let n=1;n<=total;n++)DB.mesaQR.codigos[n]={codigo:gerarCodigoMesa(n,Date.now()+'-'+(++seq)+'-'+n),geradoEm:agora()};
+  salvar();render();toast('Códigos trocados — imprima a folha nova de QR');}
+function imprimirQRMesas(){
+  const total=DB.mesas.total||12;
+  document.getElementById('comanda-print').innerHTML=
+    '<h2>SEU BURGUER</h2><div style="text-align:center">Você merece o extraordinário<br>Escaneie o QR da sua mesa e peça pelo celular</div>'
+    +Array.from({length:total},(_,i)=>i+1).filter(n=>!DB.mesaQR.desativadas[n]).map(n=>
+      `<div style="text-align:center;page-break-inside:avoid;margin:18px 0"><strong style="font-size:20px">MESA ${n}</strong>
+       <div style="width:180px;height:180px;margin:8px auto">${qrSVG(linkMesaQR(n),5)}</div>
+       <div>Cardápio digital da mesa · código ${codigoDaMesa(n)}</div></div>`).join('');
+  document.body.className='print-comanda';window.print();document.body.className='';}
+function atenderChamado(comandaId){const c=comandaPorId(comandaId);
+  if(c){c.chamadoEm=null;salvar();render();toast('Chamado da Mesa '+(c.mesas||[c.mesa]).join('+')+' atendido');}}
+
+// modo cliente da mesa (overlay mobile)
+let modoMesa=null; // {mesa,etapa:'cardapio'|'acompanhar',carrinho:{},cat,itemSel}
+function abrirMesaPorHash(){
+  const m=location.hash.match(/mesa=(\d+).*cod=([A-Za-z0-9]+)/);
+  if(!m)return false;
+  abrirModoMesa(+m[1],m[2]);return true;}
+function abrirModoMesa(n,codigo){
+  if(!DB.mesaQR.ativo){alert('O cardápio por QR está desativado no momento. Chame um garçom, por favor.');return;}
+  if(DB.mesaQR.desativadas[n]){alert('O QR da Mesa '+n+' está desativado. Chame um garçom, por favor.');return;}
+  if(!codigoMesaValido(n,codigo,DB.mesaQR.codigos)){
+    alert('Este QR não é mais válido (código trocado). Escaneie o QR atual da mesa ou chame um garçom.');return;}
+  modoMesa={mesa:n,etapa:'cardapio',carrinho:{},cat:'Hambúrgueres',itemSel:null,obs:''};
+  garantirComandaMesaQR(n);renderModoMesa();}
+function garantirComandaMesaQR(n){
+  let c=comandaDaMesa(DB.comandas,n);
+  if(c)return c;
+  const ativos=(DB.garcons||[]).filter(g=>g.ativo);
+  const garcom=ativos.sort((a,b)=>comandasAbertas().filter(x=>x.garcomId===a.id).length
+    -comandasAbertas().filter(x=>x.garcomId===b.id).length)[0]||null;
+  c={id:'comanda-'+(++seq),mesa:n,mesas:[n],garcomId:garcom?garcom.id:null,pessoas:2,cliente:'',
+    abertaEm:agora(),fechadaEm:null,status:'aberta',itens:[],rodadaAtual:1,origem:'QR',
+    cobrarServico:true,servicoPct:garcom?garcom.comissaoPct:(DB.config.taxaServicoPadrao??10),
+    desconto:null,pagamentos:[]};
+  DB.comandas.unshift(c);delete DB.mesasReservas[n];salvar();return c;}
+function fecharModoMesa(){modoMesa=null;document.getElementById('overlay-cliente')?.remove();
+  if(location.hash.includes('mesa='))history.replaceState(null,'',location.href.split('#')[0]);render();}
+function overlayCliente(html){
+  let el=document.getElementById('overlay-cliente');
+  if(!el){el=document.createElement('div');el.id='overlay-cliente';document.body.appendChild(el);}
+  el.innerHTML=html;el.scrollTop=0;}
+function renderModoMesa(){
+  if(!modoMesa)return;
+  const n=modoMesa.mesa,c=garantirComandaMesaQR(n),t=totaisComanda(c);
+  const g=garcomPorId(c.garcomId);
+  const cats=[...new Set(CARDAPIO.map(p=>p.cat))];
+  const cartItens=Object.entries(modoMesa.carrinho).filter(([,v])=>v.q>0);
+  const cartTotal=cartItens.reduce((s,[pid,v])=>s+precoCanal(prod(pid),'Balcão')*v.q,0);
+  overlayCliente(`<div class="cliente-wrap">
+    <header class="cliente-head"><div><strong>Seu Burguer</strong><small>Você merece o extraordinário</small></div>
+      <span class="cliente-mesa">Mesa ${n} · QR</span>
+      <button class="icon-btn" onclick="fecharModoMesa()" aria-label="Sair">×</button></header>
+    <div class="cliente-tabs">
+      <button class="${modoMesa.etapa==='cardapio'?'ativo':''}" onclick="modoMesa.etapa='cardapio';renderModoMesa()">Cardápio</button>
+      <button class="${modoMesa.etapa==='acompanhar'?'ativo':''}" onclick="modoMesa.etapa='acompanhar';renderModoMesa()">Minha comanda · ${fmt(t.total)}</button>
+    </div>
+    ${modoMesa.etapa==='cardapio'?`
+      <div class="cliente-cats">${cats.map(cat=>`<button class="chip ${modoMesa.cat===cat?'ativo':''}"
+        onclick="modoMesa.cat='${cat}';renderModoMesa()">${cat}</button>`).join('')}</div>
+      <div class="cliente-itens">${CARDAPIO.filter(p=>p.cat===modoMesa.cat).map(p=>`
+        <div class="cliente-item"><div><strong>${esc(p.nome)}</strong><p>${esc(p.desc)}</p>
+          <span class="preco">${fmt(precoCanal(p,'Balcão'))}</span></div>
+          ${modoMesa.carrinho[p.id]?.q?`<span class="qty qty-lg">
+            <button onclick="mesaAdd('${p.id}',-1)">−</button>${modoMesa.carrinho[p.id].q}
+            <button onclick="mesaAdd('${p.id}',1)">+</button></span>`
+            :`<button class="btn btn-gold" onclick="mesaAdd('${p.id}',1)">Adicionar</button>`}
+        </div>`).join('')}</div>
+      <label>Observação do pedido<input id="mesa-obs" placeholder="Ex.: sem cebola, ponto da carne…"
+        value="${esc(modoMesa.obs||'')}" onchange="modoMesa.obs=this.value"></label>
+      <button class="btn btn-gold btn-block btn-lg" ${cartItens.length?'':'disabled'} onclick="mesaEnviarPedido()">
+        Enviar para a cozinha · ${fmt(cartTotal)}</button>`
+    :`
+      <div class="card"><h3>Comanda da Mesa ${n}</h3>
+        <p class="small muted">Garçom: ${esc(g?.nome||'equipe do salão')} · aberta há ${tempoOcupacao(c)}</p>
+        ${c.itens.filter(i=>!i.cancelado).map(i=>`<div class="linha"><span>${i.q}x ${esc(prod(i.pid)?.nome||i.pid)}
+          <span class="muted small">${statusItemComanda(i)}${i.pago?' · pago':''}</span>
+          ${i.obs?'<div class="small muted">Obs.: '+esc(i.obs)+'</div>':''}</span>
+          <span>${fmt(i.precoUnit*i.q)}</span></div>`).join('')||'<p class="muted">Nenhum item ainda.</p>'}
+        <div class="linha"><span>Subtotal</span><span>${fmt(t.subtotal)}</span></div>
+        ${c.cobrarServico?`<div class="linha"><span>Taxa de serviço (${c.servicoPct}%)</span><span>${fmt(t.servicoValor)}</span></div>`:''}
+        <div class="linha"><strong>Total</strong><strong>${fmt(t.total)}</strong></div>
+        ${(c.pagamentos||[]).map(x=>`<div class="linha"><span class="ok">Pago · ${esc(x.forma)}</span><span class="ok">${fmt(x.valor)}</span></div>`).join('')}
+        ${validarPagamentos(t.total,c.pagamentos||[]).restante>0
+          ?`<div class="linha"><span>Falta</span><strong>${fmt(validarPagamentos(t.total,c.pagamentos||[]).restante)}</strong></div>`:''}
+      </div>
+      <div class="cliente-acoes">
+        <button class="btn btn-lg" onclick="mesaChamarGarcom()">🔔 Chamar garçom</button>
+        <button class="btn btn-lg" onclick="mesaPedirConta()">Pedir a conta</button>
+      </div>
+      <div class="card"><h3>Pagar agora pelo celular</h3>
+        <p class="small muted">Demonstração: Pix e cartão aqui são simulados — pagamento real exige gateway integrado.
+        Você também pode pagar depois, na saída, no caixa.</p>
+        <div class="cliente-acoes">
+          <button class="btn btn-gold btn-lg" onclick="mesaPagarAgora('Pix')">Pagar com Pix</button>
+          <button class="btn btn-lg" onclick="mesaPagarAgora('Cartão crédito')">Pagar com cartão</button>
+        </div>
+        <div id="mesa-pix"></div>
+      </div>`}
+    <p class="small muted" style="text-align:center">Rua Tuiuti, 2083 · 11h às 23h · (55) 99170-1028</p>
+  </div>`);}
+function mesaAdd(pid,d){const atual=modoMesa.carrinho[pid]?.q||0;
+  modoMesa.carrinho[pid]={q:Math.max(0,atual+d)};renderModoMesa();}
+function mesaEnviarPedido(){
+  const n=modoMesa.mesa,c=garantirComandaMesaQR(n);
+  const obs=(document.getElementById('mesa-obs')?.value||modoMesa.obs||'').trim();
+  Object.entries(modoMesa.carrinho).filter(([,v])=>v.q>0).forEach(([pid,v])=>{
+    c.itens.push({uid:'item-'+(++seq),pid,q:v.q,precoUnit:precoCanal(prod(pid),'Balcão'),
+      obs,rodada:c.rodadaAtual,pedidoId:null,criadoEm:agora(),origem:'QR'});});
+  modoMesa.carrinho={};modoMesa.obs='';
+  salvar();
+  enviarRodada(c.id);
+  const pedido=DB.pedidos.find(p=>p.comandaId===c.id);
+  if(pedido){pedido.canal='Mesa QR';pedido.cliente='Mesa '+n+' · QR';salvar();}
+  modoMesa.etapa='acompanhar';renderModoMesa();
+  alert('Pedido enviado para a cozinha! Acompanhe aqui na sua comanda.');}
+function mesaChamarGarcom(){const c=garantirComandaMesaQR(modoMesa.mesa);
+  c.chamadoEm=agora();salvar();alert('Garçom chamado! Já vem alguém na Mesa '+modoMesa.mesa+'.');}
+function mesaPedirConta(){const c=garantirComandaMesaQR(modoMesa.mesa);
+  c.status='aguardando-conta';c.chamadoEm=agora();salvar();renderModoMesa();
+  alert('Conta pedida! O garçom já traz a conta da Mesa '+modoMesa.mesa+'.');}
+function mesaPagarAgora(forma){
+  const c=garantirComandaMesaQR(modoMesa.mesa);const t=totaisComanda(c);
+  const restante=validarPagamentos(t.total,c.pagamentos||[]).restante;
+  if(restante<=0){alert('Sua comanda já está paga. Obrigado!');return;}
+  if(forma==='Pix'){
+    document.getElementById('mesa-pix').innerHTML=
+      `<div style="text-align:center;margin-top:12px"><div class="qr-box qr-grande">${qrSVG('PIX DEMO Seu Burguer Mesa '+modoMesa.mesa+' '+fmt(restante),5)}</div>
+       <p class="small muted">QR ilustrativo da demonstração — ${fmt(restante)}</p>
+       <button class="btn btn-gold btn-lg" onclick="mesaConfirmarPagamento('Pix')">Já paguei (simular)</button></div>`;
+    return;}
+  mesaConfirmarPagamento(forma);}
+function mesaConfirmarPagamento(forma){
+  const c=garantirComandaMesaQR(modoMesa.mesa);const t=totaisComanda(c);
+  const restante=validarPagamentos(t.total,c.pagamentos||[]).restante;
+  registrarPagamentoComanda(c,{forma,valor:restante,obs:'Pago pelo celular (QR)'});
+  c.itens.forEach(i=>{if(!i.cancelado)i.pago=true;});
+  salvar();
+  const pendentes=c.itens.some(i=>!i.cancelado&&!i.pedidoId);
+  if(!pendentes&&validarPagamentos(t.total,c.pagamentos).ok){
+    fecharComanda(c.id);
+    overlayCliente(`<div class="cliente-wrap" style="text-align:center;padding-top:60px">
+      <h1>Obrigado! 🎩</h1><p>Conta da Mesa ${modoMesa.mesa} paga (${fmt(t.total)}).</p>
+      <p class="muted">Você merece o extraordinário.</p>
+      <button class="btn btn-gold btn-lg" onclick="fecharModoMesa()">Fechar</button></div>`);
+    return;}
+  renderModoMesa();alert('Pagamento registrado: '+fmt(restante)+' no '+forma+'. Obrigado!');}
+
+// ---------- modo totem de autoatendimento ----------
+let totem=null,totemTimer=null;
+function entrarTotem(){
+  if(DB.totem&&!DB.totem.ativo){alert('O totem está desativado nas Configurações.');return;}
+  totem={etapa:'inicio',tipo:null,carrinho:{},cat:'Hambúrgueres',itemSel:null,
+    adicionais:{},obsItem:'',nome:'',telefone:'',pagamento:null,senha:null,pedidoId:null};
+  renderTotem();reiniciarInatividadeTotem();}
+function sairTotem(){
+  const pin=prompt('PIN do admin para sair do modo totem:');
+  if(pin===null)return;
+  if(pin!==String(DB.totem.pinAdmin||'1234')){alert('PIN incorreto.');return;}
+  totem=null;clearTimeout(totemTimer);
+  document.getElementById('overlay-cliente')?.remove();render();}
+function reiniciarInatividadeTotem(){
+  clearTimeout(totemTimer);
+  if(!totem||totem.etapa==='inicio')return;
+  totemTimer=setTimeout(()=>{if(totem){entrarTotem();}},
+    Math.max(15,DB.totem.inatividadeSeg||60)*1000);}
+function totemItens(){
+  const itens=[];
+  Object.entries(totem.carrinho).forEach(([pidLinha,linha])=>{linha={pid:pidLinha,...linha};
+    itens.push({pid:linha.pid,q:linha.q,obs:linha.obs||''});
+    (linha.adicionais||[]).forEach(pid=>itens.push({pid,q:linha.q,obs:'Adicional de '+prod(linha.pid).nome}));});
+  return itens;}
+function totemTotal(){return arred(totemItens().reduce((s,i)=>s+precoCanal(prod(i.pid),'Balcão')*i.q,0));}
+function renderTotem(){
+  if(!totem)return;
+  reiniciarInatividadeTotem();
+  const cats=[...new Set(CARDAPIO.map(p=>p.cat))].filter(c=>c!=='Adicionais');
+  const total=totemTotal();
+  const qtd=Object.values(totem.carrinho).reduce((s,l)=>s+l.q,0);
+  let corpo='';
+  if(totem.etapa==='inicio'){
+    corpo=`<div class="totem-inicio" onclick="totem.etapa='local';renderTotem()">
+      <div class="totem-logo">🎩🍔</div><h1>Seu Burguer</h1>
+      <p class="totem-slogan">Você merece o extraordinário</p>
+      <div class="totem-toque">👆 Toque para pedir</div>
+      <p class="small" style="opacity:.8">${esc(DB.totem.nome||'Totem')} · Rua Tuiuti, 2083 · 11h às 23h</p></div>`;
+  }else if(totem.etapa==='local'){
+    corpo=`<h1 class="totem-titulo">Como você quer?</h1>
+      <div class="totem-opcoes">
+        <button class="totem-opcao" onclick="totem.tipo='local';totem.etapa='cardapio';renderTotem()">🍽️<strong>Comer no local</strong><small>Retire no balcão quando chamarmos sua senha</small></button>
+        <button class="totem-opcao" onclick="totem.tipo='levar';totem.etapa='cardapio';renderTotem()">🛍️<strong>Para levar</strong><small>Embala pra viagem</small></button>
+      </div>`;
+  }else if(totem.etapa==='cardapio'){
+    corpo=`<h1 class="totem-titulo">Cardápio <small>${totem.tipo==='local'?'· comer no local':'· para levar'}</small></h1>
+      <div class="cliente-cats">${cats.map(cat=>`<button class="chip chip-lg ${totem.cat===cat?'ativo':''}"
+        onclick="totem.cat='${cat}';renderTotem()">${cat}</button>`).join('')}</div>
+      <div class="totem-grade">${CARDAPIO.filter(p=>p.cat===totem.cat).map(p=>`
+        <button class="totem-produto" onclick="totemAbrirItem('${p.id}')">
+          <span class="totem-prod-emoji">${p.cat==='Bebidas'?'🥤':p.cat==='Porções'?'🍟':p.cat==='Tortilhas'?'🌯':'🍔'}</span>
+          <strong>${esc(p.nome)}</strong><small>${esc(p.desc)}</small>
+          <span class="preco">${fmt(precoCanal(p,'Balcão'))}</span>
+          ${totem.carrinho[p.id]?'<span class="totem-qtd-badge">'+totem.carrinho[p.id].q+'</span>':''}
+        </button>`).join('')}</div>
+      ${totem.itemSel?totemItemHTML():''}
+      <div class="totem-barra">
+        <button class="btn btn-lg" onclick="totem.etapa='local';renderTotem()">Voltar</button>
+        <strong>${qtd} item(ns) · ${fmt(total)}</strong>
+        <button class="btn btn-gold btn-lg" ${qtd?'':'disabled'} onclick="totem.etapa='carrinho';renderTotem()">Ver pedido →</button>
+      </div>`;
+  }else if(totem.etapa==='carrinho'){
+    corpo=`<h1 class="totem-titulo">Seu pedido</h1>
+      <div class="card">${Object.values(totem.carrinho).map(l=>`
+        <div class="linha"><span><strong>${l.q}x ${esc(prod(l.pid).nome)}</strong>
+          ${(l.adicionais||[]).map(a=>'<div class="small muted">+ '+esc(prod(a).nome)+' '+fmt(precoCanal(prod(a),'Balcão'))+'</div>').join('')}
+          ${l.obs?'<div class="small muted">Obs.: '+esc(l.obs)+'</div>':''}</span>
+          <span style="white-space:nowrap"><span class="qty qty-lg">
+            <button onclick="totemMudarQtd('${l.pid}',-1)">−</button>${l.q}
+            <button onclick="totemMudarQtd('${l.pid}',1)">+</button></span>
+            <strong>${fmt((precoCanal(prod(l.pid),'Balcão')+(l.adicionais||[]).reduce((s,a)=>s+precoCanal(prod(a),'Balcão'),0))*l.q)}</strong></span>
+        </div>`).join('')||'<p class="muted">Pedido vazio.</p>'}
+        <div class="linha"><strong>Total</strong><strong>${fmt(total)}</strong></div></div>
+      <div class="totem-barra">
+        <button class="btn btn-lg" onclick="totem.etapa='cardapio';renderTotem()">Continuar pedindo</button>
+        <button class="btn btn-gold btn-lg" ${qtd?'':'disabled'} onclick="totem.etapa='ident';renderTotem()">Finalizar →</button>
+      </div>`;
+  }else if(totem.etapa==='ident'){
+    corpo=`<h1 class="totem-titulo">Como te chamamos?</h1>
+      <div class="card totem-form">
+        <label>Seu nome<input id="totem-nome" placeholder="Nome" value="${esc(totem.nome)}"></label>
+        <label>Telefone (opcional — acumula pontos e conta suas compras)
+          <input id="totem-tel" inputmode="tel" placeholder="(55) 99999-0000" value="${esc(totem.telefone)}"></label>
+        <p class="small muted">Pode pular: a gente te chama pela senha.</p>
+      </div>
+      <div class="totem-barra">
+        <button class="btn btn-lg" onclick="totem.etapa='carrinho';renderTotem()">Voltar</button>
+        <button class="btn btn-gold btn-lg" onclick="totemIdentificar()">Ir para o pagamento · ${fmt(total)}</button>
+      </div>`;
+  }else if(totem.etapa==='pagamento'){
+    corpo=`<h1 class="totem-titulo">Pagamento · ${fmt(total)}</h1>
+      <p class="small muted" style="text-align:center">Demonstração: pagamento real exige gateway/maquininha integrada ao totem.</p>
+      <div class="totem-opcoes">
+        <button class="totem-opcao" onclick="totemPagar('Pix')">📱<strong>Pix</strong><small>QR Code na tela</small></button>
+        <button class="totem-opcao" onclick="totemPagar('Cartão crédito')">💳<strong>Cartão</strong><small>Crédito ou débito</small></button>
+        <button class="totem-opcao" onclick="totemPagar('Pagar no caixa')">🧾<strong>Pagar no caixa</strong><small>Pague com a equipe</small></button>
+      </div>
+      <div id="totem-pix"></div>
+      <div class="totem-barra"><button class="btn btn-lg" onclick="totem.etapa='ident';renderTotem()">Voltar</button></div>`;
+  }else if(totem.etapa==='sucesso'){
+    corpo=`<div class="totem-sucesso"><div class="totem-logo">🎩</div>
+      <h1>Pedido recebido${totem.nome?', '+esc(totem.nome.split(' ')[0]):''}!</h1>
+      <p>Sua senha de chamada é</p><div class="totem-senha">${esc(totem.senha)}</div>
+      <p class="muted">Pedido #${totem.pedidoId} · ${totem.tipo==='local'?'comer no local':'para levar'} ·
+        ${totem.pagamento==='Pagar no caixa'?'pague no caixa, por favor':'pagamento confirmado (demo)'}</p>
+      ${totem.recadoCliente?'<p>'+esc(totem.recadoCliente)+'</p>':''}
+      <button class="btn btn-gold btn-lg" onclick="entrarTotem()">Novo pedido</button></div>`;
+  }
+  overlayCliente(`<div class="totem-wrap">
+    <button class="totem-sair" onclick="sairTotem()" aria-label="Sair do modo totem (admin)">⚙</button>
+    ${corpo}</div>`);
+  const ov=document.getElementById('overlay-cliente');
+  if(ov)ov.onclick=()=>reiniciarInatividadeTotem();}
+function totemAbrirItem(pid){totem.itemSel=pid;totem.adicionais={};totem.obsItem='';renderTotem();}
+function totemItemHTML(){
+  const p=prod(totem.itemSel);if(!p)return '';
+  const adds=CARDAPIO.filter(x=>x.cat==='Adicionais');
+  return `<div class="totem-modal"><div class="totem-modal-card">
+    <h2>${esc(p.nome)}</h2><p class="muted">${esc(p.desc)}</p>
+    <p class="preco" style="font-size:22px">${fmt(precoCanal(p,'Balcão'))}</p>
+    ${adds.length?`<h3>Adicionais</h3><div class="totem-adds">${adds.map(a=>`
+      <label class="check-inline"><input type="checkbox" ${totem.adicionais[a.id]?'checked':''}
+        onchange="totem.adicionais['${a.id}']=this.checked"> ${esc(a.nome.replace('Adicional: ',''))} · ${fmt(precoCanal(a,'Balcão'))}</label>`).join('')}</div>`:''}
+    <label>Observação<input id="totem-obs" placeholder="Ex.: sem cebola, ponto mal passado" value="${esc(totem.obsItem)}"></label>
+    <p style="display:flex;gap:10px;margin-top:14px">
+      <button class="btn btn-lg" style="flex:1" onclick="totem.itemSel=null;renderTotem()">Cancelar</button>
+      <button class="btn btn-gold btn-lg" style="flex:1" onclick="totemAdicionar()">Adicionar</button></p>
+  </div></div>`;}
+function totemAdicionar(){
+  const pid=totem.itemSel;
+  const obs=(document.getElementById('totem-obs')?.value||'').trim();
+  const adicionais=Object.keys(totem.adicionais).filter(k=>totem.adicionais[k]);
+  const atual=totem.carrinho[pid];
+  totem.carrinho[pid]={pid,q:(atual?.q||0)+1,
+    adicionais:[...new Set([...(atual?.adicionais||[]),...adicionais])],
+    obs:obs||atual?.obs||''};
+  totem.itemSel=null;renderTotem();}
+function totemMudarQtd(pid,d){const l=totem.carrinho[pid];if(!l)return;
+  l.q+=d;if(l.q<=0)delete totem.carrinho[pid];renderTotem();}
+function totemIdentificar(){
+  totem.nome=(document.getElementById('totem-nome')?.value||'').trim();
+  totem.telefone=(document.getElementById('totem-tel')?.value||'').replace(/\D/g,'');
+  totem.etapa='pagamento';renderTotem();}
+function totemPagar(forma){
+  if(forma==='Pix'){
+    document.getElementById('totem-pix').innerHTML=
+      `<div style="text-align:center;margin-top:16px"><div class="qr-box qr-grande">${qrSVG('PIX DEMO Seu Burguer Totem '+fmt(totemTotal()),5)}</div>
+       <p class="small muted">Aponte a câmera do celular — QR ilustrativo da demonstração</p>
+       <button class="btn btn-gold btn-lg" onclick="totemFinalizar('Pix')">Já paguei (simular)</button></div>`;
+    reiniciarInatividadeTotem();return;}
+  totemFinalizar(forma);}
+function totemFinalizar(forma){
+  const itens=totemItens();if(!itens.length)return;
+  const nome=totem.nome||'Cliente totem';
+  const pagamentos=forma==='Pagar no caixa'?[]:[{forma,valor:totemTotal()}];
+  const {pedido}=novoPedido('Totem',nome,itens,forma==='Pagar no caixa'?'':forma,
+    totem.tipo==='local'?'balcao':'retirada',
+    'Totem de autoatendimento · '+(totem.tipo==='local'?'comer no local':'para levar'),
+    {pagamentos,telefone:totem.telefone||''});
+  pedido.senha='T'+String(pedido.id).slice(-3);
+  pedido.totemNome=DB.totem.nome||'Totem';
+  salvar();
+  totem.senha=pedido.senha;totem.pedidoId=pedido.id;totem.pagamento=forma;
+  totem.recadoCliente=pedido.numeroCompra===1?'É sua 1ª compra com a gente — seja bem-vindo(a)!'
+    :pedido.numeroCompra?'É sua '+pedido.numeroCompra+'ª compra. Obrigado pela preferência!':'';
+  totem.etapa='sucesso';renderTotem();
+  imprimirComanda(pedido.id);
+  clearTimeout(totemTimer);
+  totemTimer=setTimeout(()=>{if(totem&&totem.etapa==='sucesso')entrarTotem();},30000);}
+
 // ---------- início ----------
 (function(){
+  if(abrirMesaPorHash())return;
   try{const u=JSON.parse(sessionStorage.getItem('sb-user'));
     if(u){entrar(u.nome,u.perfil);return;}}catch(e){}
   document.getElementById('login').hidden=false;

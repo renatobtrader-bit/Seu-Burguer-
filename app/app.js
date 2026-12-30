@@ -141,6 +141,38 @@ function precosCanalPadrao(){
   IFOOD_IMPORT.novos.forEach(i=>pc[i.id]={iFood:i.preco});
   return pc;}
 const STATUS = ['novo','preparando','pronto','saiu','entregue','cancelado'];
+// Formas de pagamento aceitas no caixa e no fechamento (pagamento dividido)
+const FORMAS_PAGAMENTO=['Dinheiro','Pix','Cartão crédito','Cartão débito','Vale-refeição/alimentação','Fiado / a receber'];
+// === lógica pura: desconto e pagamento dividido (testada em Node) ===
+const arred=v=>Math.round(v*100)/100;
+// desconto: {tipo:'%'|'R$',valor,motivo,cupom} sobre o subtotal
+function calcularDesconto(subtotal,desconto){
+  if(!desconto||!(desconto.valor>0))return 0;
+  const bruto=desconto.tipo==='%'?subtotal*desconto.valor/100:desconto.valor;
+  return arred(Math.min(Math.max(bruto,0),subtotal));}
+// pagamentos: [{forma,valor,recebido?}] — dinheiro pode passar do total (troco);
+// as demais formas não podem passar do que falta.
+function validarPagamentos(total,pagamentos){
+  const lista=(pagamentos||[]).filter(x=>x&&x.valor>0);
+  const pago=arred(lista.reduce((s,x)=>s+x.valor,0));
+  const semDinheiro=arred(lista.filter(x=>x.forma!=='Dinheiro').reduce((s,x)=>s+x.valor,0));
+  const recebido=arred(lista.reduce((s,x)=>s+(x.forma==='Dinheiro'?(x.recebido??x.valor):x.valor),0));
+  const restante=arred(Math.max(total-pago,0));
+  const troco=arred(Math.max(recebido-total,0));
+  let erro='';
+  if(semDinheiro>total+0.001)erro='Pagamentos sem dinheiro passaram do total da venda.';
+  else if(pago>total+0.001&&lista.some(x=>x.forma!=='Dinheiro')&&semDinheiro+lista.filter(x=>x.forma==='Dinheiro').reduce((s,x)=>s+x.valor,0)>total+0.001&&troco===0)erro='Soma dos pagamentos passou do total.';
+  else if(restante>0.001)erro='Falta '+restante.toFixed(2).replace('.',',')+' para fechar o pagamento.';
+  return {ok:!erro,pago,restante,troco,recebido,erro};}
+function resumoPagamentos(pagamentos){
+  const lista=(pagamentos||[]).filter(x=>x&&x.valor>0);
+  if(!lista.length)return 'A receber';
+  return lista.map(x=>x.forma).filter((v,i,a)=>a.indexOf(v)===i).join(' + ');}
+// === fim da lógica pura ===
+const pagamentosDe=p=>(p.pagamentos&&p.pagamentos.length)?p.pagamentos
+  :(p.pagamento?[{forma:p.pagamento,valor:p.total}]:[]);
+const descontoDe=p=>p.descontoValor||0;
+const subtotalDe=p=>p.subtotal??arred(p.total+descontoDe(p));
 const fmt = v => v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const agora = () => new Date().toISOString();
 let seq = 1000;
@@ -171,13 +203,41 @@ function seed(){
   const config={lojaAberta:true,delivery:true,retirada:true,balcao:true,taxaEntrega:0,tempoPreparo:25,
     canais:{'Balcão':true,'Cardápio Digital':true,'WhatsApp':true,'iFood':true,'99Food':true,'Keeta':true}};
   const movimentacoes=Object.values(insumos).map(i=>({id:'m'+(++seq),data:agora(),insumoId:i.id,tipo:'estoque inicial',qtd:i.qtd,saldo:i.qtd,motivo:'Saldo inicial da demonstração'}));
-  return {insumos,pedidos,seq,config,movimentacoes,precos:{},fichas:{},origens:{},canaisCfg,precosCanal,ifood:{aplicado:true,data:IFOOD_IMPORT.data,pedidoMinimo:IFOOD_IMPORT.pedidoMinimo}};
+  pedidos.forEach(p=>{p.subtotal=p.total;p.desconto=null;p.descontoValor=0;
+    p.pagamentos=[{forma:p.pagamento,valor:p.total}];p.motoboyId=null;p.taxaEntrega=0;});
+  const emDias=d=>new Date(Date.now()+d*86400000).toISOString().slice(0,10);
+  const motoboys=[
+    {id:'moto-1',nome:'Lucas (demo)',telefone:'(55) 99999-0001',veiculo:'Moto própria',taxaPadrao:7,ativo:true},
+    {id:'moto-2',nome:'Diego (demo)',telefone:'(55) 99999-0002',veiculo:'Moto da loja',taxaPadrao:7,ativo:true}];
+  const contas=[
+    {id:'conta-'+(++seq),tipo:'pagar',descricao:'Fornecedor de bebidas (demo)',categoria:'Insumos',valor:486.50,vencimento:emDias(2),status:'aberta',baixaEm:null},
+    {id:'conta-'+(++seq),tipo:'pagar',descricao:'Aluguel do ponto (demo)',categoria:'Estrutura',valor:2200,vencimento:emDias(6),status:'aberta',baixaEm:null},
+    {id:'conta-'+(++seq),tipo:'pagar',descricao:'Energia elétrica (demo)',categoria:'Estrutura',valor:612.30,vencimento:emDias(-1),status:'aberta',baixaEm:null},
+    {id:'conta-'+(++seq),tipo:'receber',descricao:'Fiado — cliente do balcão (demo)',categoria:'Vendas',valor:85,vencimento:emDias(4),status:'aberta',baixaEm:null},
+    {id:'conta-'+(++seq),tipo:'pagar',descricao:'Embalagens (demo)',categoria:'Insumos',valor:310,vencimento:emDias(-5),status:'paga',baixaEm:emDias(-5)}];
+  const cupons=[
+    {id:'cupom-voltei10',codigo:'VOLTEI10',tipo:'%',valor:10,ativo:true,validade:'2027-01-11',descricao:'10% no 1º pedido delivery de seguidor (05/01 a 11/01/2027)'},
+    {id:'cupom-bemvindo',codigo:'BEMVINDO5',tipo:'R$',valor:5,ativo:true,validade:'',descricao:'R$ 5 off (demonstração)'}];
+  const clientes=[
+    {id:'cli-1',nome:'Maria S. (demo)',telefone:'55999990003',pontos:132},
+    {id:'cli-2',nome:'Carlos M. (demo)',telefone:'55999990004',pontos:48}];
+  const fidelidade={pontosPorReal:1,pontosResgate:100,valorResgate:10,historico:[
+    {data:agora(),cliente:'Maria S. (demo)',pontos:132,motivo:'Saldo inicial da demonstração'},
+    {data:agora(),cliente:'Carlos M. (demo)',pontos:48,motivo:'Saldo inicial da demonstração'}]};
+  return {insumos,pedidos,seq,config,movimentacoes,precos:{},fichas:{},origens:{},canaisCfg,precosCanal,motoboys,contas,cupons,clientes,fidelidade,ifood:{aplicado:true,data:IFOOD_IMPORT.data,pedidoMinimo:IFOOD_IMPORT.pedidoMinimo}};
 }
 let DB;
 try{DB=JSON.parse(localStorage.getItem('seuburguer-mvp'))||null;}catch(e){DB=null;}
 if(!DB||!DB.config){DB=seed();aplicarItensIfood();salvar();}else{seq=DB.seq||1000;
   // migração de versões anteriores da demo
   DB.movimentacoes=DB.movimentacoes||[];DB.precos=DB.precos||{};DB.fichas=DB.fichas||{};DB.origens=DB.origens||{};
+  {const novo=seed(); // completa módulos novos em demos antigas sem apagar dados
+   DB.motoboys=DB.motoboys||novo.motoboys;DB.contas=DB.contas||novo.contas;
+   DB.cupons=DB.cupons||novo.cupons;DB.clientes=DB.clientes||novo.clientes;
+   DB.fidelidade=DB.fidelidade||novo.fidelidade;
+   DB.pedidos.forEach(p=>{if(p.subtotal==null){p.subtotal=p.total;p.desconto=p.desconto||null;p.descontoValor=p.descontoValor||0;}
+     if(!p.pagamentos)p.pagamentos=p.pagamento?[{forma:p.pagamento,valor:p.total}]:[];
+     if(p.motoboyId===undefined)p.motoboyId=null;if(p.taxaEntrega==null)p.taxaEntrega=0;});}
   DB.canaisCfg=DB.canaisCfg||canaisCfgPadrao();
   CANAIS.forEach(c=>{DB.canaisCfg[c]={acrescimo:0,comissao:0,...(DB.canaisCfg[c]||{})};});
   ['iFood','99Food','Keeta'].forEach(c=>{
@@ -236,12 +296,32 @@ function estornarInsumos(p){
       registrarMov(ins,'estorno (cancelamento)',qtd*q,`Pedido #${p.id} cancelado`);}});
     if(prod(pid).cat!=='Bebidas'&&DB.insumos.embalagem){DB.insumos.embalagem.qtd+=q;
       registrarMov('embalagem','estorno (cancelamento)',q,`Pedido #${p.id} cancelado`);}});}
-function novoPedido(canal,cliente,itens,pagamento,tipo,obs=''){
+function novoPedido(canal,cliente,itens,pagamento,tipo,obs='',opts={}){
   itens=itens.map(i=>({...i,precoUnit:precoCanal(prod(i.pid),canal)}));
-  const p={id:++seq,canal,cliente,itens,pagamento,status:'novo',tipo,obs,criado:agora(),
-    total:itens.reduce((s,i)=>s+i.precoUnit*i.q,0),
+  const subtotal=arred(itens.reduce((s,i)=>s+i.precoUnit*i.q,0));
+  const desconto=opts.desconto&&opts.desconto.valor>0?opts.desconto:null;
+  const descontoValor=calcularDesconto(subtotal,desconto);
+  const total=arred(subtotal-descontoValor);
+  const pagamentos=(opts.pagamentos&&opts.pagamentos.length)?opts.pagamentos
+    :(pagamento?[{forma:pagamento,valor:total}]:[]);
+  const p={id:++seq,canal,cliente,itens,pagamento:resumoPagamentos(pagamentos),pagamentos,
+    subtotal,desconto,descontoValor,status:'novo',tipo,obs,criado:agora(),total,
+    motoboyId:opts.motoboyId||null,taxaEntrega:opts.taxaEntrega||0,
+    clienteId:opts.clienteId||null,pontosGanhos:0,pontosUsados:opts.pontosUsados||0,
     custo:itens.reduce((s,i)=>s+custoPrato(prod(i.pid))*i.q,0)};
-  DB.pedidos.unshift(p);const faltas=baixarInsumos(itens,p.id);salvar();return {pedido:p,faltas};}
+  DB.pedidos.unshift(p);const faltas=baixarInsumos(itens,p.id);
+  // fiado vira conta a receber
+  pagamentos.filter(x=>x.forma==='Fiado / a receber').forEach(x=>{
+    DB.contas.unshift({id:'conta-'+(++seq),tipo:'receber',descricao:`Fiado — pedido #${p.id} (${cliente})`,
+      categoria:'Vendas',valor:x.valor,vencimento:new Date(Date.now()+7*86400000).toISOString().slice(0,10),
+      status:'aberta',baixaEm:null,pedidoId:p.id});});
+  // fidelidade: ganha pontos sobre o total pago
+  if(opts.clienteId){const cli=DB.clientes.find(c=>c.id===opts.clienteId);
+    if(cli){const ganhos=Math.floor(total*(DB.fidelidade.pontosPorReal||1));
+      p.pontosGanhos=ganhos;cli.pontos+=ganhos-(opts.pontosUsados||0);
+      DB.fidelidade.historico.unshift({data:agora(),cliente:cli.nome,pontos:ganhos-(opts.pontosUsados||0),
+        motivo:`Pedido #${p.id}${opts.pontosUsados?` (resgate de ${opts.pontosUsados} pontos)`:''}`});}}
+  salvar();return {pedido:p,faltas};}
 const custoPedido=p=>p.custo??p.itens.reduce((s,i)=>s+custoPrato(prod(i.pid))*i.q,0);
 
 // ---------- UI helpers ----------
@@ -256,13 +336,17 @@ const ICONS={
   custos:'<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
   financeiro:'<path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/>',
   bot:'<path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5Z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/>',
+  entregas:'<circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M5.5 17.5 9 9h4l2.5 8.5M9 9H6.5M13 9l3-4h3"/>',
+  promocoes:'<path d="M3 9V4a1 1 0 0 1 1-1h5l11 11-6 6L3 9Z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  fidelidade:'<path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6C19 16.4 12 21 12 21Z"/>',
+  contas:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 14h4M7 17h7"/>',
   config:'<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/>',
 };
 const ico=(n,s=18)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||''}</svg>`;
 const NAV=[
-  ['Operação',[['dashboard','Dashboard'],['pedidos','Pedidos'],['kds','Cozinha · KDS'],['pdv','Caixa / PDV']]],
-  ['Vendas',[['cardapio','Cardápio Digital'],['bot','Bot WhatsApp']]],
-  ['Gestão',[['estoque','Estoque'],['insumos','Insumos'],['precos','Preços por canal'],['custos','Custos & CMV'],['financeiro','Financeiro'],['config','Configurações']]],
+  ['Operação',[['dashboard','Dashboard'],['pedidos','Pedidos'],['kds','Cozinha · KDS'],['pdv','Caixa / PDV'],['entregas','Entregas · Motoboys']]],
+  ['Vendas',[['cardapio','Cardápio Digital'],['promocoes','Promoções e cupons'],['fidelidade','Fidelidade'],['bot','Bot WhatsApp']]],
+  ['Gestão',[['estoque','Estoque'],['insumos','Insumos'],['precos','Preços por canal'],['custos','Custos & CMV'],['contas','Contas a pagar/receber'],['financeiro','Financeiro'],['config','Configurações']]],
 ];
 const canalClass=c=>({'iFood':'ch-ifood','99Food':'ch-99food','Keeta':'ch-keeta','WhatsApp':'ch-whatsapp','Balcão':'ch-balcao','Cardápio Digital':'ch-cardapio'}[c]||'ch-balcao');
 const canalBadge=c=>`<span class="ch ${canalClass(c)}">${c}</span>`;
@@ -309,8 +393,9 @@ function render(){
   const novos=DB.pedidos.filter(p=>p.status==='novo').length;
   const b=document.getElementById('badge-novos');if(b){b.textContent=novos;b.style.display=novos?'grid':'none';}
   document.getElementById('store-status-text').textContent=DB.config.lojaAberta?'Loja aberta · delivery':'Loja fechada';
-  ({dashboard:telaDashboard,pedidos:telaPedidos,kds:telaKDS,pdv:telaPDV,cardapio:telaCardapio,
-    estoque:telaEstoque,insumos:telaInsumos,precos:telaPrecos,custos:telaCustos,financeiro:telaFinanceiro,bot:telaBot,config:telaConfig}[tela])();
+  ({dashboard:telaDashboard,pedidos:telaPedidos,kds:telaKDS,pdv:telaPDV,entregas:telaEntregas,cardapio:telaCardapio,
+    promocoes:telaPromocoes,fidelidade:telaFidelidade,estoque:telaEstoque,insumos:telaInsumos,precos:telaPrecos,
+    custos:telaCustos,contas:telaContas,financeiro:telaFinanceiro,bot:telaBot,config:telaConfig}[tela])();
 }
 function filtraBusca(lista){
   const q=buscaGlobal.trim().toLowerCase();if(!q)return lista;
@@ -334,6 +419,8 @@ function telaDashboard(){
     ${kpiCard(`<span style="color:${alertas.length?'var(--danger)':'var(--ok)'}">${alertas.length}</span>`,'Insumos abaixo do mínimo')}
     ${kpiCard(fat?pct(hj.reduce((s,p)=>s+custoPedido(p),0)/fat*100):'—','CMV de hoje (custo ÷ vendas)')}
     ${kpiCard(fmt(Object.values(DB.insumos).reduce((s,i)=>s+i.qtd*i.custo,0)),'Valor em estoque de insumos')}
+    ${kpiCard(DB.contas.filter(c=>c.status==='aberta'&&c.vencimento<=new Date(Date.now()+3*86400000).toISOString().slice(0,10)).length,'Contas vencendo em até 3 dias')}
+    ${kpiCard(DB.pedidos.filter(p=>p.tipo==='delivery'&&['pronto','saiu'].includes(p.status)).length,'Entregas em andamento')}
   </div>
   <div class="two-col" style="margin-top:16px">
     <div class="card"><h3>Vendas por canal (hoje)</h3><div class="chart-box"><canvas id="ch-canais"></canvas></div></div>
@@ -395,7 +482,22 @@ function detalhePedido(id){
     · <strong>Pagamento:</strong> ${esc(p.pagamento)} · <strong>Recebido:</strong> ${hora(p.criado)} (há ${minutosDesde(p.criado)} min)</p>
   ${p.obs?`<p><strong>Observações:</strong> ${esc(p.obs)}</p>`:''}
   ${p.itens.map(i=>`<div class="linha"><span>${i.q}x ${prod(i.pid).nome} <span class="muted small">(${fmt(precoItemPedido(p,i))} no ${p.canal})</span></span><span>${fmt(precoItemPedido(p,i)*i.q)}</span></div>`).join('')}
+  <div class="linha"><span>Subtotal</span><span>${fmt(subtotalDe(p))}</span></div>
+  ${descontoDe(p)?`<div class="linha"><span>Desconto${p.desconto?.cupom?' · cupom '+esc(p.desconto.cupom):''}${p.desconto?.motivo?' · '+esc(p.desconto.motivo):''} (${p.desconto?.tipo==='%'?p.desconto.valor+'%':fmt(p.desconto?.valor||0)})</span><span class="ok">− ${fmt(descontoDe(p))}</span></div>`:''}
   <div class="linha"><strong>Total (preço ${p.canal})</strong><strong>${fmt(p.total)}</strong></div>
+  <h3 style="margin-top:14px">Pagamentos</h3>
+  ${pagamentosDe(p).map(x=>`<div class="linha"><span>${esc(x.forma)}${x.forma==='Dinheiro'&&x.recebido&&x.recebido>x.valor?` <span class="muted small">(recebido ${fmt(x.recebido)} · troco ${fmt(x.recebido-x.valor)})</span>`:''}</span><span>${fmt(x.valor)}</span></div>`).join('')||'<p class="muted">Sem pagamento registrado.</p>'}
+  ${(()=>{const v=validarPagamentos(p.total,pagamentosDe(p));return v.restante>0
+    ?`<div class="linha"><span class="alerta">Falta receber</span><strong class="alerta">${fmt(v.restante)}</strong></div>
+      <div class="toolbar"><select id="fecha-forma" aria-label="Forma de pagamento">${FORMAS_PAGAMENTO.map(f=>`<option>${f}</option>`).join('')}</select>
+      <input id="fecha-valor" type="number" step="0.01" min="0" value="${v.restante.toFixed(2)}" style="width:120px" aria-label="Valor">
+      <button class="btn btn-sm btn-gold" onclick="adicionarPagamentoPedido(${p.id})">Registrar pagamento</button></div>`
+    :`<div class="linha"><span class="ok">Pagamento fechado</span><span class="ok">${fmt(v.pago)}${v.troco?' · troco '+fmt(v.troco):''}</span></div>`;})()}
+  ${p.tipo==='delivery'?`<div class="toolbar"><label style="margin:0">Motoboy
+    <select onchange="atribuirMotoboy(${p.id},this.value)" aria-label="Motoboy do pedido">
+      <option value="">— sem motoboy —</option>
+      ${DB.motoboys.filter(m=>m.ativo).map(m=>`<option value="${m.id}" ${p.motoboyId===m.id?'selected':''}>${esc(m.nome)}</option>`).join('')}</select></label>
+    <span class="small muted">Taxa de entrega do pedido: ${fmt(p.taxaEntrega||0)}</span></div>`:''}
   ${comissaoCanal(p.canal)?`<div class="linha"><span>Comissão ${p.canal} (${pct(comissaoCanal(p.canal))})</span><span>− ${fmt(comissaoPedido(p))}</span></div><div class="linha"><span>Receita líquida</span><strong>${fmt(liquidoPedido(p))}</strong></div>`:''}
   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
     ${prox?`<button class="btn btn-gold" onclick="mudarStatus(${p.id},'${prox}')">Avançar para ${prox}</button>`:''}
@@ -420,7 +522,11 @@ function imprimirComanda(id){
    Cliente: ${esc(p.cliente)}<br>Tipo: ${p.tipo}</div><hr>
    ${p.itens.map(i=>`<div>${i.q}x ${prod(i.pid).nome} (${fmt(precoItemPedido(p,i))}) .... ${fmt(precoItemPedido(p,i)*i.q)}</div>`).join('')}
    ${p.obs?`<hr><div>OBS: ${esc(p.obs)}</div>`:''}<hr>
-   <div><strong>TOTAL (${p.canal}): ${fmt(p.total)}</strong><br>Pagamento: ${esc(p.pagamento)}</div><hr>
+   <div>Subtotal: ${fmt(subtotalDe(p))}${descontoDe(p)?`<br>Desconto${p.desconto?.cupom?' ('+esc(p.desconto.cupom)+')':''}${p.desconto?.motivo?' — '+esc(p.desconto.motivo):''}: -${fmt(descontoDe(p))}`:''}
+   <br><strong>TOTAL (${p.canal}): ${fmt(p.total)}</strong>
+   ${pagamentosDe(p).map(x=>`<br>${esc(x.forma)}: ${fmt(x.valor)}${x.forma==='Dinheiro'&&x.recebido&&x.recebido>x.valor?` (recebido ${fmt(x.recebido)} · troco ${fmt(x.recebido-x.valor)})`:''}`).join('')}
+   ${validarPagamentos(p.total,pagamentosDe(p)).restante>0?`<br><strong>FALTA RECEBER: ${fmt(validarPagamentos(p.total,pagamentosDe(p)).restante)}</strong>`:''}
+   ${p.motoboyId?`<br>Motoboy: ${esc(DB.motoboys.find(m=>m.id===p.motoboyId)?.nome||'')}`:''}</div><hr>
    <div style="text-align:center">Obrigado pela preferência!</div>`;
   document.body.className='print-comanda';window.print();document.body.className='';
 }
@@ -470,22 +576,87 @@ function resumoCarrinho(carrinho,canal='Balcão'){
       +`<div class="linha"><strong>Total (${canal})</strong><strong>${fmt(total)}</strong></div>`:'<p class="muted">Carrinho vazio. Adicione itens ao lado.</p>'};
 }
 function addPDV(id,d){carrinhoPDV[id]=Math.max(0,(carrinhoPDV[id]||0)+d);render();}
-function telaPDV(){
+// estado do caixa: desconto + pagamentos parciais
+let pdvDesconto={tipo:'%',valor:0,motivo:''},pdvPagamentos=[],pdvClienteId='';
+function pdvTotais(){
   const r=resumoCarrinho(carrinhoPDV);
-  app().innerHTML=head('Caixa / PDV','Venda no balcão — fechar gera pedido, comanda e baixa de insumos')
+  const descontoValor=calcularDesconto(r.total,pdvDesconto);
+  const total=arred(r.total-descontoValor);
+  return {r,subtotal:r.total,descontoValor,total,val:validarPagamentos(total,pdvPagamentos)};}
+function pdvSetDesconto(campo,valor){
+  pdvDesconto[campo]=campo==='valor'?Math.max(0,parseFloat(String(valor).replace(',','.'))||0):valor;render();}
+function pdvAddPagamento(){
+  const forma=document.getElementById('pdv-forma').value;
+  const {total,val}=pdvTotais();
+  let valor=parseFloat(document.getElementById('pdv-valor').value.replace(',','.'))||0;
+  const recebidoEl=document.getElementById('pdv-recebido');
+  const recebido=recebidoEl?parseFloat(recebidoEl.value.replace(',','.'))||0:0;
+  if(valor<=0){toast('Informe o valor do pagamento');return;}
+  // dinheiro acima do restante vira troco: registra só o que falta como valor
+  const pag={forma,valor:arred(Math.min(valor,Math.max(val.restante,0)||valor))};
+  if(forma==='Dinheiro')pag.recebido=arred(Math.max(recebido||valor,pag.valor));
+  pdvPagamentos.push(pag);render();}
+function pdvRemoverPagamento(i){pdvPagamentos.splice(i,1);render();}
+function pdvPagarTotal(forma){
+  const {total}=pdvTotais();pdvPagamentos=[{forma,valor:total}];render();}
+function telaPDV(){
+  const {r,subtotal,descontoValor,total,val}=pdvTotais();
+  const cli=DB.clientes.find(c=>c.id===pdvClienteId);
+  app().innerHTML=head('Caixa / PDV','Venda no balcão com desconto e pagamento dividido — fechar gera pedido, comanda e baixa de insumos')
   +`<div class="layout2"><div>${gradeProdutos(carrinhoPDV,'addPDV')}</div>
   <div class="card carrinho"><h3>Venda atual</h3>${r.html}
     <label>Cliente / mesa<input id="pdv-cliente" placeholder="Ex.: Mesa 3"></label>
-    <label>Pagamento<select id="pdv-pag"><option>Dinheiro</option><option>Pix</option><option>Cartão</option></select></label>
-    <button class="btn btn-gold btn-block" ${r.itens.length?'':'disabled'} onclick="fecharPDV()">Fechar venda e imprimir comanda</button>
+    <label>Fidelidade (opcional)<select onchange="pdvClienteId=this.value;render()" aria-label="Cliente fidelidade">
+      <option value="">— sem cliente —</option>
+      ${DB.clientes.map(c=>`<option value="${c.id}" ${pdvClienteId===c.id?'selected':''}>${esc(c.nome)} · ${c.pontos} pontos</option>`).join('')}</select></label>
+    ${cli?`<p class="small muted">Saldo: <strong>${cli.pontos} pontos</strong> · resgate de ${DB.fidelidade.pontosResgate} pontos = ${fmt(DB.fidelidade.valorResgate)} de desconto · esta venda gera ${Math.floor(total*DB.fidelidade.pontosPorReal)} pontos</p>
+    ${cli.pontos>=DB.fidelidade.pontosResgate?`<button class="btn btn-sm" onclick="pdvDesconto={tipo:'R$',valor:${DB.fidelidade.valorResgate},motivo:'Resgate fidelidade (${DB.fidelidade.pontosResgate} pontos)'};render()">Usar ${DB.fidelidade.pontosResgate} pontos (−${fmt(DB.fidelidade.valorResgate)})</button>`:''}`:''}
+    <h3 style="margin-top:16px">Desconto</h3>
+    <div class="form-grid">
+      <label>Tipo<select onchange="pdvSetDesconto('tipo',this.value)" aria-label="Tipo de desconto">
+        <option value="%" ${pdvDesconto.tipo==='%'?'selected':''}>% (porcentagem)</option>
+        <option value="R$" ${pdvDesconto.tipo==='R$'?'selected':''}>R$ (valor fixo)</option></select></label>
+      <label>Valor<input type="number" step="0.01" min="0" value="${pdvDesconto.valor||''}" placeholder="0"
+        onchange="pdvSetDesconto('valor',this.value)" aria-label="Valor do desconto"></label>
+    </div>
+    <label>Motivo do desconto (opcional)<input value="${esc(pdvDesconto.motivo||'')}" placeholder="Ex.: cliente fiel, cortesia, resgate de pontos"
+      onchange="pdvSetDesconto('motivo',this.value)"></label>
+    <div class="linha"><span>Subtotal</span><span>${fmt(subtotal)}</span></div>
+    ${descontoValor?`<div class="linha"><span>Desconto (${pdvDesconto.tipo==='%'?pdvDesconto.valor+'%':fmt(pdvDesconto.valor)})</span><span class="ok">− ${fmt(descontoValor)}</span></div>`:''}
+    <div class="linha"><strong>Total a receber</strong><strong>${fmt(total)}</strong></div>
+    <h3 style="margin-top:16px">Pagamento (pode dividir em várias formas)</h3>
+    ${pdvPagamentos.map((x,i)=>`<div class="linha"><span>${esc(x.forma)}${x.forma==='Dinheiro'&&x.recebido>x.valor?` <span class="muted small">(recebido ${fmt(x.recebido)} · troco ${fmt(x.recebido-x.valor)})</span>`:''}</span>
+      <span>${fmt(x.valor)} <button class="btn btn-sm" onclick="pdvRemoverPagamento(${i})" aria-label="Remover pagamento">×</button></span></div>`).join('')||'<p class="muted small">Nenhum pagamento adicionado. Adicione um ou mais até fechar o total — ou use um atalho abaixo.</p>'}
+    <div class="linha"><span>Pago</span><span>${fmt(val.pago)}</span></div>
+    <div class="linha"><span>${val.restante>0?'Falta receber':'Troco'}</span>
+      <strong class="${val.restante>0?'alerta':'ok'}">${fmt(val.restante>0?val.restante:val.troco)}</strong></div>
+    <div class="form-grid">
+      <label>Forma<select id="pdv-forma" onchange="render()" aria-label="Forma de pagamento">
+        ${FORMAS_PAGAMENTO.map(f=>`<option ${f===(window._pdvForma||'Dinheiro')?'selected':''}>${f}</option>`).join('')}</select></label>
+      <label>Valor (R$)<input id="pdv-valor" type="number" step="0.01" min="0" value="${val.restante>0?val.restante.toFixed(2):''}" aria-label="Valor do pagamento"></label>
+    </div>
+    <label>Recebido em dinheiro (para troco)<input id="pdv-recebido" type="number" step="0.01" min="0" placeholder="Ex.: 100" aria-label="Valor recebido em dinheiro"></label>
+    <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button class="btn btn-sm" onclick="window._pdvForma=document.getElementById('pdv-forma').value;pdvAddPagamento()">+ Adicionar pagamento</button>
+      ${['Dinheiro','Pix','Cartão crédito'].map(f=>`<button class="btn btn-sm" onclick="pdvPagarTotal('${f}')">Tudo no ${f==='Dinheiro'?'dinheiro':f}</button>`).join('')}
+    </p>
+    ${val.erro&&pdvPagamentos.length?`<p class="small alerta">${val.erro}</p>`:''}
+    <button class="btn btn-gold btn-block" ${r.itens.length&&val.ok?'':'disabled'} onclick="fecharPDV()">Fechar venda e imprimir comanda</button>
+    ${r.itens.length&&!val.ok?'<p class="small muted">Complete o pagamento (pode ser dividido em várias formas) para fechar a venda.</p>':''}
   </div></div>`;
+  const sel=document.getElementById('pdv-forma');
+  if(sel)sel.addEventListener('change',()=>{window._pdvForma=sel.value;});
 }
 function fecharPDV(){
-  const r=resumoCarrinho(carrinhoPDV);
+  const {r,total,val}=pdvTotais();
+  if(!val.ok){toast(val.erro||'Pagamento incompleto');return;}
   const cliente=document.getElementById('pdv-cliente').value||'Balcão';
-  const pag=document.getElementById('pdv-pag').value;
-  const {pedido,faltas}=novoPedido('Balcão',cliente,r.itens,pag,'balcao');
-  pedido.status='preparando';salvar();carrinhoPDV={};pedidoAberto=pedido.id;
+  const usaPontos=pdvDesconto.motivo&&pdvDesconto.motivo.includes('Resgate fidelidade')?DB.fidelidade.pontosResgate:0;
+  const {pedido,faltas}=novoPedido('Balcão',cliente,r.itens,'','balcao','',
+    {desconto:pdvDesconto.valor>0?{...pdvDesconto}:null,pagamentos:pdvPagamentos,
+     clienteId:pdvClienteId||null,pontosUsados:usaPontos});
+  pedido.status='preparando';salvar();
+  carrinhoPDV={};pdvPagamentos=[];pdvDesconto={tipo:'%',valor:0,motivo:''};pedidoAberto=pedido.id;
   imprimirComanda(pedido.id);ir('pedidos');
   toast(faltas.length?'Venda fechada. Insumos abaixo do mínimo: '+faltas.join(', '):'Venda fechada e enviada para a cozinha');
 }
@@ -503,8 +674,10 @@ function telaCardapio(){
       ${DB.config.delivery?'<option value="delivery">Delivery</option>':''}
       ${DB.config.retirada?'<option value="retirada">Retirada no local</option>':''}</select></label>
     <label>Endereço (se delivery)<input id="dig-end" placeholder="Rua, número, bairro"></label>
-    <label>Pagamento<select id="dig-pag"><option>Pix</option><option>Cartão online</option><option>Cartão na entrega</option><option>Dinheiro</option></select></label>
-    <label>Cupom<input id="dig-cupom" placeholder="Ex.: VOLTEI10"></label>
+    <label>Pagamento<select id="dig-pag"><option>Pix</option><option>Cartão crédito</option><option>Cartão débito</option><option>Vale-refeição/alimentação</option><option>Dinheiro</option></select></label>
+    <label>Cupom de desconto<input id="dig-cupom" placeholder="Ex.: VOLTEI10"></label>
+    <p class="small muted">Cupons ativos: ${DB.cupons.filter(c=>c.ativo).map(c=>'<strong>'+esc(c.codigo)+'</strong> ('+(c.tipo==='%'?c.valor+'%':fmt(c.valor))+' off)').join(' · ')||'nenhum'}</p>
+    <label>Telefone para fidelidade (opcional)<input id="dig-tel" placeholder="Ex.: 55999990003"></label>
     <button class="btn btn-gold btn-block" ${r.itens.length?'':'disabled'} onclick="finalizarDigital()">Finalizar pedido</button>
     <p class="small muted">Demo: pagamento online real exige gateway (ver plano). O pedido cai na fila e gera confirmação no WhatsApp.</p>
   </div></div>`;
@@ -515,15 +688,24 @@ function finalizarDigital(){
   const tipo=document.getElementById('dig-tipo').value;
   const end=document.getElementById('dig-end').value;
   const pag=document.getElementById('dig-pag').value;
-  const cupom=document.getElementById('dig-cupom').value.trim().toUpperCase();
-  const obs=[end&&tipo==='delivery'?'Endereço: '+end:'',cupom==='VOLTEI10'?'Cupom VOLTEI10 (-10% no 1º pedido)':''].filter(Boolean).join(' · ');
-  const {pedido}=novoPedido('Cardápio Digital',nome,r.itens,pag,tipo,obs);
-  if(cupom==='VOLTEI10'){pedido.total=Math.round(pedido.total*0.9*100)/100;salvar();}
+  const codigo=document.getElementById('dig-cupom').value.trim().toUpperCase();
+  const tel=(document.getElementById('dig-tel')?.value||'').replace(/\D/g,'');
+  const cupom=codigo?DB.cupons.find(c=>c.codigo===codigo&&c.ativo
+    &&(!c.validade||c.validade>=new Date().toISOString().slice(0,10))):null;
+  if(codigo&&!cupom){toast('Cupom inválido ou vencido: '+codigo);return;}
+  let cli=tel?DB.clientes.find(c=>c.telefone.replace(/\D/g,'')===tel):null;
+  if(tel&&!cli){cli={id:'cli-'+(++seq),nome,telefone:tel,pontos:0};DB.clientes.push(cli);}
+  const desconto=cupom?{tipo:cupom.tipo,valor:cupom.valor,cupom:cupom.codigo,motivo:cupom.descricao||'Cupom '+cupom.codigo}:null;
+  const obs=[end&&tipo==='delivery'?'Endereço: '+end:'',cupom?`Cupom ${cupom.codigo}`:''].filter(Boolean).join(' · ');
+  const {pedido}=novoPedido('Cardápio Digital',nome,r.itens,pag,tipo,obs,
+    {desconto,clienteId:cli?cli.id:null});
   carrinhoDigital={};pedidoAberto=pedido.id;
   const texto=encodeURIComponent(`Olá, Seu Burguer! Fiz o pedido #${pedido.id} pelo cardápio digital (${fmt(pedido.total)}). Pode confirmar?`);
   app().innerHTML=`<div class="card empty" style="padding:48px">
     <h1>Pedido #${pedido.id} recebido</h1>
+    ${pedido.descontoValor?`<p>Subtotal ${fmt(pedido.subtotal)} · desconto do cupom ${esc(codigo)}: <span class="ok">− ${fmt(pedido.descontoValor)}</span></p>`:''}
     <p>Total: <strong>${fmt(pedido.total)}</strong> · Pagamento: ${esc(pag)} · ${tipo}</p>
+    ${cli?`<p class="small muted">Fidelidade: +${pedido.pontosGanhos} pontos · saldo ${cli.pontos} pontos</p>`:''}
     <p style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px">
       <a class="btn btn-gold" target="_blank" rel="noopener" href="https://wa.me/5555991701028?text=${texto}">Confirmar no WhatsApp</a>
       <button class="btn" onclick="ir('pedidos')">Ver na fila de pedidos</button></p></div>`;
@@ -844,7 +1026,9 @@ function telaFinanceiro(){
   const vs=validos();
   const total=vs.reduce((s,p)=>s+p.total,0);
   const porCanal=CANAIS.map(c=>[c,vs.filter(p=>p.canal===c).reduce((s,p)=>s+p.total,0)]);
-  const pags={};vs.forEach(p=>pags[p.pagamento]=(pags[p.pagamento]||0)+p.total);
+  const pags={};vs.forEach(p=>pagamentosDe(p).forEach(x=>pags[x.forma]=(pags[x.forma]||0)+x.valor));
+  const descontos=vs.reduce((s2,p)=>s2+descontoDe(p),0);
+  const fiado=DB.contas.filter(c=>c.tipo==='receber'&&c.status==='aberta').reduce((s2,c)=>s2+c.valor,0);
   const mais={};vs.forEach(p=>p.itens.forEach(i=>mais[i.pid]=(mais[i.pid]||0)+i.q));
   const top=Object.entries(mais).sort((a,b)=>b[1]-a[1]).slice(0,6);
   const custo=vs.reduce((s,p)=>s+custoPedido(p),0);
@@ -859,6 +1043,8 @@ function telaFinanceiro(){
     ${kpiCard(fmt(total-custo),'Margem bruta (vendas − custo)')}
     ${kpiCard(fmt(vs.reduce((s,p)=>s+comissaoPedido(p),0)),'Comissões dos apps (taxa configurada)')}
     ${kpiCard(fmt(vs.reduce((s,p)=>s+liquidoPedido(p),0)-custo),'Margem após comissões')}
+    ${kpiCard(fmt(descontos),'Descontos concedidos')}
+    ${kpiCard(fmt(fiado),'A receber (fiado e contas abertas)')}
   </div>
   <div class="two-col" style="margin-top:16px">
     <div class="card"><h3>Vendas por canal</h3><div class="chart-box"><canvas id="fin-canais"></canvas></div></div>
@@ -889,10 +1075,13 @@ function telaFinanceiro(){
   }
 }
 function exportarVendasCSV(){
-  baixarCSV('vendas-seu-burguer.csv',[['Pedido','Data','Canal','Cliente','Tipo','Pagamento','Status','Total (preço do canal)','Comissão app','Receita líquida'],
-    ...DB.pedidos.map(p=>[p.id,new Date(p.criado).toLocaleString('pt-BR'),p.canal,p.cliente,p.tipo,p.pagamento,p.status,
-      p.total.toFixed(2).replace('.',','),comissaoPedido(p).toFixed(2).replace('.',','),
-      liquidoPedido(p).toFixed(2).replace('.',',')])]);
+  const n=v=>v.toFixed(2).replace('.',',');
+  baixarCSV('vendas-seu-burguer.csv',[['Pedido','Data','Canal','Cliente','Tipo','Pagamentos','Status','Subtotal','Desconto','Motivo/cupom desconto','Total (preço do canal)','Comissão app','Receita líquida'],
+    ...DB.pedidos.map(p=>[p.id,new Date(p.criado).toLocaleString('pt-BR'),p.canal,p.cliente,p.tipo,
+      pagamentosDe(p).map(x=>x.forma+' '+n(x.valor)).join(' + '),p.status,
+      n(subtotalDe(p)),n(descontoDe(p)),
+      [p.desconto?.cupom,p.desconto?.motivo].filter(Boolean).join(' · '),
+      n(p.total),n(comissaoPedido(p)),n(liquidoPedido(p))])]);
 }
 
 // ---------- configurações ----------
@@ -937,6 +1126,253 @@ function telaConfig(){
     <div class="linha"><span>Instagram / TikTok</span><strong>@seu.burguer.sb</strong></div>
   </div>`;
 }
+
+// ---------- entregas / motoboys ----------
+function atribuirMotoboy(pedidoId,motoboyId){
+  const p=DB.pedidos.find(x=>x.id===pedidoId);const m=DB.motoboys.find(x=>x.id===motoboyId);
+  p.motoboyId=motoboyId||null;p.taxaEntrega=m?m.taxaPadrao:0;salvar();
+  toast(m?`Pedido #${pedidoId} atribuído a ${m.nome} (taxa ${fmt(m.taxaPadrao)})`:'Motoboy removido do pedido');render();}
+function adicionarPagamentoPedido(id){
+  const p=DB.pedidos.find(x=>x.id===id);
+  const forma=document.getElementById('fecha-forma').value;
+  const valor=parseFloat(document.getElementById('fecha-valor').value.replace(',','.'))||0;
+  if(valor<=0){toast('Informe o valor');return;}
+  const restante=validarPagamentos(p.total,pagamentosDe(p)).restante;
+  const pag={forma,valor:arred(Math.min(valor,restante||valor))};
+  if(forma==='Dinheiro'&&valor>pag.valor)pag.recebido=arred(valor);
+  p.pagamentos=[...pagamentosDe(p),pag];p.pagamento=resumoPagamentos(p.pagamentos);
+  if(forma==='Fiado / a receber')DB.contas.unshift({id:'conta-'+(++seq),tipo:'receber',
+    descricao:`Fiado — pedido #${p.id} (${p.cliente})`,categoria:'Vendas',valor:pag.valor,
+    vencimento:new Date(Date.now()+7*86400000).toISOString().slice(0,10),status:'aberta',baixaEm:null,pedidoId:p.id});
+  salvar();toast(`Pagamento registrado no pedido #${id}: ${forma} ${fmt(pag.valor)}`);render();}
+let mostrarFormMotoboy=false;
+function telaEntregas(){
+  const entregas=DB.pedidos.filter(p=>p.tipo==='delivery'&&p.status!=='cancelado');
+  const pendentes=entregas.filter(p=>['novo','preparando','pronto','saiu'].includes(p.status));
+  app().innerHTML=head('Entregas e motoboys','Cadastro, atribuição de entrega, taxa e acompanhamento (demonstração)',
+    `<button class="btn btn-gold" onclick="mostrarFormMotoboy=!mostrarFormMotoboy;render()">${mostrarFormMotoboy?'Fechar cadastro':'+ Novo motoboy'}</button>`)
+  +`<div class="grid">
+    ${kpiCard(pendentes.length,'Entregas em andamento')}
+    ${kpiCard(pendentes.filter(p=>!p.motoboyId).length,'Sem motoboy atribuído')}
+    ${kpiCard(fmt(entregas.reduce((s,p)=>s+(p.taxaEntrega||0),0)),'Taxas de entrega no período')}
+    ${kpiCard(DB.motoboys.filter(m=>m.ativo).length,'Motoboys ativos')}
+  </div>
+  ${mostrarFormMotoboy?`<div class="card" style="margin-top:14px"><h3>Cadastrar motoboy</h3>
+    <div class="form-grid">
+      <label>Nome<input id="moto-nome" placeholder="Nome"></label>
+      <label>Telefone<input id="moto-tel" placeholder="(55) 99999-0000"></label>
+      <label>Veículo<input id="moto-veiculo" placeholder="Moto própria / da loja"></label>
+      <label>Taxa padrão por entrega (R$)<input id="moto-taxa" type="number" step="0.5" min="0" value="7"></label>
+    </div>
+    <button class="btn btn-gold" style="margin-top:12px" onclick="cadastrarMotoboy()">Salvar motoboy</button></div>`:''}
+  <h2>Motoboys</h2>
+  <div class="table-wrap"><table><thead><tr><th>Nome</th><th>Telefone</th><th>Veículo</th><th>Taxa/entrega</th><th>Entregas</th><th>Taxas acumuladas</th><th>Status</th><th></th></tr></thead><tbody>
+  ${DB.motoboys.map(m=>{const ds=entregas.filter(p=>p.motoboyId===m.id);return `<tr>
+    <td><strong>${esc(m.nome)}</strong></td><td>${esc(m.telefone||'—')}</td><td>${esc(m.veiculo||'—')}</td>
+    <td>R$ <input class="input-mini" type="number" step="0.5" min="0" value="${m.taxaPadrao}"
+      onchange="editarMotoboy('${m.id}','taxaPadrao',this.value)" aria-label="Taxa de ${esc(m.nome)}"></td>
+    <td>${ds.length}</td><td>${fmt(ds.reduce((s,p)=>s+(p.taxaEntrega||0),0))}</td>
+    <td>${m.ativo?'<span class="ok">Ativo</span>':'<span class="muted">Inativo</span>'}</td>
+    <td><button class="btn btn-sm" onclick="editarMotoboy('${m.id}','ativo',${!m.ativo})">${m.ativo?'Desativar':'Ativar'}</button></td></tr>`;}).join('')}
+  </tbody></table></div>
+  <h2>Entregas</h2>
+  <div class="table-wrap"><table><thead><tr><th>Pedido</th><th>Canal</th><th>Cliente</th><th>Status</th><th>Motoboy</th><th>Taxa</th><th>Total</th><th></th></tr></thead><tbody>
+  ${entregas.slice(0,20).map(p=>`<tr><td><strong>#${p.id}</strong></td><td>${canalBadge(p.canal)}</td>
+    <td>${esc(p.cliente)}</td><td>${statusBadge(p.status)}</td>
+    <td><select onchange="atribuirMotoboy(${p.id},this.value)" aria-label="Motoboy do pedido ${p.id}" style="width:auto;padding:6px">
+      <option value="">— atribuir —</option>
+      ${DB.motoboys.filter(m=>m.ativo).map(m=>`<option value="${m.id}" ${p.motoboyId===m.id?'selected':''}>${esc(m.nome)}</option>`).join('')}</select></td>
+    <td>${fmt(p.taxaEntrega||0)}</td><td><strong>${fmt(p.total)}</strong></td>
+    <td style="white-space:nowrap">${p.status==='pronto'?`<button class="btn btn-sm btn-gold" onclick="mudarStatus(${p.id},'saiu')">Saiu p/ entrega</button>`:''}
+    ${p.status==='saiu'?`<button class="btn btn-sm btn-gold" onclick="mudarStatus(${p.id},'entregue')">Entregue</button>`:''}
+    <button class="btn btn-sm" onclick="abrirPedido(${p.id})">Abrir</button></td></tr>`).join('')
+    ||'<tr><td colspan="8">Nenhuma entrega ainda.</td></tr>'}
+  </tbody></table></div>
+  <p class="small muted" style="margin-top:10px">Atribuir um motoboy grava a taxa padrão dele no pedido. Rastreamento em tempo real e repasse automático entram com o backend.</p>`;
+}
+function cadastrarMotoboy(){
+  const nome=document.getElementById('moto-nome').value.trim();
+  if(!nome){toast('Informe o nome do motoboy');return;}
+  DB.motoboys.push({id:'moto-'+(++seq),nome,telefone:document.getElementById('moto-tel').value.trim(),
+    veiculo:document.getElementById('moto-veiculo').value.trim(),
+    taxaPadrao:parseFloat(document.getElementById('moto-taxa').value)||0,ativo:true});
+  mostrarFormMotoboy=false;salvar();toast('Motoboy cadastrado: '+nome);render();}
+function editarMotoboy(id,campo,valor){
+  const m=DB.motoboys.find(x=>x.id===id);
+  m[campo]=campo==='taxaPadrao'?Math.max(0,parseFloat(String(valor).replace(',','.'))||0):valor;
+  salvar();toast('Motoboy atualizado');render();}
+
+// ---------- contas a pagar / receber ----------
+let filtroConta='todas',mostrarFormConta=false;
+function telaContas(){
+  const hojeISO=new Date().toISOString().slice(0,10);
+  const em3=new Date(Date.now()+3*86400000).toISOString().slice(0,10);
+  const abertas=DB.contas.filter(c=>c.status==='aberta');
+  const pagar=abertas.filter(c=>c.tipo==='pagar'),receber=abertas.filter(c=>c.tipo==='receber');
+  const vencidas=abertas.filter(c=>c.vencimento<hojeISO);
+  const lista=DB.contas.filter(c=>filtroConta==='todas'||c.tipo===filtroConta)
+    .sort((a,b)=>(a.status===b.status?a.vencimento.localeCompare(b.vencimento):a.status==='aberta'?-1:1));
+  app().innerHTML=head('Contas a pagar e receber','Lançamentos com vencimento, baixa e alerta de vencidas (demonstração)',
+    `<button class="btn btn-gold" onclick="mostrarFormConta=!mostrarFormConta;render()">${mostrarFormConta?'Fechar lançamento':'+ Novo lançamento'}</button>
+     <button class="btn" onclick="exportarContasCSV()">Exportar CSV</button>`)
+  +`<div class="grid">
+    ${kpiCard(fmt(pagar.reduce((s,c)=>s+c.valor,0)),'Total a pagar (aberto)')}
+    ${kpiCard(fmt(receber.reduce((s,c)=>s+c.valor,0)),'Total a receber (aberto)')}
+    ${kpiCard(`<span style="color:${vencidas.length?'var(--danger)':'var(--ok)'}">${vencidas.length}</span>`,'Contas vencidas')}
+    ${kpiCard(abertas.filter(c=>c.vencimento>=hojeISO&&c.vencimento<=em3).length,'Vencendo em até 3 dias')}
+  </div>
+  ${vencidas.length?`<div class="card" style="margin-top:14px;border-color:#f0c9c6"><strong class="alerta">Vencidas:</strong> ${vencidas.map(c=>`${esc(c.descricao)} (${fmt(c.valor)} · ${c.vencimento.split('-').reverse().join('/')})`).join(' · ')}</div>`:''}
+  ${mostrarFormConta?`<div class="card" style="margin-top:14px"><h3>Novo lançamento</h3>
+    <div class="form-grid">
+      <label>Tipo<select id="conta-tipo"><option value="pagar">A pagar</option><option value="receber">A receber</option></select></label>
+      <label>Descrição<input id="conta-desc" placeholder="Ex.: Fornecedor de carne"></label>
+      <label>Categoria<input id="conta-cat" placeholder="Ex.: Insumos, Estrutura, Vendas"></label>
+      <label>Valor (R$)<input id="conta-valor" type="number" step="0.01" min="0"></label>
+      <label>Vencimento<input id="conta-venc" type="date" value="${hojeISO}"></label>
+    </div>
+    <button class="btn btn-gold" style="margin-top:12px" onclick="cadastrarConta()">Salvar lançamento</button></div>`:''}
+  <div class="chips" style="margin:16px 0 12px">
+    ${[['todas','Todas'],['pagar','A pagar'],['receber','A receber']].map(([v,l])=>
+      `<button class="chip ${filtroConta===v?'ativo':''}" onclick="filtroConta='${v}';render()">${l}</button>`).join('')}
+  </div>
+  <div class="table-wrap"><table><thead><tr><th>Tipo</th><th>Descrição</th><th>Categoria</th><th>Valor</th><th>Vencimento</th><th>Status</th><th></th></tr></thead><tbody>
+  ${lista.map(c=>{const vencida=c.status==='aberta'&&c.vencimento<hojeISO;return `<tr>
+    <td>${c.tipo==='pagar'?'<span class="badge st-cancelado">a pagar</span>':'<span class="badge st-pronto">a receber</span>'}</td>
+    <td><strong>${esc(c.descricao)}</strong></td><td>${esc(c.categoria||'—')}</td>
+    <td><strong>${fmt(c.valor)}</strong></td>
+    <td class="${vencida?'alerta':''}">${c.vencimento.split('-').reverse().join('/')}${vencida?' · vencida':''}</td>
+    <td>${c.status==='aberta'?'<span class="warn">aberta</span>':'<span class="ok">'+(c.tipo==='pagar'?'paga':'recebida')+(c.baixaEm?' em '+c.baixaEm.split('-').reverse().join('/'):'')+'</span>'}</td>
+    <td style="white-space:nowrap">${c.status==='aberta'
+      ?`<button class="btn btn-sm btn-gold" onclick="baixarConta('${c.id}')">${c.tipo==='pagar'?'Dar baixa (paguei)':'Dar baixa (recebi)'}</button>`
+      :`<button class="btn btn-sm" onclick="reabrirConta('${c.id}')">Reabrir</button>`}
+      <button class="btn btn-sm" onclick="excluirConta('${c.id}')">Excluir</button></td></tr>`;}).join('')
+    ||'<tr><td colspan="7">Nenhum lançamento.</td></tr>'}
+  </tbody></table></div>
+  <p class="small muted" style="margin-top:10px">Venda no <strong>fiado</strong> pelo caixa ou pelo fechamento do pedido gera automaticamente uma conta a receber com vencimento em 7 dias.</p>`;
+}
+function cadastrarConta(){
+  const desc=document.getElementById('conta-desc').value.trim();
+  const valor=parseFloat(document.getElementById('conta-valor').value)||0;
+  if(!desc||valor<=0){toast('Informe descrição e valor');return;}
+  DB.contas.unshift({id:'conta-'+(++seq),tipo:document.getElementById('conta-tipo').value,
+    descricao:desc,categoria:document.getElementById('conta-cat').value.trim(),valor,
+    vencimento:document.getElementById('conta-venc').value||new Date().toISOString().slice(0,10),
+    status:'aberta',baixaEm:null});
+  mostrarFormConta=false;salvar();toast('Lançamento criado');render();}
+function baixarConta(id){const c=DB.contas.find(x=>x.id===id);
+  c.status=c.tipo==='pagar'?'paga':'recebida';c.baixaEm=new Date().toISOString().slice(0,10);
+  salvar();toast('Baixa registrada: '+c.descricao);render();}
+function reabrirConta(id){const c=DB.contas.find(x=>x.id===id);c.status='aberta';c.baixaEm=null;salvar();render();}
+function excluirConta(id){if(!confirm('Excluir este lançamento?'))return;
+  DB.contas=DB.contas.filter(x=>x.id!==id);salvar();toast('Lançamento excluído');render();}
+function exportarContasCSV(){
+  baixarCSV('contas-seu-burguer.csv',[['Tipo','Descrição','Categoria','Valor','Vencimento','Status','Baixa em'],
+    ...DB.contas.map(c=>[c.tipo,c.descricao,c.categoria||'',c.valor.toFixed(2).replace('.',','),
+      c.vencimento.split('-').reverse().join('/'),c.status,c.baixaEm?c.baixaEm.split('-').reverse().join('/'):''])]);}
+
+// ---------- promoções / cupons ----------
+let mostrarFormCupom=false;
+function telaPromocoes(){
+  const hojeISO=new Date().toISOString().slice(0,10);
+  app().innerHTML=head('Promoções e cupons','Cupons configuráveis valem no cardápio digital (e o desconto do caixa convive com eles)',
+    `<button class="btn btn-gold" onclick="mostrarFormCupom=!mostrarFormCupom;render()">${mostrarFormCupom?'Fechar cadastro':'+ Novo cupom'}</button>`)
+  +`<div class="grid">
+    ${kpiCard(DB.cupons.filter(c=>c.ativo).length,'Cupons ativos')}
+    ${kpiCard(DB.pedidos.filter(p=>p.desconto?.cupom).length,'Pedidos com cupom')}
+    ${kpiCard(fmt(DB.pedidos.reduce((s,p)=>s+descontoDe(p),0)),'Descontos concedidos no período')}
+  </div>
+  ${mostrarFormCupom?`<div class="card" style="margin-top:14px"><h3>Novo cupom</h3>
+    <div class="form-grid">
+      <label>Código<input id="cupom-codigo" placeholder="Ex.: EXTRA15" style="text-transform:uppercase"></label>
+      <label>Tipo<select id="cupom-tipo"><option value="%">% de desconto</option><option value="R$">R$ de desconto</option></select></label>
+      <label>Valor<input id="cupom-valor" type="number" step="0.01" min="0" placeholder="10"></label>
+      <label>Validade (opcional)<input id="cupom-validade" type="date"></label>
+      <label>Descrição<input id="cupom-desc" placeholder="Ex.: 15% no fim de semana"></label>
+    </div>
+    <button class="btn btn-gold" style="margin-top:12px" onclick="cadastrarCupom()">Salvar cupom</button></div>`:''}
+  <div class="table-wrap" style="margin-top:16px"><table><thead><tr><th>Código</th><th>Desconto</th><th>Descrição</th><th>Validade</th><th>Usos</th><th>Status</th><th></th></tr></thead><tbody>
+  ${DB.cupons.map(c=>{const vencido=c.validade&&c.validade<hojeISO;return `<tr>
+    <td><strong>${esc(c.codigo)}</strong></td>
+    <td>${c.tipo==='%'?c.valor+'%':fmt(c.valor)}</td><td class="small">${esc(c.descricao||'—')}</td>
+    <td>${c.validade?c.validade.split('-').reverse().join('/'):'sem validade'}</td>
+    <td>${DB.pedidos.filter(p=>p.desconto?.cupom===c.codigo).length}</td>
+    <td>${!c.ativo?'<span class="muted">inativo</span>':vencido?'<span class="alerta">vencido</span>':'<span class="ok">ativo</span>'}</td>
+    <td style="white-space:nowrap"><button class="btn btn-sm" onclick="alternarCupom('${c.id}')">${c.ativo?'Desativar':'Ativar'}</button>
+    <button class="btn btn-sm" onclick="excluirCupom('${c.id}')">Excluir</button></td></tr>`;}).join('')}
+  </tbody></table></div>
+  <div class="card" style="margin-top:16px"><h3>Promoções da reabertura (aprovadas)</h3>
+    <div class="linha"><span>Cupom VOLTEI10 — 10% no 1º pedido delivery de seguidor, 05/01 a 11/01/2027</span><span class="ok">configurado</span></div>
+    <div class="linha"><span>Batata frita 150g para os 30 primeiros pedidos delivery de 05/01/2027</span><span class="muted small">controlar na fila de pedidos do dia</span></div>
+  </div>`;
+}
+function cadastrarCupom(){
+  const codigo=document.getElementById('cupom-codigo').value.trim().toUpperCase();
+  const valor=parseFloat(document.getElementById('cupom-valor').value)||0;
+  if(!codigo||valor<=0){toast('Informe código e valor do cupom');return;}
+  if(DB.cupons.some(c=>c.codigo===codigo)){toast('Já existe cupom com esse código');return;}
+  DB.cupons.unshift({id:'cupom-'+(++seq),codigo,tipo:document.getElementById('cupom-tipo').value,valor,
+    validade:document.getElementById('cupom-validade').value,
+    descricao:document.getElementById('cupom-desc').value.trim(),ativo:true});
+  mostrarFormCupom=false;salvar();toast('Cupom criado: '+codigo);render();}
+function alternarCupom(id){const c=DB.cupons.find(x=>x.id===id);c.ativo=!c.ativo;salvar();render();}
+function excluirCupom(id){if(!confirm('Excluir este cupom?'))return;
+  DB.cupons=DB.cupons.filter(x=>x.id!==id);salvar();toast('Cupom excluído');render();}
+
+// ---------- fidelidade ----------
+let mostrarFormCliente=false;
+function telaFidelidade(){
+  const f=DB.fidelidade;
+  app().innerHTML=head('Fidelidade','Pontos por cliente: ganha comprando, resgata como desconto no caixa',
+    `<button class="btn btn-gold" onclick="mostrarFormCliente=!mostrarFormCliente;render()">${mostrarFormCliente?'Fechar cadastro':'+ Novo cliente'}</button>`)
+  +`<div class="grid">
+    ${kpiCard(DB.clientes.length,'Clientes cadastrados')}
+    ${kpiCard(DB.clientes.reduce((s,c)=>s+c.pontos,0),'Pontos em circulação')}
+    ${kpiCard(DB.clientes.filter(c=>c.pontos>=f.pontosResgate).length,'Clientes com resgate disponível')}
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Regras (editáveis)</h3>
+    <div class="form-grid">
+      <label>Pontos por R$ 1 gasto<input type="number" step="0.5" min="0" value="${f.pontosPorReal}"
+        onchange="DB.fidelidade.pontosPorReal=parseFloat(this.value)||0;salvar();toast('Regra atualizada');render()"></label>
+      <label>Pontos para resgatar<input type="number" step="10" min="1" value="${f.pontosResgate}"
+        onchange="DB.fidelidade.pontosResgate=parseInt(this.value)||100;salvar();toast('Regra atualizada');render()"></label>
+      <label>Valor do resgate (R$)<input type="number" step="1" min="0" value="${f.valorResgate}"
+        onchange="DB.fidelidade.valorResgate=parseFloat(this.value)||0;salvar();toast('Regra atualizada');render()"></label>
+    </div>
+    <p class="small muted">Exemplo atual: cada R$ 1 gasto = ${f.pontosPorReal} ponto(s); ${f.pontosResgate} pontos = ${fmt(f.valorResgate)} de desconto no caixa. No cardápio digital, o cliente informa o telefone e já acumula.</p>
+  </div>
+  ${mostrarFormCliente?`<div class="card" style="margin-top:14px"><h3>Novo cliente</h3>
+    <div class="form-grid">
+      <label>Nome<input id="cli-nome" placeholder="Nome"></label>
+      <label>Telefone<input id="cli-tel" placeholder="55999990000"></label>
+      <label>Pontos iniciais<input id="cli-pontos" type="number" min="0" value="0"></label>
+    </div>
+    <button class="btn btn-gold" style="margin-top:12px" onclick="cadastrarCliente()">Salvar cliente</button></div>`:''}
+  <div class="table-wrap" style="margin-top:16px"><table><thead><tr><th>Cliente</th><th>Telefone</th><th>Pontos</th><th>Resgate</th><th>Ajuste manual</th></tr></thead><tbody>
+  ${DB.clientes.map(c=>`<tr><td><strong>${esc(c.nome)}</strong></td><td>${esc(c.telefone||'—')}</td>
+    <td><strong>${c.pontos}</strong></td>
+    <td>${c.pontos>=f.pontosResgate?`<span class="ok">${fmt(f.valorResgate)} disponível</span>`:`<span class="muted small">faltam ${f.pontosResgate-c.pontos} pontos</span>`}</td>
+    <td style="white-space:nowrap"><button class="btn btn-sm" onclick="ajustarPontos('${c.id}',10)">+10</button>
+    <button class="btn btn-sm" onclick="ajustarPontos('${c.id}',-10)">−10</button></td></tr>`).join('')
+    ||'<tr><td colspan="5">Nenhum cliente cadastrado.</td></tr>'}
+  </tbody></table></div>
+  <h2>Histórico de pontos</h2>
+  <div class="table-wrap"><table><thead><tr><th>Data</th><th>Cliente</th><th>Pontos</th><th>Motivo</th></tr></thead><tbody>
+  ${f.historico.slice(0,20).map(h=>`<tr><td>${new Date(h.data).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td>
+    <td>${esc(h.cliente)}</td><td class="${h.pontos<0?'alerta':'ok'}">${h.pontos>0?'+':''}${h.pontos}</td>
+    <td class="small">${esc(h.motivo)}</td></tr>`).join('')||'<tr><td colspan="4">Sem movimentações.</td></tr>'}
+  </tbody></table></div>`;
+}
+function cadastrarCliente(){
+  const nome=document.getElementById('cli-nome').value.trim();
+  if(!nome){toast('Informe o nome do cliente');return;}
+  const pontos=parseInt(document.getElementById('cli-pontos').value)||0;
+  DB.clientes.push({id:'cli-'+(++seq),nome,telefone:document.getElementById('cli-tel').value.replace(/\D/g,''),pontos});
+  if(pontos)DB.fidelidade.historico.unshift({data:agora(),cliente:nome,pontos,motivo:'Saldo inicial (cadastro)'});
+  mostrarFormCliente=false;salvar();toast('Cliente cadastrado: '+nome);render();}
+function ajustarPontos(id,delta){
+  const c=DB.clientes.find(x=>x.id===id);c.pontos=Math.max(0,c.pontos+delta);
+  DB.fidelidade.historico.unshift({data:agora(),cliente:c.nome,pontos:delta,motivo:'Ajuste manual'});
+  salvar();toast(`${c.nome}: ${c.pontos} pontos`);render();}
 
 // ---------- bot WhatsApp (simulador) ----------
 function telaBot(){

@@ -130,3 +130,37 @@ o preço no balcão é diferente do preço nos apps.**
   R$ 25,00 · comissão R$ 6,25 · líquido R$ 18,75 · custo R$ 7,11 · margem
   líquida R$ 11,64 · CMV líquido 37,9% (no balcão: R$ 20,00, margem
   R$ 12,89, CMV 35,5%).
+
+## Desconto, pagamento dividido e novos módulos (v6)
+Pedido do Renato (30/12/2026): desconto no caixa, várias formas de pagamento
+(inclusive mais de uma ao mesmo tempo) e os módulos de crescimento.
+
+- **Desconto no caixa/PDV**: em **% ou R$**, com **motivo opcional**, aplicado
+  sobre o subtotal (trava no valor da venda). Aparece no pedido, na comanda
+  80mm, no financeiro (KPI "Descontos concedidos") e no CSV de vendas.
+  Convive com o cupom do cardápio digital.
+- **Pagamento dividido**: dinheiro, Pix, cartão crédito, cartão débito,
+  vale-refeição/alimentação e fiado/a receber. No PDV, adicione pagamentos
+  parciais até fechar o total (mostra **pago / falta receber / troco**);
+  dinheiro acima do restante vira troco; formas sem dinheiro não passam do
+  total. Atalhos "Tudo no dinheiro/Pix/cartão". No **detalhe do pedido**
+  também dá para registrar pagamento parcial até fechar. O pedido grava a
+  **lista de pagamentos**; financeiro soma por forma considerando os parciais;
+  a comanda lista cada forma (com recebido/troco).
+- **Fiado** gera automaticamente uma **conta a receber** (vencimento em 7 dias).
+- **Entregas · Motoboys**: cadastro (telefone, veículo, taxa padrão),
+  atribuição de motoboy ao pedido de delivery (grava a taxa), fila de
+  entregas com "saiu/entregue", entregas e taxas acumuladas por motoboy.
+- **Contas a pagar/receber**: lançamentos com categoria, vencimento, baixa
+  (paguei/recebi), reabrir, excluir, alerta de vencidas e de vencendo em
+  até 3 dias, CSV. Dashboard mostra contas vencendo e entregas em andamento.
+- **Promoções e cupons**: cupons configuráveis (% ou R$, validade, ativar/
+  desativar) além do **VOLTEI10**; o cardápio digital valida qualquer cupom
+  ativo e lista os disponíveis. Contagem de usos por cupom.
+- **Fidelidade**: pontos por cliente (regra editável: pontos por R$ 1,
+  pontos para resgate e valor do resgate; padrão 1 ponto/R$ 1, 100 pontos =
+  R$ 10). Ganha pontos no caixa e no cardápio digital (pelo telefone),
+  resgata como desconto no PDV, histórico de pontos e ajuste manual.
+- Lógica de desconto/pagamento dividido testada em Node (16 casos: %/R$,
+  trava no subtotal, dividido Pix+dinheiro com troco, parcial, três formas,
+  fiado, excesso sem dinheiro).

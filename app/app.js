@@ -78,18 +78,23 @@ const IFOOD_IMPORT = {
 function aplicarItensIfood(){IFOOD_IMPORT.novos.forEach(p=>{if(!CARDAPIO.find(x=>x.id===p.id))CARDAPIO.push(p);});}
 function origemDe(p){return p.origem||(DB.origens&&DB.origens[p.id])||null;}
 function importarIfood(){
-  if(!confirm('Aplicar os preços e itens do iFood (captura de 29/12/2026) ao cardápio digital? Itens locais sem correspondente no iFood são mantidos, e fichas técnicas/CMV não são apagados.'))return;
+  if(!confirm('Importar os preços do iFood (captura de 29/12/2026) para a coluna de preço iFood? O preço do balcão/cardápio próprio NÃO é alterado. Itens locais sem correspondente e fichas técnicas/CMV são mantidos.'))return;
   aplicarItensIfood();
-  DB.origens=DB.origens||{};
-  Object.entries(IFOOD_IMPORT.precos).forEach(([id,preco])=>{DB.precos[id]=preco;DB.origens[id]='iFood';});
+  DB.origens=DB.origens||{};DB.precosCanal=DB.precosCanal||{};
+  Object.entries(IFOOD_IMPORT.precos).forEach(([id,preco])=>{
+    DB.precosCanal[id]={...(DB.precosCanal[id]||{}),iFood:preco};DB.origens[id]='iFood';});
+  IFOOD_IMPORT.novos.forEach(item=>{
+    DB.precosCanal[item.id]={...(DB.precosCanal[item.id]||{}),iFood:item.preco};});
   DB.ifood={aplicado:true,data:IFOOD_IMPORT.data,pedidoMinimo:IFOOD_IMPORT.pedidoMinimo};
-  salvar();toast('Cardápio do iFood aplicado: preços atualizados e '+IFOOD_IMPORT.novos.length+' itens novos');render();
+  salvar();toast('iFood importado para a coluna iFood (balcão intacto): '+IFOOD_IMPORT.novos.length+' itens novos');render();
 }
 function desfazerImportacaoIfood(){
-  if(!confirm('Voltar aos preços do cardápio local? Os itens novos do iFood continuam no cardápio.'))return;
-  Object.keys(IFOOD_IMPORT.precos).forEach(id=>{delete DB.precos[id];if(DB.origens)delete DB.origens[id];});
+  if(!confirm('Limpar os preços manuais da coluna iFood? O canal volta a usar o acréscimo % configurado sobre o preço base.'))return;
+  [...Object.keys(IFOOD_IMPORT.precos),...IFOOD_IMPORT.novos.map(i=>i.id)].forEach(id=>{
+    if(DB.precosCanal&&DB.precosCanal[id])delete DB.precosCanal[id].iFood;
+    if(DB.origens)delete DB.origens[id];});
   DB.ifood={aplicado:false,data:IFOOD_IMPORT.data,pedidoMinimo:IFOOD_IMPORT.pedidoMinimo};
-  salvar();toast('Preços locais restaurados');render();
+  salvar();toast('Coluna iFood limpa — vale o acréscimo % configurado');render();
 }
 
 const INSUMOS_SEED = [
@@ -119,6 +124,22 @@ const INSUMOS_SEED = [
 ];
 
 const CANAIS = ['Balcão','Cardápio Digital','WhatsApp','iFood','99Food','Keeta'];
+const CANAIS_BASE = ['Balcão','Cardápio Digital','WhatsApp']; // preço próprio, sem taxa de app
+// Preço por canal (decisão do Renato, 29/12/2026): devido à porcentagem dos
+// apps de delivery, o preço no balcão é diferente do preço nos apps.
+// acrescimo = % sobre o preço base; comissao = % do app sobre a venda.
+// Comissão padrão 0% de propósito: preencher com a taxa real do contrato
+// de cada app (não inventamos taxa oficial). Acréscimos de 99Food/Keeta
+// são sugestão da demonstração, editáveis em Preços por canal.
+function canaisCfgPadrao(){return {
+  'Balcão':{acrescimo:0,comissao:0},'Cardápio Digital':{acrescimo:0,comissao:0},
+  'WhatsApp':{acrescimo:0,comissao:0},'iFood':{acrescimo:25,comissao:0},
+  '99Food':{acrescimo:20,comissao:0},'Keeta':{acrescimo:20,comissao:0}};}
+function precosCanalPadrao(){
+  const pc={};
+  Object.entries(IFOOD_IMPORT.precos).forEach(([id,preco])=>pc[id]={iFood:preco});
+  IFOOD_IMPORT.novos.forEach(i=>pc[i.id]={iFood:i.preco});
+  return pc;}
 const STATUS = ['novo','preparando','pronto','saiu','entregue','cancelado'];
 const fmt = v => v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const agora = () => new Date().toISOString();
@@ -127,10 +148,14 @@ let seq = 1000;
 // ---------- estado / persistência ----------
 function seed(){
   const insumos={};INSUMOS_SEED.forEach(([id,nome,un,qtd,min,custo,fornecedor])=>insumos[id]={id,nome,un,qtd,min,custo,fornecedor:fornecedor||''});
+  const canaisCfg=canaisCfgPadrao(),precosCanal=precosCanalPadrao();
+  const precoSeed=(pid,canal)=>{const p=CARDAPIO.find(x=>x.id===pid);
+    return precosCanal[pid]?.[canal]??Math.round(p.preco*(1+(canaisCfg[canal]?.acrescimo||0)/100)*100)/100;};
   const mk=(canal,cliente,itens,pagamento,status,tipo='delivery',minAtras=0,obs='')=>({
-    id:++seq,canal,cliente,itens:itens.map(([pid,q])=>({pid,q})),pagamento,status,tipo,obs,
+    id:++seq,canal,cliente,itens:itens.map(([pid,q])=>({pid,q,precoUnit:precoSeed(pid,canal)})),
+    pagamento,status,tipo,obs,
     criado:new Date(Date.now()-minAtras*60000).toISOString(),
-    total:itens.reduce((s,[pid,q])=>s+CARDAPIO.find(p=>p.id===pid).preco*q,0)});
+    total:itens.reduce((s,[pid,q])=>s+precoSeed(pid,canal)*q,0)});
   const pedidos=[
     mk('iFood','Maria S. (demo)',[['queridinho',1],['batata150',1],['refri-lata',1]],'Pago online (iFood)','novo','delivery',4,'Sem cebola'),
     mk('99Food','João P. (demo)',[['brabo',2]],'Pago online (99Food)','preparando','delivery',12),
@@ -146,14 +171,21 @@ function seed(){
   const config={lojaAberta:true,delivery:true,retirada:true,balcao:true,taxaEntrega:0,tempoPreparo:25,
     canais:{'Balcão':true,'Cardápio Digital':true,'WhatsApp':true,'iFood':true,'99Food':true,'Keeta':true}};
   const movimentacoes=Object.values(insumos).map(i=>({id:'m'+(++seq),data:agora(),insumoId:i.id,tipo:'estoque inicial',qtd:i.qtd,saldo:i.qtd,motivo:'Saldo inicial da demonstração'}));
-  return {insumos,pedidos,seq,config,movimentacoes,precos:{},fichas:{},origens:{},ifood:null};
+  return {insumos,pedidos,seq,config,movimentacoes,precos:{},fichas:{},origens:{},canaisCfg,precosCanal,ifood:{aplicado:true,data:IFOOD_IMPORT.data,pedidoMinimo:IFOOD_IMPORT.pedidoMinimo}};
 }
 let DB;
 try{DB=JSON.parse(localStorage.getItem('seuburguer-mvp'))||null;}catch(e){DB=null;}
-if(!DB||!DB.config){DB=seed();salvar();}else{seq=DB.seq||1000;
+if(!DB||!DB.config){DB=seed();aplicarItensIfood();salvar();}else{seq=DB.seq||1000;
   // migração de versões anteriores da demo
   DB.movimentacoes=DB.movimentacoes||[];DB.precos=DB.precos||{};DB.fichas=DB.fichas||{};DB.origens=DB.origens||{};
-  if(DB.ifood&&DB.ifood.aplicado)aplicarItensIfood();
+  DB.canaisCfg=DB.canaisCfg||canaisCfgPadrao();
+  CANAIS.forEach(c=>{DB.canaisCfg[c]={acrescimo:0,comissao:0,...(DB.canaisCfg[c]||{})};});
+  DB.precosCanal=DB.precosCanal||precosCanalPadrao();
+  // migração v4->v5: preço do iFood que sobrescrevia o base volta para a coluna iFood
+  if(DB.ifood&&DB.ifood.aplicado){aplicarItensIfood();
+    Object.entries(IFOOD_IMPORT.precos).forEach(([id,preco])=>{
+      if(DB.precos[id]===preco)delete DB.precos[id];
+      DB.precosCanal[id]={...(DB.precosCanal[id]||{}),iFood:preco};});}
   INSUMOS_SEED.forEach(([id,nome,un,qtd,min,custo,fornecedor])=>{
     if(!DB.insumos[id])DB.insumos[id]={id,nome,un,qtd,min,custo,fornecedor:fornecedor||''};
     else if(DB.insumos[id].fornecedor===undefined)DB.insumos[id].fornecedor=fornecedor||'';});
@@ -161,11 +193,26 @@ if(!DB||!DB.config){DB=seed();salvar();}else{seq=DB.seq||1000;
 function salvar(){DB.seq=seq;localStorage.setItem('seuburguer-mvp',JSON.stringify(DB));}
 function resetDemo(){if(confirm('Apagar os dados desta demonstração e voltar aos exemplos?')){localStorage.removeItem('seuburguer-mvp');DB=seed();salvar();pedidoAberto=null;toast('Demonstração resetada');render();}}
 const prod=id=>CARDAPIO.find(p=>p.id===id);
-const precoDe=p=>DB.precos[p.id]??p.preco;
+const precoDe=p=>DB.precos[p.id]??p.preco; // preço base: balcão / cardápio próprio
+const cfgCanal=c=>DB.canaisCfg?.[c]||{acrescimo:0,comissao:0};
+// Preço do item num canal: preço manual/importado do canal, senão base + acréscimo %
+function precoCanal(p,canal){
+  const manual=DB.precosCanal?.[p.id]?.[canal];
+  if(manual!=null)return manual;
+  return Math.round(precoDe(p)*(1+(cfgCanal(canal).acrescimo||0)/100)*100)/100;}
+const precoManualCanal=(p,canal)=>DB.precosCanal?.[p.id]?.[canal]!=null;
+const comissaoCanal=c=>cfgCanal(c).comissao||0;
+// receita líquida de um pedido após a comissão do app (0% até preencher a taxa real)
+const comissaoPedido=p=>Math.round(p.total*comissaoCanal(p.canal))/100;
+const liquidoPedido=p=>p.total-comissaoPedido(p);
+const precoItemPedido=(p,i)=>i.precoUnit??precoCanal(prod(i.pid),p.canal);
 const fichaDe=p=>DB.fichas[p.id]||p.ficha||{};
 function custoPrato(p){return Object.entries(fichaDe(p)).reduce((s,[ins,qt])=>s+(DB.insumos[ins]?.custo||0)*qt,0)
   +(p.cat==='Bebidas'?0:(DB.insumos.embalagem?.custo||0));}
-const cmvPrato=p=>precoDe(p)?custoPrato(p)/precoDe(p)*100:0;
+const cmvPrato=(p,canal)=>{const pr=canal?precoCanal(p,canal):precoDe(p);return pr?custoPrato(p)/pr*100:0;};
+// CMV líquido do canal: custo ÷ (preço do canal − comissão do app)
+const cmvLiquidoPrato=(p,canal)=>{const liq=precoCanal(p,canal)*(1-comissaoCanal(canal)/100);
+  return liq>0?custoPrato(p)/liq*100:0;};
 const margemPrato=p=>precoDe(p)-custoPrato(p);
 function semaforo(cmv){return cmv<=40?['saudável','ok']:cmv<=50?['atenção','warn']:['crítico','alerta'];}
 const pct=v=>v.toFixed(1).replace('.',',')+'%';
@@ -187,8 +234,9 @@ function estornarInsumos(p){
     if(prod(pid).cat!=='Bebidas'&&DB.insumos.embalagem){DB.insumos.embalagem.qtd+=q;
       registrarMov('embalagem','estorno (cancelamento)',q,`Pedido #${p.id} cancelado`);}});}
 function novoPedido(canal,cliente,itens,pagamento,tipo,obs=''){
+  itens=itens.map(i=>({...i,precoUnit:precoCanal(prod(i.pid),canal)}));
   const p={id:++seq,canal,cliente,itens,pagamento,status:'novo',tipo,obs,criado:agora(),
-    total:itens.reduce((s,i)=>s+precoDe(prod(i.pid))*i.q,0),
+    total:itens.reduce((s,i)=>s+i.precoUnit*i.q,0),
     custo:itens.reduce((s,i)=>s+custoPrato(prod(i.pid))*i.q,0)};
   DB.pedidos.unshift(p);const faltas=baixarInsumos(itens,p.id);salvar();return {pedido:p,faltas};}
 const custoPedido=p=>p.custo??p.itens.reduce((s,i)=>s+custoPrato(prod(i.pid))*i.q,0);
@@ -211,7 +259,7 @@ const ico=(n,s=18)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="n
 const NAV=[
   ['Operação',[['dashboard','Dashboard'],['pedidos','Pedidos'],['kds','Cozinha · KDS'],['pdv','Caixa / PDV']]],
   ['Vendas',[['cardapio','Cardápio Digital'],['bot','Bot WhatsApp']]],
-  ['Gestão',[['estoque','Estoque'],['insumos','Insumos'],['custos','Custos & CMV'],['financeiro','Financeiro'],['config','Configurações']]],
+  ['Gestão',[['estoque','Estoque'],['insumos','Insumos'],['precos','Preços por canal'],['custos','Custos & CMV'],['financeiro','Financeiro'],['config','Configurações']]],
 ];
 const canalClass=c=>({'iFood':'ch-ifood','99Food':'ch-99food','Keeta':'ch-keeta','WhatsApp':'ch-whatsapp','Balcão':'ch-balcao','Cardápio Digital':'ch-cardapio'}[c]||'ch-balcao');
 const canalBadge=c=>`<span class="ch ${canalClass(c)}">${c}</span>`;
@@ -259,7 +307,7 @@ function render(){
   const b=document.getElementById('badge-novos');if(b){b.textContent=novos;b.style.display=novos?'grid':'none';}
   document.getElementById('store-status-text').textContent=DB.config.lojaAberta?'Loja aberta · delivery':'Loja fechada';
   ({dashboard:telaDashboard,pedidos:telaPedidos,kds:telaKDS,pdv:telaPDV,cardapio:telaCardapio,
-    estoque:telaEstoque,insumos:telaInsumos,custos:telaCustos,financeiro:telaFinanceiro,bot:telaBot,config:telaConfig}[tela])();
+    estoque:telaEstoque,insumos:telaInsumos,precos:telaPrecos,custos:telaCustos,financeiro:telaFinanceiro,bot:telaBot,config:telaConfig}[tela])();
 }
 function filtraBusca(lista){
   const q=buscaGlobal.trim().toLowerCase();if(!q)return lista;
@@ -343,8 +391,9 @@ function detalhePedido(id){
   <p class="muted" style="margin-top:10px"><strong>Cliente:</strong> ${esc(p.cliente)} · <strong>Tipo:</strong> ${p.tipo}
     · <strong>Pagamento:</strong> ${esc(p.pagamento)} · <strong>Recebido:</strong> ${hora(p.criado)} (há ${minutosDesde(p.criado)} min)</p>
   ${p.obs?`<p><strong>Observações:</strong> ${esc(p.obs)}</p>`:''}
-  ${p.itens.map(i=>`<div class="linha"><span>${i.q}x ${prod(i.pid).nome}</span><span>${fmt(precoDe(prod(i.pid))*i.q)}</span></div>`).join('')}
-  <div class="linha"><strong>Total</strong><strong>${fmt(p.total)}</strong></div>
+  ${p.itens.map(i=>`<div class="linha"><span>${i.q}x ${prod(i.pid).nome} <span class="muted small">(${fmt(precoItemPedido(p,i))} no ${p.canal})</span></span><span>${fmt(precoItemPedido(p,i)*i.q)}</span></div>`).join('')}
+  <div class="linha"><strong>Total (preço ${p.canal})</strong><strong>${fmt(p.total)}</strong></div>
+  ${comissaoCanal(p.canal)?`<div class="linha"><span>Comissão ${p.canal} (${pct(comissaoCanal(p.canal))})</span><span>− ${fmt(comissaoPedido(p))}</span></div><div class="linha"><span>Receita líquida</span><strong>${fmt(liquidoPedido(p))}</strong></div>`:''}
   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
     ${prox?`<button class="btn btn-gold" onclick="mudarStatus(${p.id},'${prox}')">Avançar para ${prox}</button>`:''}
     <button class="btn" onclick="imprimirComanda(${p.id})">Imprimir comanda</button>
@@ -366,9 +415,9 @@ function imprimirComanda(id){
    <h2>SEU BURGUER</h2><div style="text-align:center">Você merece o extraordinário<br>Rua Tuiuti, 2083 — Santa Maria/RS<br>(55) 99170-1028</div><hr>
    <div><strong>PEDIDO #${p.id}</strong> — ${p.canal}<br>${new Date(p.criado).toLocaleString('pt-BR')}<br>
    Cliente: ${esc(p.cliente)}<br>Tipo: ${p.tipo}</div><hr>
-   ${p.itens.map(i=>`<div>${i.q}x ${prod(i.pid).nome} .... ${fmt(precoDe(prod(i.pid))*i.q)}</div>`).join('')}
+   ${p.itens.map(i=>`<div>${i.q}x ${prod(i.pid).nome} (${fmt(precoItemPedido(p,i))}) .... ${fmt(precoItemPedido(p,i)*i.q)}</div>`).join('')}
    ${p.obs?`<hr><div>OBS: ${esc(p.obs)}</div>`:''}<hr>
-   <div><strong>TOTAL: ${fmt(p.total)}</strong><br>Pagamento: ${esc(p.pagamento)}</div><hr>
+   <div><strong>TOTAL (${p.canal}): ${fmt(p.total)}</strong><br>Pagamento: ${esc(p.pagamento)}</div><hr>
    <div style="text-align:center">Obrigado pela preferência!</div>`;
   document.body.className='print-comanda';window.print();document.body.className='';
 }
@@ -397,7 +446,7 @@ function telaKDS(){
 }
 
 // ---------- PDV / cardápio digital ----------
-function gradeProdutos(carrinho,fn){
+function gradeProdutos(carrinho,fn,canal='Balcão'){
   const q=buscaGlobal.trim().toLowerCase();
   const cats=[...new Set(CARDAPIO.map(p=>p.cat))];
   return cats.map(cat=>{
@@ -405,17 +454,17 @@ function gradeProdutos(carrinho,fn){
     if(!itens.length)return '';
     return `<h2 class="cat-title">${cat}</h2><div class="produtos">
     ${itens.map(p=>`<div class="produto"><h4>${p.nome}${origemDe(p)?` <span class="badge ch-ifood" title="Preço/item importado do iFood em ${IFOOD_IMPORT.data}">iFood</span>`:''}</h4><p>${p.desc}</p>
-      <div class="row"><span class="preco">${fmt(precoDe(p))}</span>
+      <div class="row"><span class="preco">${fmt(precoCanal(p,canal))}</span>
       ${carrinho[p.id]?`<span class="qty"><button onclick="${fn}('${p.id}',-1)" aria-label="Diminuir">−</button>${carrinho[p.id]}<button onclick="${fn}('${p.id}',1)" aria-label="Aumentar">+</button></span>`
         :`<button class="btn btn-sm btn-gold" onclick="${fn}('${p.id}',1)">Adicionar</button>`}
       </div></div>`).join('')}</div>`;}).join('')||'<div class="card empty">Nenhum produto encontrado na busca.</div>';
 }
-function resumoCarrinho(carrinho){
+function resumoCarrinho(carrinho,canal='Balcão'){
   const itens=Object.entries(carrinho).filter(([,q])=>q>0);
-  const total=itens.reduce((s,[id,q])=>s+precoDe(prod(id))*q,0);
+  const total=itens.reduce((s,[id,q])=>s+precoCanal(prod(id),canal)*q,0);
   return {itens:itens.map(([pid,q])=>({pid,q})),total,
-    html:itens.length?itens.map(([id,q])=>`<div class="linha"><span>${q}x ${prod(id).nome}</span><span>${fmt(prod(id).preco*q)}</span></div>`).join('')
-      +`<div class="linha"><strong>Total</strong><strong>${fmt(total)}</strong></div>`:'<p class="muted">Carrinho vazio. Adicione itens ao lado.</p>'};
+    html:itens.length?itens.map(([id,q])=>`<div class="linha"><span>${q}x ${prod(id).nome}</span><span>${fmt(precoCanal(prod(id),canal)*q)}</span></div>`).join('')
+      +`<div class="linha"><strong>Total (${canal})</strong><strong>${fmt(total)}</strong></div>`:'<p class="muted">Carrinho vazio. Adicione itens ao lado.</p>'};
 }
 function addPDV(id,d){carrinhoPDV[id]=Math.max(0,(carrinhoPDV[id]||0)+d);render();}
 function telaPDV(){
@@ -439,12 +488,12 @@ function fecharPDV(){
 }
 function addDigital(id,d){carrinhoDigital[id]=Math.max(0,(carrinhoDigital[id]||0)+d);render();}
 function telaCardapio(){
-  const r=resumoCarrinho(carrinhoDigital);
+  const r=resumoCarrinho(carrinhoDigital,'Cardápio Digital');
   app().innerHTML=head('Cardápio Digital','Reabertura 05/01/2027 · delivery e retirada · 11h às 23h · Rua Tuiuti, 2083',
     `<button class="btn" onclick="importarIfood()">Importar do iFood</button>`)
-  +(DB.ifood&&DB.ifood.aplicado?`<div class="card" style="margin-bottom:14px"><strong>Preços importados do iFood</strong> <span class="small muted">(captura de ${IFOOD_IMPORT.data}; itens com selo iFood). Para voltar aos preços locais, use Configurações.</span></div>`:'')
+  +(DB.ifood&&DB.ifood.aplicado?`<div class="card" style="margin-bottom:14px"><strong>Preço por canal ativo:</strong> <span class="small muted">aqui valem os preços próprios (balcão/cardápio digital). Os preços do iFood (captura de ${IFOOD_IMPORT.data}) ficam na coluna iFood em Preços por canal, sem sobrescrever o balcão.</span></div>`:'')
   +(!DB.config.lojaAberta?'<div class="card" style="border-color:#ead9a0;background:var(--gold-soft);margin-bottom:14px"><strong>Loja fechada no momento.</strong> Você pode ver o cardápio e voltar no horário de funcionamento.</div>':'')
-  +`<div class="layout2"><div>${gradeProdutos(carrinhoDigital,'addDigital')}</div>
+  +`<div class="layout2"><div>${gradeProdutos(carrinhoDigital,'addDigital','Cardápio Digital')}</div>
   <div class="card carrinho"><h3>Seu pedido</h3>${r.html}
     <label>Seu nome<input id="dig-nome" placeholder="Nome"></label>
     <label>Como quer receber?<select id="dig-tipo">
@@ -458,7 +507,7 @@ function telaCardapio(){
   </div></div>`;
 }
 function finalizarDigital(){
-  const r=resumoCarrinho(carrinhoDigital);
+  const r=resumoCarrinho(carrinhoDigital,'Cardápio Digital');
   const nome=document.getElementById('dig-nome').value||'Cliente (cardápio digital)';
   const tipo=document.getElementById('dig-tipo').value;
   const end=document.getElementById('dig-end').value;
@@ -587,6 +636,67 @@ function exportarInsumosCSV(){
     ...Object.values(DB.insumos).map(i=>[i.nome,i.qtd,i.un,i.min,i.custo.toFixed(3).replace('.',','),(i.qtd*i.custo).toFixed(2).replace('.',','),i.fornecedor||''])]);
 }
 
+// ---------- preços por canal ----------
+function telaPrecos(){
+  const q=buscaGlobal.trim().toLowerCase();
+  const itens=CARDAPIO.filter(p=>!q||p.nome.toLowerCase().includes(q)||p.cat.toLowerCase().includes(q));
+  const cfgCard=canal=>{const c=cfgCanal(canal);const app=CANAIS_BASE.includes(canal);
+    return `<div class="card"><h3>${canalBadge(canal)}</h3>
+    <label>Acréscimo sobre o preço base (%)<input type="number" step="1" min="0" value="${c.acrescimo}"
+      onchange="editarCanalCfg('${canal}','acrescimo',this.value)" aria-label="Acréscimo ${canal}"></label>
+    <label>Comissão do app sobre a venda (%)<input type="number" step="0.5" min="0" max="90" value="${c.comissao}"
+      onchange="editarCanalCfg('${canal}','comissao',this.value)" aria-label="Comissão ${canal}"></label>
+    <p class="small muted">${app?'Canal próprio: sem taxa de app.':'Preencha a comissão com a taxa real do seu contrato — começa em 0% de propósito, sem taxa inventada.'}</p>
+    <p style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-sm" onclick="aplicarAcrescimoCanal('${canal}')">Aplicar acréscimo a todos os itens</button>
+      <button class="btn btn-sm" onclick="limparPrecosCanal('${canal}')">Limpar preços manuais</button></p></div>`;};
+  app().innerHTML=head('Preços por canal','Devido à porcentagem dos apps de delivery, o preço no balcão é diferente do preço nos apps',
+    `<button class="btn" onclick="importarIfood()">Importar do iFood</button>
+     <button class="btn" onclick="exportarPrecosCSV()">Exportar CSV</button>`)
+  +`<div class="card" style="margin-bottom:14px"><p class="small" style="margin:0">
+    <strong>Preço base</strong> = balcão / cardápio digital próprio / WhatsApp.
+    Cada app tem sua coluna: preço manual ou importado (ex.: iFood) vale sobre a fórmula
+    <strong>base + acréscimo %</strong>. Exemplo: <strong>Seu Clássico R$ 20,00 no balcão · R$ 25,00 no iFood</strong>.
+    Editar qualquer célula recalcula CMV por canal na hora.</p></div>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">${CANAIS.map(cfgCard).join('')}</div>
+  <h2>Preço de cada item por canal</h2>
+  <div class="table-wrap"><table><thead><tr><th>Item</th><th>Categoria</th><th>Base (balcão)</th>
+    ${CANAIS.slice(1).map(c=>`<th>${c}</th>`).join('')}<th>Custo</th></tr></thead><tbody>
+  ${itens.map(p=>`<tr><td><strong>${p.nome}</strong>${origemDe(p)?' <span class="badge ch-ifood">iFood</span>':''}</td><td>${p.cat}</td>
+    <td>R$ <input class="input-mini" type="number" step="0.5" min="0" value="${precoDe(p)}"
+      onchange="editarPreco('${p.id}',this.value)" aria-label="Preço base de ${p.nome}"></td>
+    ${CANAIS.slice(1).map(c=>`<td>R$ <input class="input-mini" type="number" step="0.5" min="0" value="${precoCanal(p,c)}"
+      title="${precoManualCanal(p,c)?'Preço manual/importado deste canal':'Base + '+cfgCanal(c).acrescimo+'% (fórmula)'}"
+      onchange="editarPrecoCanal('${p.id}','${c}',this.value)" aria-label="Preço ${c} de ${p.nome}">${precoManualCanal(p,c)?' <span class="muted small" title="manual/importado">●</span>':''}</td>`).join('')}
+    <td>${fmt(custoPrato(p))}</td></tr>`).join('')}
+  </tbody></table></div>
+  <p class="small muted" style="margin-top:10px">● = preço manual ou importado do canal (vale sobre a fórmula). Sem ●, o preço é base + acréscimo % do canal e acompanha mudanças no preço base. "Aplicar acréscimo a todos os itens" grava o valor calculado item a item; "Limpar preços manuais" volta para a fórmula.</p>`;
+}
+function editarCanalCfg(canal,campo,valor){
+  DB.canaisCfg[canal][campo]=Math.max(0,parseFloat(String(valor).replace(',','.'))||0);
+  salvar();toast(`${canal}: ${campo==='acrescimo'?'acréscimo':'comissão'} atualizado — preços e CMV recalculados`);render();}
+function editarPrecoCanal(id,canal,valor){
+  const v=Math.max(0,parseFloat(String(valor).replace(',','.'))||0);
+  DB.precosCanal[id]={...(DB.precosCanal[id]||{}),[canal]:v};
+  salvar();toast(`${prod(id).nome} no ${canal}: ${fmt(v)} (balcão segue ${fmt(precoDe(prod(id)))})`);render();}
+function aplicarAcrescimoCanal(canal){
+  const pctA=cfgCanal(canal).acrescimo;
+  if(!confirm(`Aplicar +${pctA}% sobre o preço base em todos os ${CARDAPIO.length} itens do canal ${canal}? Isso grava o preço item a item (preços manuais atuais do canal são substituídos).`))return;
+  CARDAPIO.forEach(p=>{DB.precosCanal[p.id]={...(DB.precosCanal[p.id]||{}),
+    [canal]:Math.round(precoDe(p)*(1+pctA/100)*100)/100};});
+  salvar();toast(`Acréscimo de ${pctA}% aplicado a todos os itens no ${canal}`);render();}
+function limparPrecosCanal(canal){
+  if(!confirm(`Limpar os preços manuais do ${canal}? O canal volta à fórmula base + ${cfgCanal(canal).acrescimo}%.`))return;
+  Object.values(DB.precosCanal).forEach(pc=>delete pc[canal]);
+  if(canal==='iFood')DB.origens={};
+  salvar();toast(`Preços manuais do ${canal} limpos`);render();}
+function exportarPrecosCSV(){
+  baixarCSV('precos-por-canal-seu-burguer.csv',
+    [['Item','Categoria','Base (balcão)',...CANAIS.slice(1),'Custo'],
+     ...CARDAPIO.map(p=>[p.nome,p.cat,precoDe(p).toFixed(2).replace('.',','),
+       ...CANAIS.slice(1).map(c=>precoCanal(p,c).toFixed(2).replace('.',',')),
+       custoPrato(p).toFixed(2).replace('.',',')])]);}
+
 // ---------- custos & CMV ----------
 let custoOrdem={campo:'cmv',dir:-1},custoCat='Todas',pratoAberto=null;
 function ordenarCustos(campo){
@@ -639,10 +749,14 @@ function telaCustos(){
   <h2>CMV por canal</h2>
   <div class="two-col">
     <div class="card"><h3>CMV % por canal</h3><div class="chart-box"><canvas id="cmv-canais"></canvas></div></div>
-    <div class="card"><h3>Detalhe por canal</h3>
-      ${CANAIS.map(c=>{const ps=vs.filter(p=>p.canal===c);const f=ps.reduce((s,p)=>s+p.total,0),cu=ps.reduce((s,p)=>s+custoPedido(p),0);
-        return `<div class="linha"><span>${canalBadge(c)}</span><span class="small">${fmt(f)} · custo ${fmt(cu)} · <strong>CMV ${f?pct(cu/f*100):'—'}</strong></span></div>`;}).join('')}
-      <p class="small muted">Taxas dos apps (iFood/99Food/Keeta) e custo de entrega não entram no CMV de ingredientes — entram na margem por canal no financeiro real.</p>
+    <div class="card"><h3>Detalhe por canal (com comissão do app)</h3>
+      ${CANAIS.map(c=>{const ps=vs.filter(p=>p.canal===c);const f=ps.reduce((s,p)=>s+p.total,0),
+          cu=ps.reduce((s,p)=>s+custoPedido(p),0),com=ps.reduce((s,p)=>s+comissaoPedido(p),0),liq=f-com;
+        return `<div class="linha"><span>${canalBadge(c)} <span class="muted small">comissão ${pct(comissaoCanal(c))}</span></span>
+          <span class="small">vendas ${fmt(f)} · comissão −${fmt(com)} · líquido ${fmt(liq)} · custo ${fmt(cu)} ·
+          <strong>CMV ${f?pct(cu/f*100):'—'}</strong> · <strong>CMV líquido ${liq>0?pct(cu/liq*100):'—'}</strong> ·
+          margem ${fmt(liq-cu)}</span></div>`;}).join('')}
+      <p class="small muted"><strong>CMV</strong> = custo ÷ vendas do canal. <strong>CMV líquido</strong> = custo ÷ (vendas − comissão do app) — é o que sobra de verdade depois da porcentagem do app. Comissão começa em 0%: preencha a taxa real do seu contrato em <a href="#" onclick="ir('precos');return false">Preços por canal</a>.</p>
     </div>
   </div>`;
   if(typeof Chart!=='undefined'){
@@ -674,7 +788,13 @@ function detalheCusto(p){
   <div class="linha"><span>Custo total do prato</span><strong>${fmt(c)}</strong></div>
   <div class="linha"><span>Preço de venda</span><strong>${fmt(preco)}</strong></div>
   <div class="linha"><span>Margem bruta</span><strong>${fmt(preco-c)} (${pct(preco?(preco-c)/preco*100:0)})</strong></div>
-  <div class="linha"><span>CMV do prato = ${fmt(c)} ÷ ${fmt(preco)} × 100</span><strong class="${cls}">${pct(cmv)} · ${rot}</strong></div>
+  <div class="linha"><span>CMV do prato (balcão) = ${fmt(c)} ÷ ${fmt(preco)} × 100</span><strong class="${cls}">${pct(cmv)} · ${rot}</strong></div>
+  <h4 style="margin:14px 0 6px">Preço e CMV por canal</h4>
+  <div class="table-wrap"><table><thead><tr><th>Canal</th><th>Preço</th><th>Comissão</th><th>Líquido</th><th>Margem</th><th>CMV</th><th>CMV líquido</th></tr></thead><tbody>
+  ${CANAIS.map(canal=>{const pr=precoCanal(p,canal),com=pr*comissaoCanal(canal)/100,liq=pr-com;
+    return `<tr><td>${canalBadge(canal)}</td><td><strong>${fmt(pr)}</strong></td><td>${pct(comissaoCanal(canal))} (−${fmt(com)})</td>
+    <td>${fmt(liq)}</td><td>${fmt(liq-c)}</td><td>${pct(cmvPrato(p,canal))}</td><td><strong>${pct(cmvLiquidoPrato(p,canal))}</strong></td></tr>`;}).join('')}
+  </tbody></table></div>
   <div class="toolbar">
     <select id="add-ins-${p.id}" aria-label="Adicionar ingrediente">${disponiveis.map(i=>`<option value="${i.id}">${esc(i.nome)}</option>`).join('')}</select>
     <input id="add-qtd-${p.id}" type="number" step="any" min="0" placeholder="Qtd" style="width:90px" aria-label="Quantidade">
@@ -685,7 +805,7 @@ function detalheCusto(p){
 }
 function editarPreco(id,valor){
   const v=Math.max(0,parseFloat(String(valor).replace(',','.'))||0);
-  DB.precos[id]=v;salvar();toast(`Preço de ${prod(id).nome} atualizado para ${fmt(v)} — CMV recalculado`);render();
+  DB.precos[id]=v;salvar();toast(`Preço base (balcão) de ${prod(id).nome}: ${fmt(v)} — canais por fórmula e CMV recalculados`);render();
 }
 function editarFicha(pid,ins,valor){
   const p=prod(pid);DB.fichas[pid]={...fichaDe(p)};
@@ -704,12 +824,16 @@ function adicionarNaFicha(pid){
   salvar();toast('Ingrediente adicionado à ficha');render();
 }
 function exportarCustosCSV(){
+  const n=v=>v.toFixed(2).replace('.',',');
   baixarCSV('custos-cmv-seu-burguer.csv',
-    [['Prato','Categoria','Preço de venda','Custo (ficha técnica)','Margem bruta R$','Margem %','CMV %','Semáforo'],
-     ...linhasCusto().map(({p,preco,custo,cmv,margem})=>[p.nome,p.cat,
-       preco.toFixed(2).replace('.',','),custo.toFixed(2).replace('.',','),
-       margem.toFixed(2).replace('.',','),(preco?margem/preco*100:0).toFixed(1).replace('.',','),
-       cmv.toFixed(1).replace('.',','),semaforo(cmv)[0]])]);
+    [['Prato','Categoria','Preço base (balcão)',...CANAIS.slice(1).map(c=>'Preço '+c),
+      'Custo (ficha técnica)','Margem balcão R$','CMV balcão %',
+      ...CANAIS.slice(1).map(c=>'CMV líquido '+c+' %'),'Semáforo'],
+     ...linhasCusto().map(({p,preco,custo,cmv,margem})=>[p.nome,p.cat,n(preco),
+       ...CANAIS.slice(1).map(c=>n(precoCanal(p,c))),n(custo),n(margem),
+       cmv.toFixed(1).replace('.',','),
+       ...CANAIS.slice(1).map(c=>cmvLiquidoPrato(p,c).toFixed(1).replace('.',',')),
+       semaforo(cmv)[0]])]);
 }
 
 // ---------- financeiro ----------
@@ -730,6 +854,8 @@ function telaFinanceiro(){
     ${kpiCard(vs.length?fmt(total/vs.length):'R$ 0','Ticket médio')}
     ${kpiCard(fmt(custo),`Custo dos itens vendidos · CMV ${total?pct(custo/total*100):'—'}`)}
     ${kpiCard(fmt(total-custo),'Margem bruta (vendas − custo)')}
+    ${kpiCard(fmt(vs.reduce((s,p)=>s+comissaoPedido(p),0)),'Comissões dos apps (taxa configurada)')}
+    ${kpiCard(fmt(vs.reduce((s,p)=>s+liquidoPedido(p),0)-custo),'Margem após comissões')}
   </div>
   <div class="two-col" style="margin-top:16px">
     <div class="card"><h3>Vendas por canal</h3><div class="chart-box"><canvas id="fin-canais"></canvas></div></div>
@@ -737,11 +863,13 @@ function telaFinanceiro(){
   </div>
   <div class="two-col" style="margin-top:16px">
     <div class="card"><h3>Detalhe por canal</h3>
-      ${porCanal.map(([c,v])=>`<div class="linha"><span>${canalBadge(c)}</span><strong>${fmt(v)}</strong></div>`).join('')}</div>
+      ${porCanal.map(([c,v])=>{const com=vs.filter(p=>p.canal===c).reduce((s,p)=>s+comissaoPedido(p),0);
+        return `<div class="linha"><span>${canalBadge(c)} <span class="muted small">comissão ${pct(comissaoCanal(c))}</span></span>
+        <span class="small">${fmt(v)}${com?` − ${fmt(com)} = <strong>${fmt(v-com)}</strong>`:''}</span></div>`;}).join('')}</div>
     <div class="card"><h3>Mais vendidos</h3>
       ${top.map(([id,qt])=>`<div class="linha"><span>${prod(id).nome}</span><strong>${qt} un</strong></div>`).join('')||'<p class="muted">Sem vendas.</p>'}</div>
   </div>
-  <p class="small muted" style="margin-top:14px">CMV = custo dos itens vendidos ÷ faturamento. Detalhe por prato e por canal em Custos & CMV. Taxas dos apps (iFood/99Food/Keeta), fluxo de caixa e conciliação entram com o backend (ver plano de integrações).</p>`;
+  <p class="small muted" style="margin-top:14px">CMV = custo dos itens vendidos ÷ faturamento. Detalhe por prato e por canal em Custos & CMV. Comissões usam a taxa configurada em Preços por canal (0% até preencher a taxa real do contrato). Fluxo de caixa e conciliação entram com o backend (ver plano de integrações).</p>`;
   if(typeof Chart!=='undefined'){
     const cores={'Balcão':'#68736c','Cardápio Digital':'#c9a227','WhatsApp':'#128c4a','iFood':'#c81e1e','99Food':'#e0a800','Keeta':'#0d7a43'};
     charts.push(new Chart(document.getElementById('fin-canais'),{type:'bar',
@@ -758,8 +886,10 @@ function telaFinanceiro(){
   }
 }
 function exportarVendasCSV(){
-  baixarCSV('vendas-seu-burguer.csv',[['Pedido','Data','Canal','Cliente','Tipo','Pagamento','Status','Total'],
-    ...DB.pedidos.map(p=>[p.id,new Date(p.criado).toLocaleString('pt-BR'),p.canal,p.cliente,p.tipo,p.pagamento,p.status,p.total.toFixed(2).replace('.',',')])]);
+  baixarCSV('vendas-seu-burguer.csv',[['Pedido','Data','Canal','Cliente','Tipo','Pagamento','Status','Total (preço do canal)','Comissão app','Receita líquida'],
+    ...DB.pedidos.map(p=>[p.id,new Date(p.criado).toLocaleString('pt-BR'),p.canal,p.cliente,p.tipo,p.pagamento,p.status,
+      p.total.toFixed(2).replace('.',','),comissaoPedido(p).toFixed(2).replace('.',','),
+      liquidoPedido(p).toFixed(2).replace('.',',')])]);
 }
 
 // ---------- configurações ----------
@@ -787,13 +917,14 @@ function telaConfig(){
     </div>
   </div>
   <div class="card" style="margin-top:16px"><h3>Importar do iFood</h3>
-    <p class="small muted">Cardápio capturado da página pública da loja no iFood em ${IFOOD_IMPORT.data}: 41 itens (10 hambúrgueres, 2 tortilhas, 20 adicionais, 9 bebidas), pedido mínimo ${fmt(IFOOD_IMPORT.pedidoMinimo)}. Aplicar atualiza os preços dos itens correspondentes, adiciona os itens novos com selo iFood e mantém itens locais sem correspondente (Vegano, Apimentado, combos, porções, chopp) e as fichas técnicas/CMV.</p>
-    <div class="linha"><span>Status</span><strong>${DB.ifood&&DB.ifood.aplicado?'Preços do iFood aplicados':'Preços do cardápio local'}</strong></div>
+    <p class="small muted">Cardápio capturado da página pública da loja no iFood em ${IFOOD_IMPORT.data}: 41 itens (10 hambúrgueres, 2 tortilhas, 20 adicionais, 9 bebidas), pedido mínimo ${fmt(IFOOD_IMPORT.pedidoMinimo)}. Importar alimenta <strong>só a coluna de preço iFood</strong> (preço por canal): o preço do balcão/cardápio próprio não muda. Itens novos entram com selo iFood; itens locais sem correspondente (Vegano, Apimentado, combos, porções, chopp) e as fichas técnicas/CMV são mantidos.</p>
+    <div class="linha"><span>Status</span><strong>${DB.ifood&&DB.ifood.aplicado?'Coluna iFood importada':'Coluna iFood pela fórmula (base + acréscimo)'}</strong></div>
     <p style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
       <button class="btn btn-gold" onclick="importarIfood()">Importar do iFood</button>
-      ${DB.ifood&&DB.ifood.aplicado?'<button class="btn" onclick="desfazerImportacaoIfood()">Voltar aos preços locais</button>':''}
+      <button class="btn" onclick="ir('precos')">Preços por canal</button>
+      ${DB.ifood&&DB.ifood.aplicado?'<button class="btn" onclick="desfazerImportacaoIfood()">Limpar coluna iFood</button>':''}
     </p>
-    <p class="small muted">Diferenças principais (local → iFood): Clássico R$ 20 → R$ 25 · Leve R$ 25 → R$ 30 · Sonho R$ 55 → R$ 65 · Gourmet R$ 45 → R$ 49 · Tortilhas +R$ 5 · Brabo, Pesadelo e Veg iguais. Decida quais preços valem no cardápio próprio.</p>
+    <p class="small muted">Exemplo: Seu Clássico <strong>R$ 20 no balcão · R$ 25 no iFood</strong> — a diferença cobre a porcentagem do app. Ajuste acréscimo e comissão de cada canal em Preços por canal.</p>
   </div>
   <div class="card" style="margin-top:16px"><h3>Dados da loja</h3>
     <div class="linha"><span>Nome</span><strong>Seu Burguer</strong></div>

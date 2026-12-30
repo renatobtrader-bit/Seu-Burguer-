@@ -95,3 +95,31 @@ Bibliotecas utilizadas via CDN:
 ## Arquivos
 - `index.html`, `style.css`, `app.js` — o app.
 - `PLANO-INTEGRACOES.md` — o que cada integração exige de verdade e as fases.
+
+## Preço por canal (v5)
+Decisão do Renato (29/12/2026): **devido à porcentagem dos apps de delivery,
+o preço no balcão é diferente do preço nos apps.**
+
+- Cada item tem **preço base** (balcão / cardápio digital próprio / WhatsApp)
+  e **preço por canal** (iFood, 99Food, Keeta). Nova tela **Preços por canal**
+  (Gestão): tabela item × canal editável célula a célula, com CSV.
+- Por canal: **acréscimo %** sobre a base (fórmula automática) com botão
+  **"Aplicar acréscimo a todos os itens"** (grava item a item) e **"Limpar
+  preços manuais"** (volta à fórmula). Preço manual/importado (●) vale sobre
+  a fórmula. Acréscimos iniciais da demo: iFood +25%, 99Food/Keeta +20%
+  (sugestão editável).
+- **Comissão % do app** editável por canal, **0% por padrão** — preencher com
+  a taxa real do contrato de cada app (nenhuma taxa oficial inventada).
+- Uso: **PDV** cobra preço balcão; **cardápio digital** cobra preço próprio;
+  pedidos simulados de iFood/99Food/Keeta usam o preço do canal; o preço
+  unitário fica gravado no pedido. **Comanda** e detalhe mostram canal,
+  preço aplicado e, se houver comissão, comissão e receita líquida.
+- **Custos & CMV por canal**: no cálculo aberto de cada prato, tabela com
+  preço, comissão, líquido, margem, CMV e **CMV líquido**
+  (custo ÷ (preço − comissão)) por canal; no detalhe por canal do período,
+  vendas, comissão, líquido, custo, CMV, CMV líquido e margem. Financeiro
+  mostra comissões e margem após comissões; CSVs de custos, preços e vendas
+  incluem os canais.
+- **Importação do iFood** agora alimenta **só a coluna iFood**, sem
+  sobrescrever o preço balcão. Exemplo: **Seu Clássico R$ 20 no balcão ·
+  R$ 25 no iFood** (Monstro R$ 45 · R$ 47).

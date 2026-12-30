@@ -4,8 +4,10 @@ Sistema navegável completo: login da equipe (simulado), dashboard com gráficos
 pedidos unificados (Balcão, Cardápio Digital, WhatsApp, iFood, 99Food, Keeta)
 com comanda 80mm, **cozinha/KDS**, caixa/PDV, cardápio digital com cupom
 VOLTEI10, estoque, insumos com baixa automática pela ficha técnica,
-financeiro com gráficos e exportação CSV, configurações da loja e simulador
-do bot de WhatsApp.
+financeiro com gráficos e exportação CSV, configurações da loja, simulador
+do bot de WhatsApp e **importação em massa** de estoque/insumos por XML de
+NF-e, planilha CSV/XLSX ou cadastro rápido (custo de compra, preço de
+venda e margem).
 
 **É uma demonstração**: dados de exemplo no navegador (localStorage),
 pedidos dos apps simulados. Integrações reais exigem backend, credenciais e
@@ -198,3 +200,53 @@ compra — quantas compras o cliente já fez.
   integração, LGPD). Nenhum dado é prometido além do que a API garante.
 - Lógica testada em Node (17 casos: selos da demo, vínculo por telefone e
   por id do app, cliente novo 1ª→2ª, mesa sem cadastro, cancelado não conta).
+
+## Importação em massa de estoque e insumos (v8)
+Pedido do Renato (30/12/2026): cadastro em massa usando o XML da nota
+fiscal ou uma planilha, já com custo de compra e preço de venda.
+Nova tela **Importação em massa** (Gestão), também acessível pelos botões
+em **Insumos** e **Estoque**. Tudo é lido no navegador; nenhum arquivo sai
+do aparelho.
+
+- **XML de NF-e**: selecione o `.xml` completo da nota de compra
+  (`nfeProc`/`NFe`, com ou sem namespace). O app extrai emitente/fornecedor,
+  número/série, data, chave de acesso, total e os itens (`cProd`, `xProd`,
+  `cEAN`, `NCM`, `CFOP`, `uCom`, `qCom`, `vUnCom`, `vProd`). XML resumido
+  (`resNFe`, sem itens) e arquivo que não é NF-e geram erro claro pedindo o
+  XML completo. Se a mesma chave já foi importada, avisa antes de somar o
+  estoque de novo.
+- **Planilha CSV ou Excel (.xlsx)**: botão **Baixar modelo** gera
+  `modelo-importacao-seu-burguer.csv` com as colunas `nome; tipo
+  (insumo/produto); unidade; quantidade; custo_compra; preco_venda;
+  estoque_minimo; fornecedor; codigo_barras`. Aceita separador `;`, `,` ou
+  tab, decimal com vírgula (`1.234,56`) e cabeçalhos equivalentes
+  (ex.: `produto`, `qtd`, `custo`, `venda`, `ean`). O `.xlsx` é lido sem
+  biblioteca externa (zip + XML da planilha no próprio navegador).
+  Linhas com erro (nome vazio, quantidade/custo inválidos) ficam de fora e
+  aparecem num relatório com o número da linha.
+- **Cadastro rápido em massa**: linhas editáveis para lançar vários itens
+  de uma vez, sem arquivo.
+- **Prévia editável** (igual para as três fontes): incluir/excluir item,
+  nome, quantidade, unidade, **custo de compra**, **preço de venda**,
+  **margem** calculada ((venda − custo) ÷ venda), estoque mínimo,
+  fornecedor e **destino** — novo insumo, produto de estoque (revenda),
+  insumo existente ou produto existente. O destino é sugerido por código
+  de barras, código do fornecedor ou nome parecido. Unidades compatíveis
+  são convertidas (ex.: nota em **kg** entra num insumo controlado em
+  **g**, com o custo convertido junto).
+- **Ao confirmar**: soma as quantidades ao estoque, cria os itens novos,
+  atualiza fornecedor/códigos/NCM/CFOP e o preço de venda, registra
+  **movimentação de entrada** com referência à nota/planilha e guarda o
+  histórico em **Importações recentes**. Para item que já existe, escolha
+  **custo médio ponderado** (padrão recomendado) ou **último custo**; o
+  novo custo recalcula custo e **CMV** de todos os pratos na hora.
+  Produtos de revenda aparecem em **Estoque → Produtos de estoque
+  (revenda)** com custo, venda, margem e valor em estoque.
+- **Segurança**: limite de 5 MB por arquivo e 2.000 linhas, XML com
+  DOCTYPE/ENTITY rejeitado, todo texto importado é escapado antes de ir
+  para a tela (sem XSS), sem `eval`. Dados seguem em `localStorage`
+  (demonstração).
+- Lógica testada em Node (41 casos: NF-e com/sem namespace, resumida,
+  XXE, CSV `;`/`,` com decimal em vírgula e linhas com erro, XLSX real,
+  custo médio/último custo, conversão kg→g, destino sugerido,
+  movimentações) + teste de fumaça da tela (prévia, escape, confirmar).

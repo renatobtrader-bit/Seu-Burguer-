@@ -245,13 +245,14 @@ function seed(){
   const fidelidade={pontosPorReal:1,pontosResgate:100,valorResgate:10,historico:[
     {data:agora(),cliente:'Maria S. (demo)',pontos:132,motivo:'Saldo inicial da demonstração'},
     {data:agora(),cliente:'Carlos M. (demo)',pontos:48,motivo:'Saldo inicial da demonstração'}]};
-  return {insumos,pedidos,seq,config,movimentacoes,precos:{},fichas:{},origens:{},canaisCfg,precosCanal,motoboys,contas,cupons,clientes,fidelidade,ifood:{aplicado:true,data:IFOOD_IMPORT.data,pedidoMinimo:IFOOD_IMPORT.pedidoMinimo}};
+  return {insumos,produtosEstoque:{},importacoes:[],pedidos,seq,config,movimentacoes,precos:{},fichas:{},origens:{},canaisCfg,precosCanal,motoboys,contas,cupons,clientes,fidelidade,ifood:{aplicado:true,data:IFOOD_IMPORT.data,pedidoMinimo:IFOOD_IMPORT.pedidoMinimo}};
 }
 let DB;
 try{DB=JSON.parse(localStorage.getItem('seuburguer-mvp'))||null;}catch(e){DB=null;}
 if(!DB||!DB.config){DB=seed();aplicarItensIfood();salvar();}else{seq=DB.seq||1000;
   // migração de versões anteriores da demo
   DB.movimentacoes=DB.movimentacoes||[];DB.precos=DB.precos||{};DB.fichas=DB.fichas||{};DB.origens=DB.origens||{};
+  DB.produtosEstoque=DB.produtosEstoque||{};DB.importacoes=DB.importacoes||[];
   {const novo=seed(); // completa módulos novos em demos antigas sem apagar dados
    DB.motoboys=DB.motoboys||novo.motoboys;DB.contas=DB.contas||novo.contas;
    DB.cupons=DB.cupons||novo.cupons;DB.clientes=DB.clientes||novo.clientes;
@@ -311,7 +312,7 @@ const margemPrato=p=>precoDe(p)-custoPrato(p);
 function semaforo(cmv){return cmv<=40?['saudável','ok']:cmv<=50?['atenção','warn']:['crítico','alerta'];}
 const pct=v=>v.toFixed(1).replace('.',',')+'%';
 function registrarMov(insumoId,tipo,qtd,motivo){
-  DB.movimentacoes.unshift({id:'m'+(++seq),data:agora(),insumoId,tipo,qtd,saldo:DB.insumos[insumoId]?.qtd,motivo});
+  DB.movimentacoes.unshift({id:'m'+(++seq),data:agora(),insumoId,tipo,qtd,saldo:(DB.insumos[insumoId]||DB.produtosEstoque?.[insumoId])?.qtd,motivo});
   DB.movimentacoes=DB.movimentacoes.slice(0,400);}
 function baixarInsumos(itens,pedidoId){const faltas=[];
   itens.forEach(({pid,q})=>{Object.entries(fichaDe(prod(pid))).forEach(([ins,qtd])=>{
@@ -424,6 +425,7 @@ const ICONS={
   cardapio:'<path d="M4 10a8 8 0 0 1 16 0Z"/><path d="M3 14h18M4 18a8 4 0 0 0 16 0"/>',
   estoque:'<path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
   insumos:'<path d="M12 2v4M12 6c-4 0-7 3-7 7a7 7 0 0 0 14 0c0-4-3-7-7-7Z"/>',
+  importacao:'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
   custos:'<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
   financeiro:'<path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/>',
   bot:'<path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5Z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/>',
@@ -438,7 +440,7 @@ const ico=(n,s=18)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="n
 const NAV=[
   ['Operação',[['dashboard','Dashboard'],['pedidos','Pedidos'],['kds','Cozinha · KDS'],['pdv','Caixa / PDV'],['entregas','Entregas · Motoboys']]],
   ['Vendas',[['cardapio','Cardápio Digital'],['clientes','Clientes'],['promocoes','Promoções e cupons'],['fidelidade','Fidelidade'],['bot','Bot WhatsApp']]],
-  ['Gestão',[['estoque','Estoque'],['insumos','Insumos'],['precos','Preços por canal'],['custos','Custos & CMV'],['contas','Contas a pagar/receber'],['financeiro','Financeiro'],['config','Configurações']]],
+  ['Gestão',[['estoque','Estoque'],['insumos','Insumos'],['importacao','Importação em massa'],['precos','Preços por canal'],['custos','Custos & CMV'],['contas','Contas a pagar/receber'],['financeiro','Financeiro'],['config','Configurações']]],
 ];
 const canalClass=c=>({'iFood':'ch-ifood','99Food':'ch-99food','Keeta':'ch-keeta','WhatsApp':'ch-whatsapp','Balcão':'ch-balcao','Cardápio Digital':'ch-cardapio'}[c]||'ch-balcao');
 const canalBadge=c=>`<span class="ch ${canalClass(c)}">${c}</span>`;
@@ -486,7 +488,7 @@ function render(){
   const b=document.getElementById('badge-novos');if(b){b.textContent=novos;b.style.display=novos?'grid':'none';}
   document.getElementById('store-status-text').textContent=DB.config.lojaAberta?'Loja aberta · delivery':'Loja fechada';
   ({dashboard:telaDashboard,pedidos:telaPedidos,kds:telaKDS,pdv:telaPDV,entregas:telaEntregas,cardapio:telaCardapio,
-    clientes:telaClientes,promocoes:telaPromocoes,fidelidade:telaFidelidade,estoque:telaEstoque,insumos:telaInsumos,precos:telaPrecos,
+    clientes:telaClientes,promocoes:telaPromocoes,fidelidade:telaFidelidade,estoque:telaEstoque,insumos:telaInsumos,importacao:telaImportacao,precos:telaPrecos,
     custos:telaCustos,contas:telaContas,financeiro:telaFinanceiro,bot:telaBot,config:telaConfig}[tela])();
 }
 function filtraBusca(lista){
@@ -831,11 +833,21 @@ function telaEstoque(){
     let pode=Infinity;
     Object.entries(fichaDe(p)).forEach(([ins,qt])=>{if(DB.insumos[ins])pode=Math.min(pode,Math.floor(DB.insumos[ins].qtd/qt));});
     return {...p,pode:pode===Infinity?0:pode};});
-  app().innerHTML=head('Estoque de produtos','Quantas unidades de cada item dá para produzir com os insumos atuais (ficha técnica)')
+  const produtosEstoque=Object.values(DB.produtosEstoque||{}).filter(p=>!q||p.nome.toLowerCase().includes(q));
+  app().innerHTML=head('Estoque de produtos','Quantas unidades de cada item dá para produzir com os insumos atuais (ficha técnica) e produtos de revenda em estoque',
+    `<button class="btn btn-gold" onclick="ir('importacao')">Importar em massa (XML/planilha)</button>`)
   +`<div class="table-wrap"><table><thead><tr><th>Produto</th><th>Categoria</th><th>Preço</th><th>Dá para fazer</th><th>Status</th></tr></thead><tbody>
   ${produtos.map(p=>`<tr><td><strong>${esc(p.nome)}</strong></td><td>${esc(p.cat)}</td><td>${fmt(precoDe(p))}</td><td><strong>${p.pode}</strong></td>
     <td>${p.pode===0?'<span class="alerta">Esgotado</span>':p.pode<10?'<span class="warn">Acabando</span>':'<span class="ok">OK</span>'}</td></tr>`).join('')}
-  </tbody></table></div>`;
+  </tbody></table></div>
+  <h2>Produtos de estoque (revenda)</h2>
+  ${produtosEstoque.length?`<div class="table-wrap"><table><thead><tr><th>Produto</th><th>Estoque</th><th>Mínimo</th><th>Custo compra</th><th>Preço venda</th><th>Margem</th><th>Valor em estoque</th><th>Fornecedor</th><th>Status</th></tr></thead><tbody>
+  ${produtosEstoque.map(p=>{const m=margemVenda(p.custo,p.precoVenda);return `<tr><td><strong>${esc(p.nome)}</strong>${p.codigoBarras?'<div class="small muted">EAN '+esc(p.codigoBarras)+'</div>':''}</td>
+    <td><strong>${p.qtd}</strong> ${esc(p.un)}</td><td>${p.min||0} ${esc(p.un)}</td><td>${fmt(p.custo)}</td>
+    <td>${p.precoVenda?fmt(p.precoVenda):'—'}</td><td>${m==null?'—':'<strong class="'+(m<0?'alerta':m<30?'warn':'ok')+'">'+pct(m)+'</strong>'}</td>
+    <td>${fmt(p.qtd*p.custo)}</td><td>${esc(p.fornecedor||'—')}</td>
+    <td>${p.qtd<(p.min||0)?'<span class="alerta">Repor</span>':'<span class="ok">OK</span>'}</td></tr>`;}).join('')}
+  </tbody></table></div>`:'<div class="card empty">Nenhum produto de revenda ainda. Importe pela tela Importação em massa (XML da NF-e ou planilha) marcando o destino "Produto de estoque".</div>'}`;
 }
 let mostrarFormInsumo=false;
 function telaInsumos(){
@@ -846,6 +858,7 @@ function telaInsumos(){
   const movs=DB.movimentacoes.slice(0,30);
   app().innerHTML=head('Insumos e estoque','Cadastro completo, movimentações e baixa automática a cada venda (ficha técnica)',
     `<button class="btn btn-gold" onclick="mostrarFormInsumo=!mostrarFormInsumo;render()">${mostrarFormInsumo?'Fechar cadastro':'+ Novo insumo'}</button>
+     <button class="btn btn-green" onclick="ir('importacao')">Importar em massa</button>
      <button class="btn" onclick="exportarInsumosCSV()">Exportar CSV</button>
      <button class="btn" onclick="imprimirRelatorio()">Imprimir</button>`)
   +`<div class="grid">
@@ -885,8 +898,8 @@ function telaInsumos(){
   <h2>Histórico de movimentações</h2>
   <div class="table-wrap"><table><thead><tr><th>Data/hora</th><th>Insumo</th><th>Tipo</th><th>Quantidade</th><th>Saldo após</th><th>Motivo</th></tr></thead><tbody>
   ${movs.map(m=>`<tr><td>${new Date(m.data).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td>
-    <td>${esc(DB.insumos[m.insumoId]?.nome||m.insumoId)}</td><td>${esc(m.tipo)}</td>
-    <td class="${m.qtd<0?'alerta':'ok'}">${m.qtd>0?'+':''}${m.qtd} ${DB.insumos[m.insumoId]?.un||''}</td>
+    <td>${esc((DB.insumos[m.insumoId]||DB.produtosEstoque?.[m.insumoId])?.nome||m.insumoId)}</td><td>${esc(m.tipo)}</td>
+    <td class="${m.qtd<0?'alerta':'ok'}">${m.qtd>0?'+':''}${m.qtd} ${(DB.insumos[m.insumoId]||DB.produtosEstoque?.[m.insumoId])?.un||''}</td>
     <td>${m.saldo??'—'}</td><td class="small">${esc(m.motivo||'')}</td></tr>`).join('')||'<tr><td colspan="6">Sem movimentações ainda.</td></tr>'}
   </tbody></table></div>`;
 }
@@ -933,6 +946,469 @@ function exportarInsumosCSV(){
   baixarCSV('insumos-seu-burguer.csv',[['Insumo','Quantidade','Unidade','Mínimo','Custo unitário','Valor em estoque','Fornecedor'],
     ...Object.values(DB.insumos).map(i=>[i.nome,i.qtd,i.un,i.min,i.custo.toFixed(3).replace('.',','),(i.qtd*i.custo).toFixed(2).replace('.',','),i.fornecedor||''])]);
 }
+
+
+// ---------- importação em massa: NF-e (XML), planilha (CSV/XLSX), manual ----------
+// Pedido do Renato (30/12/2026): cadastro em massa de estoque e insumos a
+// partir do XML da nota fiscal ou de planilha, já com custo de compra e
+// preço de venda. Tudo é lido no navegador; nada sai do aparelho (demo).
+
+// === lógica pura: importação em massa (testada em Node) ===
+const IMP_LIMITE_ARQUIVO=5*1024*1024; // 5 MB
+const IMP_LIMITE_LINHAS=2000;
+function parseNumeroBR(v){
+  if(typeof v==='number')return isFinite(v)?v:NaN;
+  let s=String(v??'').trim().replace(/R\$\s*/i,'').replace(/\s/g,'');
+  if(!s)return NaN;
+  if(s.includes(',')&&s.includes('.'))s=s.replace(/\./g,'').replace(',','.');
+  else if(s.includes(','))s=s.replace(',','.');
+  const n=Number(s);return isFinite(n)?n:NaN;}
+const normalizarTexto=s=>String(s??'').toLowerCase().normalize('NFD')
+  .replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+function normalizarUnidade(u){
+  const s=String(u??'').trim().toLowerCase().replace(/\.$/,'');
+  const mapa={un:'un',und:'un',unid:'un',unidade:'un',pc:'un',pç:'un',peca:'un','peça':'un',
+    kg:'kg',kilo:'kg',quilo:'kg',g:'g',gr:'g',grama:'g',gramas:'g',mg:'mg',
+    l:'L',lt:'L',litro:'L',litros:'L',ml:'ml',cx:'cx',caixa:'cx',pct:'pct',pacote:'pct',
+    dz:'dz',duzia:'dz','dúzia':'dz',fd:'fd',fardo:'fd',sc:'sc',saco:'sc'};
+  return mapa[s]||s||'un';}
+// Converte quantidade/custo entre unidades compatíveis (kg<->g, L<->ml).
+// Retorna null se não souber converter.
+function converterUnidade(qtd,custo,de,para){
+  const a=normalizarUnidade(de),b=normalizarUnidade(para);
+  if(a===b)return{qtd,custo};
+  const fatores={'kg>g':1000,'g>kg':0.001,'kg>mg':1e6,'mg>kg':1e-6,'g>mg':1000,'mg>g':0.001,
+    'L>ml':1000,'ml>L':0.001,'dz>un':12,'un>dz':1/12};
+  const f=fatores[a+'>'+b];if(!f)return null;
+  return{qtd:Math.round(qtd*f*10000)/10000,custo:f?custo/f:custo};}
+const margemVenda=(custo,venda)=>venda>0?Math.round((venda-custo)/venda*1000)/10:null;
+function custoMedioPonderado(qtdAtual,custoAtual,qtdNova,custoNovo){
+  const total=qtdAtual+qtdNova;
+  if(!(total>0))return custoNovo;
+  return Math.round(((qtdAtual*custoAtual+qtdNova*custoNovo)/total)*1e6)/1e6;}
+// --- CSV: separador ; , ou tab, aspas, decimal com vírgula ---
+function detectarSeparadorCSV(linha){
+  const conta=c=>(linha.match(new RegExp(c==='\t'?'\\t':'\\'+c,'g'))||[]).length;
+  const candidatos=[[';',conta(';')],[',',conta(',')],['\t',conta('\t')]];
+  candidatos.sort((a,b)=>b[1]-a[1]);
+  return candidatos[0][1]>0?candidatos[0][0]:';';}
+function parseCSVTexto(texto){
+  const t=String(texto??'').replace(/^\ufeff/,'');
+  const primeira=t.split(/\r\n|\r|\n/).find(l=>l.trim())||'';
+  const sep=detectarSeparadorCSV(primeira);
+  const linhas=[];let campo='',linha=[],emAspas=false;
+  const fimCampo=()=>{linha.push(campo);campo='';};
+  const fimLinha=()=>{fimCampo();if(linha.some(c=>String(c).trim()!==''))linhas.push(linha);linha=[];};
+  for(let i=0;i<t.length;i++){
+    const c=t[i];
+    if(emAspas){
+      if(c==='"'){if(t[i+1]==='"'){campo+='"';i++;}else emAspas=false;}
+      else campo+=c;
+    }else if(c==='"'&&campo==='')emAspas=true;
+    else if(c===sep)fimCampo();
+    else if(c==='\n')fimLinha();
+    else if(c==='\r'){if(t[i+1]==='\n')i++;fimLinha();}
+    else campo+=c;
+    if(linhas.length>IMP_LIMITE_LINHAS)throw new Error('Planilha com mais de '+IMP_LIMITE_LINHAS+' linhas. Divida o arquivo e importe em partes.');
+  }
+  if(campo!==''||linha.length)fimLinha();
+  return linhas.map(l=>l.slice(0,30));}
+const IMP_COLUNAS={
+  nome:['nome','produto','insumo','item','descricao','descrição','mercadoria'],
+  tipo:['tipo','categoria','destino'],
+  unidade:['unidade','un','und','medida'],
+  quantidade:['quantidade','qtd','qtde','estoque','saldo'],
+  custo:['custo_compra','custo compra','custo','preco_compra','preço_compra','preco compra','valor_compra','custo_unitario','custo unitário'],
+  venda:['preco_venda','preço_venda','preco venda','venda','preco','preço'],
+  minimo:['estoque_minimo','estoque mínimo','minimo','mínimo','estoque_min'],
+  fornecedor:['fornecedor','emitente'],
+  codigoBarras:['codigo_barras','código_barras','codigo de barras','ean','gtin','cod_barras'],
+  codigo:['codigo','código','cod','referencia','referência','sku']};
+function linhasParaItensImportacao(linhas,fonte){
+  if(!linhas||!linhas.length)throw new Error('Arquivo vazio: nenhuma linha encontrada.');
+  const cab=linhas[0].map(c=>normalizarTexto(c).replace(/ /g,'_'));
+  const idx={};
+  Object.entries(IMP_COLUNAS).forEach(([campo,aliases])=>{
+    idx[campo]=cab.findIndex(c=>aliases.some(a=>normalizarTexto(a).replace(/ /g,'_')===c));});
+  if(idx.nome<0)throw new Error('Não achei a coluna "nome" no cabeçalho. Baixe o modelo e use as mesmas colunas.');
+  const itens=[],erros=[];
+  linhas.slice(1).forEach((l,i)=>{
+    const nLinha=i+2,pegar=campo=>idx[campo]>=0?String(l[idx[campo]]??'').trim():'';
+    const nome=pegar('nome');
+    if(!nome){erros.push({linha:nLinha,msg:'nome vazio'});return;}
+    const qtd=parseNumeroBR(pegar('quantidade'));
+    const custo=parseNumeroBR(pegar('custo'));
+    const venda=pegar('venda')?parseNumeroBR(pegar('venda')):0;
+    const minimo=pegar('minimo')?parseNumeroBR(pegar('minimo')):0;
+    if(!(qtd>0)){erros.push({linha:nLinha,msg:'quantidade inválida ("'+pegar('quantidade')+'")'});return;}
+    if(!(custo>=0)||isNaN(custo)){erros.push({linha:nLinha,msg:'custo de compra inválido ("'+pegar('custo')+'")'});return;}
+    if(isNaN(venda)||venda<0){erros.push({linha:nLinha,msg:'preço de venda inválido ("'+pegar('venda')+'")'});return;}
+    const tipoBruto=normalizarTexto(pegar('tipo'));
+    const tipo=/produto|revenda|estoque/.test(tipoBruto)?'produto':'insumo';
+    itens.push({incluir:true,nome,tipo,un:normalizarUnidade(pegar('unidade')||'un'),
+      qtd,custo,precoVenda:venda||0,min:isNaN(minimo)?0:minimo,
+      fornecedor:pegar('fornecedor'),codigoBarras:pegar('codigoBarras').replace(/\D/g,''),
+      codigo:pegar('codigo'),ncm:'',cfop:'',destino:'',origem:fonte||'planilha'});});
+  return{itens,erros};}
+// --- XML de NF-e: leitura por nome local da tag (aceita namespace) ---
+function decodificarEntidadesXML(s){
+  return String(s??'').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1')
+    .replace(/&#x([0-9a-fA-F]+);/g,(_,h)=>String.fromCodePoint(parseInt(h,16)))
+    .replace(/&#(\d+);/g,(_,d)=>String.fromCodePoint(parseInt(d,10)))
+    .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"')
+    .replace(/&apos;/g,"'").replace(/&amp;/g,'&').trim();}
+function blocosTagXML(texto,tag){
+  const re=new RegExp('<(?:[A-Za-z0-9_.-]+:)?'+tag+'(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[A-Za-z0-9_.-]+:)?'+tag+'>','g');
+  const out=[];let m;while((m=re.exec(texto))!==null){out.push(m[1]);if(out.length>IMP_LIMITE_LINHAS)break;}
+  return out;}
+function textoTagXML(bloco,tag){
+  const m=new RegExp('<(?:[A-Za-z0-9_.-]+:)?'+tag+'(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[A-Za-z0-9_.-]+:)?'+tag+'>').exec(bloco||'');
+  return m?decodificarEntidadesXML(m[1].replace(/<[^>]+>/g,'')):'';}
+function parseNFeTexto(texto){
+  const t=String(texto??'');
+  if(/<!DOCTYPE|<!ENTITY/i.test(t))throw new Error('XML com DOCTYPE/ENTITY não é aceito por segurança. Use o XML original da NF-e.');
+  if(/<(?:[A-Za-z0-9_.-]+:)?resNFe[\s>]/.test(t)&&!/<(?:[A-Za-z0-9_.-]+:)?infNFe[\s>]/.test(t))
+    throw new Error('Este é o XML resumido da NF-e (resNFe), que não traz os itens. Peça/baixe o XML completo da nota (nfeProc ou NFe) e tente de novo.');
+  if(!/<(?:[A-Za-z0-9_.-]+:)?infNFe[\s>]/.test(t))
+    throw new Error('Este arquivo não parece ser o XML de uma NF-e (não achei a tag infNFe). Confira se selecionou o XML da nota fiscal eletrônica.');
+  const ide=blocosTagXML(t,'ide')[0]||'';
+  const emit=blocosTagXML(t,'emit')[0]||'';
+  const totalBloco=blocosTagXML(t,'ICMSTot')[0]||'';
+  const idMatch=/<(?:[A-Za-z0-9_.-]+:)?infNFe[^>]*\sId="NFe(\d{44})"/.exec(t);
+  const chave=textoTagXML(t,'chNFe').replace(/\D/g,'')||(idMatch?idMatch[1]:'');
+  const meta={numero:textoTagXML(ide,'nNF'),serie:textoTagXML(ide,'serie'),
+    data:(textoTagXML(ide,'dhEmi')||textoTagXML(ide,'dEmi')||'').slice(0,10),
+    emitente:textoTagXML(emit,'xNome'),cnpjEmitente:textoTagXML(emit,'CNPJ'),
+    chave,valorTotal:parseNumeroBR(textoTagXML(totalBloco,'vNF'))||0};
+  const dets=blocosTagXML(t,'det');
+  if(!dets.length)throw new Error('NF-e sem itens (tag det). Se for nota resumida, baixe o XML completo.');
+  const itens=[],erros=[];
+  dets.forEach((det,i)=>{
+    const prod=blocosTagXML(det,'prod')[0]||det;
+    const nome=textoTagXML(prod,'xProd');
+    const qtd=parseNumeroBR(textoTagXML(prod,'qCom'))||parseNumeroBR(textoTagXML(prod,'qTrib'));
+    const custo=parseNumeroBR(textoTagXML(prod,'vUnCom'));
+    const vProd=parseNumeroBR(textoTagXML(prod,'vProd'));
+    if(!nome){erros.push({linha:i+1,msg:'item sem descrição (xProd)'});return;}
+    if(!(qtd>0)){erros.push({linha:i+1,msg:'quantidade inválida em "'+nome+'"'});return;}
+    itens.push({incluir:true,nome,tipo:'insumo',
+      un:normalizarUnidade(textoTagXML(prod,'uCom')||textoTagXML(prod,'uTrib')||'un'),
+      qtd,custo:isNaN(custo)?(vProd>0?vProd/qtd:0):custo,precoVenda:0,min:0,
+      fornecedor:meta.emitente,
+      codigoBarras:textoTagXML(prod,'cEAN').replace(/\D/g,''),
+      codigo:textoTagXML(prod,'cProd'),ncm:textoTagXML(prod,'NCM'),
+      cfop:textoTagXML(prod,'CFOP'),destino:'',origem:'NF-e'});});
+  if(!itens.length)throw new Error('Não consegui ler nenhum item válido desta NF-e.');
+  return{meta,itens,erros};}
+// --- destino sugerido: casa por código de barras, código do fornecedor ou nome ---
+function sugerirDestinoImportacao(item,insumos,produtos){
+  const listaInsumos=Object.values(insumos||{}),listaProdutos=Object.values(produtos||{});
+  const porCodigo=lista=>lista.find(x=>
+    (item.codigoBarras&&x.codigoBarras&&x.codigoBarras===item.codigoBarras)||
+    (item.codigo&&x.codigoFornecedor&&String(x.codigoFornecedor)===String(item.codigo)));
+  const nomeNorm=normalizarTexto(item.nome);
+  const porNome=lista=>lista.find(x=>normalizarTexto(x.nome)===nomeNorm)||
+    lista.find(x=>{const n=normalizarTexto(x.nome);return n.length>=4&&(nomeNorm.includes(n)||n.includes(nomeNorm));});
+  if(item.tipo==='produto'){
+    const p=porCodigo(listaProdutos)||porNome(listaProdutos);
+    if(p)return'produto-existente:'+p.id;
+    const ins=porCodigo(listaInsumos)||porNome(listaInsumos);
+    return ins?'insumo:'+ins.id:'produto';}
+  const ins=porCodigo(listaInsumos)||porNome(listaInsumos);
+  if(ins)return'insumo:'+ins.id;
+  const p=porCodigo(listaProdutos)||porNome(listaProdutos);
+  return p?'produto-existente:'+p.id:'novo-insumo';}
+// Aplica os itens confirmados no banco (db). registrarMov e novoId são
+// injetados para a lógica ser testável fora do navegador.
+function aplicarItensImportacao(itens,db,modoCusto,referencia,registrarMov,novoId){
+  db.insumos=db.insumos||{};db.produtosEstoque=db.produtosEstoque||{};
+  const resumo={criados:0,atualizados:0,ignorados:0,valorCompra:0,detalhes:[]};
+  (itens||[]).forEach(item=>{
+    if(!item.incluir||!String(item.nome||'').trim()||!(item.qtd>0)||!(item.custo>=0)){resumo.ignorados++;return;}
+    const destino=item.destino||'novo-insumo';
+    let alvo=null,colecao=null,criado=false;
+    if(destino.startsWith('insumo:')){colecao=db.insumos;alvo=db.insumos[destino.slice(7)];}
+    else if(destino.startsWith('produto-existente:')){colecao=db.produtosEstoque;alvo=db.produtosEstoque[destino.slice(18)];}
+    else if(destino==='produto'){colecao=db.produtosEstoque;}
+    else{colecao=db.insumos;}
+    if(!alvo){
+      const id=novoId(destino==='produto'?'prod':'ins',item.nome);
+      alvo={id,nome:item.nome.trim(),un:normalizarUnidade(item.un),qtd:0,min:item.min||0,
+        custo:0,precoVenda:item.precoVenda||0,fornecedor:item.fornecedor||'',
+        codigoBarras:item.codigoBarras||'',codigoFornecedor:item.codigo||'',
+        ncm:item.ncm||'',cfop:item.cfop||''};
+      colecao[id]=alvo;criado=true;}
+    let qtd=item.qtd,custo=item.custo;
+    const conv=converterUnidade(qtd,custo,item.un,alvo.un);
+    if(conv){qtd=conv.qtd;custo=conv.custo;}
+    const custoAntes=alvo.custo||0,qtdAntes=alvo.qtd||0;
+    alvo.custo=(!criado&&modoCusto==='medio'&&qtdAntes>0)
+      ?custoMedioPonderado(qtdAntes,custoAntes,qtd,custo)
+      :Math.round(custo*1e6)/1e6;
+    alvo.qtd=Math.round((qtdAntes+qtd)*10000)/10000;
+    if(item.precoVenda>0)alvo.precoVenda=item.precoVenda;
+    if(item.min>0)alvo.min=item.min;
+    if(item.fornecedor)alvo.fornecedor=item.fornecedor;
+    if(item.codigoBarras)alvo.codigoBarras=item.codigoBarras;
+    if(item.codigo)alvo.codigoFornecedor=item.codigo;
+    if(item.ncm)alvo.ncm=item.ncm;
+    if(item.cfop)alvo.cfop=item.cfop;
+    resumo.valorCompra+=item.qtd*item.custo;
+    if(criado)resumo.criados++;else resumo.atualizados++;
+    resumo.detalhes.push({nome:alvo.nome,criado,qtd,saldo:alvo.qtd,un:alvo.un,
+      custoAntes,custoDepois:alvo.custo});
+    if(registrarMov)registrarMov(alvo.id,'entrada (importação)',qtd,
+      (referencia||'Importação em massa')+' · custo '+custo.toFixed(4).replace('.',',')+
+      (modoCusto==='medio'&&!criado?' · custo médio ponderado':' · último custo'));});
+  resumo.valorCompra=Math.round(resumo.valorCompra*100)/100;
+  return resumo;}
+// --- XLSX sem biblioteca: lê o zip (métodos 0 e 8) e a 1ª planilha ---
+function entradasZipXLSX(buffer){
+  const view=new DataView(buffer),bytes=new Uint8Array(buffer);
+  let eocd=-1;
+  for(let i=bytes.length-22;i>=Math.max(0,bytes.length-66000);i--){
+    if(view.getUint32(i,true)===0x06054b50){eocd=i;break;}}
+  if(eocd<0)throw new Error('Arquivo .xlsx inválido (não é um zip/Excel).');
+  const total=view.getUint16(eocd+10,true);
+  if(total>200)throw new Error('Planilha com arquivos internos demais.');
+  let off=view.getUint32(eocd+16,true);const entradas={};
+  for(let n=0;n<total;n++){
+    if(view.getUint32(off,true)!==0x02014b50)break;
+    const metodo=view.getUint16(off+10,true);
+    const comp=view.getUint32(off+20,true),tam=view.getUint32(off+24,true);
+    const nomeLen=view.getUint16(off+28,true),extraLen=view.getUint16(off+30,true),
+      comentLen=view.getUint16(off+32,true),localOff=view.getUint32(off+42,true);
+    const nome=new TextDecoder().decode(bytes.subarray(off+46,off+46+nomeLen));
+    if(tam>10*1024*1024)throw new Error('Planilha grande demais por dentro.');
+    entradas[nome]={metodo,comp,tam,localOff};
+    off+=46+nomeLen+extraLen+comentLen;}
+  return entradas;}
+async function extrairEntradaZip(buffer,entrada){
+  const view=new DataView(buffer),bytes=new Uint8Array(buffer);
+  const nomeLen=view.getUint16(entrada.localOff+26,true),
+    extraLen=view.getUint16(entrada.localOff+28,true);
+  const inicio=entrada.localOff+30+nomeLen+extraLen;
+  const dados=bytes.subarray(inicio,inicio+entrada.comp);
+  if(entrada.metodo===0)return new TextDecoder().decode(dados);
+  if(entrada.metodo!==8||typeof DecompressionStream==='undefined')
+    throw new Error('Este navegador não conseguiu descompactar o .xlsx. Salve como CSV e importe.');
+  const stream=new Blob([dados]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return await new Response(stream).text();}
+function colunaPlanilha(ref){
+  const letras=/^([A-Z]+)/.exec(ref||'');if(!letras)return 0;
+  let n=0;for(const c of letras[1])n=n*26+(c.charCodeAt(0)-64);return n-1;}
+function xmlPlanilhaParaLinhas(sheetXml,sharedXml){
+  const compartilhadas=sharedXml?blocosTagXML(sharedXml,'si').map(si=>
+    blocosTagXML(si,'t').map(t=>decodificarEntidadesXML(t.replace(/<[^>]+>/g,''))).join('')):[];
+  const linhas=[];
+  blocosTagXML(sheetXml,'row').forEach(rowXml=>{
+    const linha=[];
+    const re=/<(?:[A-Za-z0-9_.-]+:)?c\s([^>]*)>([\s\S]*?)<\/(?:[A-Za-z0-9_.-]+:)?c>|<(?:[A-Za-z0-9_.-]+:)?c\s([^>]*)\/>/g;
+    let m;while((m=re.exec(rowXml))!==null){
+      const attrs=m[1]||m[3]||'',conteudo=m[2]||'';
+      const ref=(/\br="([A-Z]+\d+)"/.exec(attrs)||[])[1]||'';
+      const tipo=(/\bt="([^"]+)"/.exec(attrs)||[])[1]||'n';
+      let valor='';
+      if(tipo==='s')valor=compartilhadas[parseInt(textoTagXML(conteudo,'v'),10)]||'';
+      else if(tipo==='inlineStr')valor=blocosTagXML(conteudo,'t')
+        .map(t=>decodificarEntidadesXML(t.replace(/<[^>]+>/g,''))).join('');
+      else valor=textoTagXML(conteudo,'v');
+      linha[colunaPlanilha(ref)]=valor;}
+    if(linha.some(c=>String(c??'').trim()!==''))linhas.push(linha.map(c=>c??''));});
+  return linhas;}
+async function lerXLSXParaLinhas(buffer){
+  const entradas=entradasZipXLSX(buffer);
+  const nomeSheet=Object.keys(entradas).find(n=>/^xl\/worksheets\/sheet1\.xml$/.test(n))||
+    Object.keys(entradas).find(n=>/^xl\/worksheets\/.+\.xml$/.test(n));
+  if(!nomeSheet)throw new Error('Não achei a planilha dentro do .xlsx.');
+  const sheetXml=await extrairEntradaZip(buffer,entradas[nomeSheet]);
+  const sharedXml=entradas['xl/sharedStrings.xml']
+    ?await extrairEntradaZip(buffer,entradas['xl/sharedStrings.xml']):'';
+  return xmlPlanilhaParaLinhas(sheetXml,sharedXml);}
+// === fim da lógica pura de importação ===
+
+let imp=null; // {fonte,referencia,meta,itens,erros,modoCusto}
+let impErro='';
+function impNovoId(prefixo,nome){
+  return prefixo+'-'+normalizarTexto(nome).replace(/ /g,'-').slice(0,40)+'-'+(++seq);}
+function impPreparar(fonte,referencia,meta,itens,erros){
+  itens.forEach(item=>{
+    item.destino=sugerirDestinoImportacao(item,DB.insumos,DB.produtosEstoque);
+    const alvo=item.destino.startsWith('insumo:')?DB.insumos[item.destino.slice(7)]
+      :item.destino.startsWith('produto-existente:')?DB.produtosEstoque[item.destino.slice(18)]:null;
+    if(alvo&&!(item.precoVenda>0)&&alvo.precoVenda>0)item.precoVenda=alvo.precoVenda;});
+  imp={fonte,referencia,meta:meta||null,itens,erros:erros||[],modoCusto:'medio'};
+  impErro='';tela='importacao';montarMenu();render();}
+async function lerArquivoImportacao(input,tipo){
+  const arquivo=input.files&&input.files[0];input.value='';
+  if(!arquivo)return;
+  try{
+    if(arquivo.size>IMP_LIMITE_ARQUIVO)
+      throw new Error('Arquivo maior que 5 MB. Divida ou salve uma versão menor.');
+    const nome=arquivo.name||'arquivo';
+    if(tipo==='xml'){
+      if(!/\.xml$/i.test(nome))throw new Error('Selecione o arquivo .xml da NF-e.');
+      const texto=await arquivo.text();
+      const{meta,itens,erros}=parseNFeTexto(texto);
+      const ref='NF-e '+(meta.numero||'?')+(meta.emitente?' · '+meta.emitente:'');
+      impPreparar('xml',ref,meta,itens,erros);
+      toast('NF-e lida: '+itens.length+' itens para conferir');
+    }else{
+      let linhas;
+      if(/\.xlsx$/i.test(nome)){
+        linhas=await lerXLSXParaLinhas(await arquivo.arrayBuffer());
+      }else if(/\.csv$/i.test(nome)||/\.txt$/i.test(nome)){
+        const buf=await arquivo.arrayBuffer();
+        let texto=new TextDecoder('utf-8').decode(buf);
+        if((texto.match(/\ufffd/g)||[]).length>5)
+          texto=new TextDecoder('windows-1252').decode(buf);
+        linhas=parseCSVTexto(texto);
+      }else throw new Error('Formato não aceito. Use .csv ou .xlsx (Excel).');
+      const{itens,erros}=linhasParaItensImportacao(linhas,'planilha');
+      if(!itens.length)throw new Error('Nenhuma linha válida na planilha. Veja os erros e o modelo.');
+      impPreparar('planilha','Planilha '+nome,null,itens,erros);
+      toast('Planilha lida: '+itens.length+' itens para conferir');
+    }
+  }catch(e){impErro=e.message||String(e);imp=null;render();}
+}
+function baixarModeloImportacao(){
+  const modelo='nome;tipo;unidade;quantidade;custo_compra;preco_venda;estoque_minimo;fornecedor;codigo_barras\n'+
+    'Queijo cheddar fatiado;insumo;un;100;0,95;0;30;Distribuidora exemplo;\n'+
+    'Coca-Cola lata 350ml;produto;un;48;2,80;7,00;24;Bebidas exemplo;7894900011517\n'+
+    'Carne moída blend;insumo;kg;20;38,50;0;6;Frigorífico exemplo;\n';
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+modelo],{type:'text/csv;charset=utf-8'}));
+  a.download='modelo-importacao-seu-burguer.csv';a.click();URL.revokeObjectURL(a.href);
+  toast('Modelo baixado: preencha no Excel e importe de volta');}
+function iniciarCadastroManual(){
+  const itens=Array.from({length:6},()=>({incluir:true,nome:'',tipo:'insumo',un:'un',
+    qtd:0,custo:0,precoVenda:0,min:0,fornecedor:'',codigoBarras:'',codigo:'',
+    ncm:'',cfop:'',destino:'novo-insumo',origem:'manual'}));
+  imp={fonte:'manual',referencia:'Cadastro manual em massa',meta:null,itens,erros:[],modoCusto:'medio'};
+  impErro='';tela='importacao';montarMenu();render();}
+function impEditar(i,campo,valor){
+  const item=imp.itens[i];if(!item)return;
+  if(campo==='incluir')item.incluir=!!valor;
+  else if(['qtd','custo','precoVenda','min'].includes(campo))
+    item[campo]=Math.max(0,parseNumeroBR(valor)||0);
+  else if(campo==='un')item.un=normalizarUnidade(valor);
+  else item[campo]=String(valor);
+  render();}
+function impAdicionarLinha(){
+  imp.itens.push({incluir:true,nome:'',tipo:'insumo',un:'un',qtd:0,custo:0,precoVenda:0,
+    min:0,fornecedor:'',codigoBarras:'',codigo:'',ncm:'',cfop:'',destino:'novo-insumo',origem:imp.fonte});
+  render();}
+function impRemoverLinha(i){imp.itens.splice(i,1);render();}
+function impCancelar(){imp=null;impErro='';render();}
+function impDestinoOptions(item){
+  const opt=(v,rotulo)=>`<option value="${esc(v)}" ${item.destino===v?'selected':''}>${esc(rotulo)}</option>`;
+  return opt('novo-insumo','Novo insumo')+opt('produto','Produto de estoque (novo)')+
+    `<optgroup label="Insumo existente (somar ao estoque)">${
+      Object.values(DB.insumos).map(i=>opt('insumo:'+i.id,i.nome+' ('+i.qtd+' '+i.un+')')).join('')}</optgroup>`+
+    (Object.keys(DB.produtosEstoque||{}).length
+      ?`<optgroup label="Produto de estoque existente">${
+        Object.values(DB.produtosEstoque).map(p=>opt('produto-existente:'+p.id,p.nome+' ('+p.qtd+' '+p.un+')')).join('')}</optgroup>`:'');}
+function impAvisoUnidade(item){
+  const alvo=item.destino.startsWith('insumo:')?DB.insumos[item.destino.slice(7)]
+    :item.destino.startsWith('produto-existente:')?DB.produtosEstoque[item.destino.slice(18)]:null;
+  if(!alvo||normalizarUnidade(item.un)===normalizarUnidade(alvo.un))return'';
+  const conv=converterUnidade(item.qtd,item.custo,item.un,alvo.un);
+  return conv?`converte p/ ${conv.qtd} ${esc(alvo.un)}`
+    :`unidade difere do cadastro (${esc(alvo.un)}) — confira a quantidade`;}
+function telaImportacao(){
+  const historico=(DB.importacoes||[]).slice(0,8);
+  const jaImportada=imp&&imp.meta&&imp.meta.chave&&
+    (DB.importacoes||[]).some(x=>x.chave&&x.chave===imp.meta.chave);
+  const incluidos=imp?imp.itens.filter(i=>i.incluir&&i.nome.trim()&&i.qtd>0):[];
+  const valorCompra=incluidos.reduce((s,i)=>s+i.qtd*i.custo,0);
+  const valorVenda=incluidos.reduce((s,i)=>s+i.qtd*(i.precoVenda||0),0);
+  app().innerHTML=head('Importação em massa','Estoque e insumos a partir do XML da NF-e, de planilha ou cadastro rápido — com custo de compra, preço de venda e margem',
+    `<button class="btn" onclick="baixarModeloImportacao()">Baixar modelo de planilha</button>
+     <button class="btn" onclick="ir('insumos')">Ver insumos</button>`)
+  +`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
+    <div class="card"><h3>1 · XML da nota fiscal (NF-e)</h3>
+      <p class="small muted">Selecione o .xml completo da nota de compra. Leio itens, quantidades, custos, fornecedor, número e chave — você confere antes de gravar.</p>
+      <label class="btn btn-gold" style="cursor:pointer">Selecionar XML da NF-e
+        <input type="file" accept=".xml,text/xml,application/xml" hidden onchange="lerArquivoImportacao(this,'xml')"></label></div>
+    <div class="card"><h3>2 · Planilha CSV ou Excel (.xlsx)</h3>
+      <p class="small muted">Colunas do modelo: nome, tipo, unidade, quantidade, custo_compra, preco_venda, estoque_minimo, fornecedor, codigo_barras. Aceita separador ; ou , e decimal com vírgula.</p>
+      <label class="btn btn-gold" style="cursor:pointer">Selecionar planilha
+        <input type="file" accept=".csv,.xlsx,.txt" hidden onchange="lerArquivoImportacao(this,'planilha')"></label>
+      <button class="btn" style="margin-left:8px" onclick="baixarModeloImportacao()">Modelo</button></div>
+    <div class="card"><h3>3 · Cadastro rápido em massa</h3>
+      <p class="small muted">Linhas editáveis para lançar vários itens de uma vez, sem arquivo.</p>
+      <button class="btn btn-green" onclick="iniciarCadastroManual()">Abrir linhas editáveis</button></div>
+  </div>
+  ${impErro?`<div class="card" style="margin-top:14px;border-color:#f0c9c6"><strong class="alerta">Não consegui importar:</strong> ${esc(impErro)}</div>`:''}
+  ${imp?`<h2>Prévia — confira e ajuste antes de gravar</h2>
+  <div class="card imp-meta">
+    <p style="margin:0"><strong>${esc(imp.referencia)}</strong>
+    ${imp.meta?` · emitente ${esc(imp.meta.emitente||'—')}${imp.meta.cnpjEmitente?' ('+esc(imp.meta.cnpjEmitente)+')':''}
+      · nota ${esc(imp.meta.numero||'—')}${imp.meta.serie?'/'+esc(imp.meta.serie):''}
+      ${imp.meta.data?' · '+esc(imp.meta.data.split('-').reverse().join('/')):''}
+      ${imp.meta.valorTotal?' · total da nota '+fmt(imp.meta.valorTotal):''}
+      ${imp.meta.chave?`<br><span class="small muted">Chave: ${esc(imp.meta.chave)}</span>`:''}`:''}</p>
+    ${jaImportada?'<p class="warn" style="margin:8px 0 0">Atenção: esta chave de NF-e já foi importada antes. Importar de novo soma o estoque outra vez.</p>':''}
+    <div class="toolbar" style="margin-bottom:0">
+      <span class="small"><strong>Custo dos insumos que já existem:</strong></span>
+      <label style="margin:0;font-weight:500"><input type="radio" name="imp-custo" style="width:auto" ${imp.modoCusto==='medio'?'checked':''} onchange="imp.modoCusto='medio';render()"> custo médio ponderado (recomendado)</label>
+      <label style="margin:0;font-weight:500"><input type="radio" name="imp-custo" style="width:auto" ${imp.modoCusto==='ultimo'?'checked':''} onchange="imp.modoCusto='ultimo';render()"> último custo da nota</label>
+    </div>
+    <p class="small muted" style="margin:8px 0 0">Destino sugerido automaticamente por código de barras, código do fornecedor ou nome parecido — troque se estiver errado. Preço de venda é o valor de revenda/referência do item; a margem é (venda − custo) ÷ venda. Atualizar o custo recalcula o CMV dos pratos na hora.</p>
+  </div>
+  ${imp.erros.length?`<div class="card" style="margin-top:12px;border-color:#f0d9a0"><strong class="warn">${imp.erros.length} linha(s) com erro (ficaram de fora):</strong>
+    <ul class="small" style="margin:6px 0 0;padding-left:18px">${imp.erros.slice(0,20).map(e=>`<li>Linha ${e.linha}: ${esc(e.msg)}</li>`).join('')}</ul></div>`:''}
+  <div class="table-wrap" style="margin-top:14px"><table class="imp-table"><thead><tr>
+    <th>Usar</th><th>Nome</th><th>Qtd</th><th>Un</th><th>Custo compra (R$)</th><th>Preço venda (R$)</th>
+    <th>Margem</th><th>Destino</th><th>Mín.</th><th>Fornecedor</th><th></th></tr></thead><tbody>
+  ${imp.itens.map((item,i)=>{const margem=margemVenda(item.custo,item.precoVenda);
+    const aviso=impAvisoUnidade(item);
+    return `<tr class="${item.incluir?'':'imp-fora'}">
+    <td><input type="checkbox" style="width:auto" ${item.incluir?'checked':''} onchange="impEditar(${i},'incluir',this.checked)" aria-label="Incluir item ${i+1}"></td>
+    <td><input value="${esc(item.nome)}" onchange="impEditar(${i},'nome',this.value)" aria-label="Nome do item ${i+1}" placeholder="Nome do item">
+      ${(item.codigo||item.ncm||item.cfop||item.codigoBarras)?`<div class="small muted">${item.codigo?'cód. '+esc(item.codigo)+' ':''}${item.codigoBarras?'EAN '+esc(item.codigoBarras)+' ':''}${item.ncm?'NCM '+esc(item.ncm)+' ':''}${item.cfop?'CFOP '+esc(item.cfop):''}</div>`:''}
+      ${aviso?`<div class="small warn">${esc(aviso)}</div>`:''}</td>
+    <td><input class="input-mini" type="number" step="any" min="0" value="${item.qtd||''}" onchange="impEditar(${i},'qtd',this.value)" aria-label="Quantidade"></td>
+    <td><input class="input-mini" style="width:56px" value="${esc(item.un)}" onchange="impEditar(${i},'un',this.value)" aria-label="Unidade"></td>
+    <td><input class="input-mini" type="number" step="any" min="0" value="${item.custo||''}" onchange="impEditar(${i},'custo',this.value)" aria-label="Custo de compra"></td>
+    <td><input class="input-mini" type="number" step="any" min="0" value="${item.precoVenda||''}" onchange="impEditar(${i},'precoVenda',this.value)" aria-label="Preço de venda" placeholder="0,00"></td>
+    <td>${margem==null?'<span class="muted">—</span>':`<strong class="${margem<0?'alerta':margem<30?'warn':'ok'}">${pct(margem)}</strong>`}</td>
+    <td><select onchange="impEditar(${i},'destino',this.value)" aria-label="Destino do item">${impDestinoOptions(item)}</select></td>
+    <td><input class="input-mini" style="width:60px" type="number" step="any" min="0" value="${item.min||''}" onchange="impEditar(${i},'min',this.value)" aria-label="Estoque mínimo"></td>
+    <td><input value="${esc(item.fornecedor||'')}" onchange="impEditar(${i},'fornecedor',this.value)" aria-label="Fornecedor"></td>
+    <td><button class="btn btn-sm" onclick="impRemoverLinha(${i})" title="Remover linha">×</button></td></tr>`;}).join('')}
+  </tbody></table></div>
+  <div class="toolbar">
+    <button class="btn" onclick="impAdicionarLinha()">+ Linha</button>
+    <span class="small"><strong>${incluidos.length}</strong> item(ns) · compra <strong>${fmt(valorCompra)}</strong>${valorVenda?' · venda potencial <strong>'+fmt(valorVenda)+'</strong>':''}</span>
+    <span style="flex:1"></span>
+    <button class="btn" onclick="impCancelar()">Cancelar</button>
+    <button class="btn btn-gold" ${incluidos.length?'':'disabled'} onclick="confirmarImportacao()">Confirmar importação</button>
+  </div>`:''}
+  ${historico.length?`<h2>Importações recentes</h2>
+  <div class="table-wrap"><table><thead><tr><th>Data/hora</th><th>Fonte</th><th>Referência</th><th>Itens</th><th>Valor de compra</th></tr></thead><tbody>
+  ${historico.map(h=>`<tr><td>${new Date(h.data).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td>
+    <td>${esc(h.fonte)}</td><td class="small">${esc(h.referencia)}${h.chave?'<br><span class="muted">'+esc(h.chave)+'</span>':''}</td>
+    <td>${h.itens} (${h.criados} novos, ${h.atualizados} atualizados)</td><td>${fmt(h.valorCompra)}</td></tr>`).join('')}
+  </tbody></table></div>`:''}`;}
+function confirmarImportacao(){
+  if(!imp)return;
+  const validos=imp.itens.filter(i=>i.incluir&&i.nome.trim()&&i.qtd>0);
+  if(!validos.length){toast('Nenhum item válido para importar');return;}
+  const jaImportada=imp.meta&&imp.meta.chave&&(DB.importacoes||[]).some(x=>x.chave===imp.meta.chave);
+  if(jaImportada&&!confirm('Esta NF-e já foi importada antes. Importar de novo vai somar o estoque outra vez. Continuar?'))return;
+  if(!confirm('Gravar '+validos.length+' item(ns)? O estoque soma as quantidades e o custo dos itens existentes vira '+
+    (imp.modoCusto==='medio'?'custo médio ponderado':'o último custo')+'.'))return;
+  const resumo=aplicarItensImportacao(imp.itens,DB,imp.modoCusto,imp.referencia,
+    registrarMov,impNovoId);
+  DB.importacoes=DB.importacoes||[];
+  DB.importacoes.unshift({data:agora(),fonte:imp.fonte,referencia:imp.referencia,
+    chave:imp.meta?imp.meta.chave:'',itens:resumo.criados+resumo.atualizados,
+    criados:resumo.criados,atualizados:resumo.atualizados,valorCompra:resumo.valorCompra});
+  DB.importacoes=DB.importacoes.slice(0,50);
+  const ref=imp.referencia;imp=null;salvar();
+  toast('Importação gravada ('+ref+'): '+resumo.criados+' novos, '+resumo.atualizados+' atualizados · '+fmt(resumo.valorCompra));
+  tela='insumos';montarMenu();render();window.scrollTo(0,0);}
 
 // ---------- preços por canal ----------
 function telaPrecos(){

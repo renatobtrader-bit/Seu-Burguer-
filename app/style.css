@@ -171,3 +171,13 @@ th.ordenavel:hover{color:var(--green-900)}
 .compra-fiel{background:var(--green-900,#0b3d2e);color:#f5c542}
 .aviso-cliente{border:1px solid #d8e6dc;background:#f2f8f3;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:14px}
 .aviso-novo{border-color:#c9a227;background:#fdf6e0}
+
+/* importação em massa (NF-e / planilha / manual) */
+.imp-meta{border-left:4px solid var(--gold)}
+.imp-table{min-width:1080px}
+.imp-table td{padding:8px 10px}
+.imp-table input:not([type=checkbox]),.imp-table select{padding:7px 9px;border-radius:8px}
+.imp-table td:nth-child(2) input{min-width:220px}
+.imp-table td:nth-child(8) select{min-width:210px}
+.imp-table td:nth-child(10) input{min-width:150px}
+.imp-table tr.imp-fora{opacity:.45}

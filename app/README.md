@@ -598,3 +598,32 @@ Testado em Node (82 verificações: cadastro barrado sem ficha/sem
 embalagem, conversão kg→g, prévia custo/CMV, baixa + adicional +
 embalagem nos 8 canais sem duplicar, estorno sem duplicar, alerta de
 mínimo, prato sem ficha) + os 94 da ficha de montagem.
+
+### Reforço v16 — inventário / ajuste manual de estoque
+
+Pedido do Renato em 31/12/2026, na mesma entrega:
+
+- **Tela Inventário** (Gestão): lista de **insumos e produtos de
+  revenda** com estoque no sistema, campo de **quantidade contada** e
+  **diferença calculada na hora** (sobra/falta em quantidade e em R$,
+  pelo custo do item), com resumo de contados, divergências, sobra,
+  falta e diferença líquida. Busca e filtros (todos, contados,
+  divergentes, abaixo do mínimo).
+- **Motivo do ajuste** (inventário, perda/quebra, vencimento, erro de
+  lançamento, outro) e **responsável** obrigatórios na confirmação.
+  Confirmar aplica só as divergências, registrando **movimentação de
+  ajuste no histórico** de cada item (sistema → contado, motivo e
+  responsável) **sem apagar o passado**.
+- **Relatório de divergências** em CSV e impressão, e **histórico de
+  inventários** (data, origem, motivo, responsável, ajustes, sobra/
+  falta/líquido, itens um a um).
+- **Ajuste rápido individual** na tela de Insumos e nos produtos de
+  revenda do Estoque: painel com contado, motivo, responsável e
+  diferença em qtd/R$ antes de confirmar; entra no mesmo histórico.
+- **Permissão**: ajustar só perfis **Administrador e Caixa**; os
+  demais veem a tela em somente leitura.
+
+Testado em Node (21 verificações: divergência sobra/falta em qtd e R$,
+resumo, contagem e confirmação com motivo/responsável, produto de
+revenda, ajuste rápido, permissão admin/caixa x cozinha) + regressão
+da ficha técnica (82) e da ficha de montagem (94).

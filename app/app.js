@@ -358,7 +358,7 @@ function seed(){
     {id:'gar-3',nome:'Diego (demo)',codigo:'G3',pin:'3333',ativo:false,comissaoPct:8}];
   const caixas=[novoCaixaObj({id:'caixa-'+(++seq),nome:'CAIXA 01',responsavel:'Renato (demo)',
     fundo:100,formaFundo:'Dinheiro',data:new Date(Date.now()-5*3600000).toISOString()})];
-  return {insumos,produtosEstoque:{},importacoes:[],pedidos,seq,config,mesas:{total:12},garcons,comandas:[],mesasReservas:{},caixas,rotas:[],monitorTV:monitorTVPadrao(),atrasosCfg:atrasosCfgPadrao(),receituario:{},produtosNovos:[],totem:{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'},mesaQR:{ativo:true,desativadas:{},codigos:{}},
+  return {insumos,produtosEstoque:{},importacoes:[],pedidos,seq,config,mesas:{total:12},garcons,comandas:[],mesasReservas:{},caixas,rotas:[],monitorTV:monitorTVPadrao(),atrasosCfg:atrasosCfgPadrao(),receituario:{},produtosNovos:[],inventarios:[],totem:{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'},mesaQR:{ativo:true,desativadas:{},codigos:{}},
     automacao:{aceitarAutomatico:false,imprimirAoAceitar:true,avisarAtraso:true},
     notasLote:{emitirAoEntregar:false,serie:'1'},movimentacoes,precos:{},fichas:{},origens:{},canaisCfg,precosCanal,motoboys,contas,cupons,clientes,fidelidade,ifood:{aplicado:true,data:IFOOD_IMPORT.data,pedidoMinimo:IFOOD_IMPORT.pedidoMinimo}};
 }
@@ -376,7 +376,7 @@ if(!DB||!DB.config){DB=seed();aplicarItensIfood();salvar();}else{seq=DB.seq||100
   if(DB.config.taxaServicoPadrao==null)DB.config.taxaServicoPadrao=10;
   DB.totem=DB.totem||{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'};
   DB.mesaQR=DB.mesaQR||{ativo:true,desativadas:{},codigos:{}};
-  DB.rotas=DB.rotas||[];DB.monitorTV=DB.monitorTV||monitorTVPadrao();DB.receituario=DB.receituario||{};DB.produtosNovos=DB.produtosNovos||[];
+  DB.rotas=DB.rotas||[];DB.monitorTV=DB.monitorTV||monitorTVPadrao();DB.receituario=DB.receituario||{};DB.produtosNovos=DB.produtosNovos||[];DB.inventarios=DB.inventarios||[];
   DB.atrasosCfg={...atrasosCfgPadrao(),...(DB.atrasosCfg||{})};
   DB.monitorTV.canais=DB.monitorTV.canais||monitorTVPadrao().canais;
   DB.pedidos.forEach(p=>{if(p.endereco===undefined)p.endereco='';
@@ -627,6 +627,7 @@ const ICONS={
   cardapio:'<path d="M4 10a8 8 0 0 1 16 0Z"/><path d="M3 14h18M4 18a8 4 0 0 0 16 0"/>',
   estoque:'<path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
   insumos:'<path d="M12 2v4M12 6c-4 0-7 3-7 7a7 7 0 0 0 14 0c0-4-3-7-7-7Z"/>',
+  inventario:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="m4 6 1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
   importacao:'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
   custos:'<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
   financeiro:'<path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/>',
@@ -648,7 +649,7 @@ const ico=(n,s=18)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="n
 const NAV=[
   ['Operação',[['dashboard','Dashboard'],['pedidos','Pedidos'],['kds','Cozinha · KDS'],['receituario','Receituário'],['salao','Salão · Mesas'],['garcom','Garçom'],['garcons','Garçons'],['pdv','Caixa / PDV'],['entregas','Entregas · Motoboys'],['rotas','Rotas de entrega'],['monitor','Monitor TV']]],
   ['Vendas',[['cardapio','Cardápio Digital'],['clientes','Clientes'],['promocoes','Promoções e cupons'],['fidelidade','Fidelidade'],['bot','Bot WhatsApp']]],
-  ['Gestão',[['estoque','Estoque'],['insumos','Insumos'],['importacao','Importação em massa'],['precos','Preços por canal'],['custos','Custos & CMV'],['contas','Contas a pagar/receber'],['financeiro','Financeiro'],['config','Configurações']]],
+  ['Gestão',[['estoque','Estoque'],['insumos','Insumos'],['inventario','Inventário'],['importacao','Importação em massa'],['precos','Preços por canal'],['custos','Custos & CMV'],['contas','Contas a pagar/receber'],['financeiro','Financeiro'],['config','Configurações']]],
 ];
 const canalClass=c=>({'iFood':'ch-ifood','99Food':'ch-99food','Keeta':'ch-keeta','WhatsApp':'ch-whatsapp','Balcão':'ch-balcao','Cardápio Digital':'ch-cardapio','Totem':'ch-totem','Mesa QR':'ch-mesaqr'}[c]||'ch-balcao');
 const canalBadge=c=>`<span class="ch ${canalClass(c)}">${c}</span>`;
@@ -702,7 +703,7 @@ function render(){
   const b=document.getElementById('badge-novos');if(b){b.textContent=novos;b.style.display=novos?'grid':'none';}
   document.getElementById('store-status-text').textContent=DB.config.lojaAberta?'Loja aberta · delivery':'Loja fechada';
   ({dashboard:telaDashboard,pedidos:telaPedidos,kds:telaKDS,pdv:telaPDV,entregas:telaEntregas,rotas:telaRotas,monitor:telaMonitor,cardapio:telaCardapio,
-    receituario:telaReceituario,salao:telaSalao,garcom:telaGarcom,garcons:telaGarcons,clientes:telaClientes,promocoes:telaPromocoes,fidelidade:telaFidelidade,estoque:telaEstoque,insumos:telaInsumos,importacao:telaImportacao,precos:telaPrecos,
+    receituario:telaReceituario,salao:telaSalao,garcom:telaGarcom,garcons:telaGarcons,clientes:telaClientes,promocoes:telaPromocoes,fidelidade:telaFidelidade,estoque:telaEstoque,insumos:telaInsumos,inventario:telaInventario,importacao:telaImportacao,precos:telaPrecos,
     custos:telaCustos,contas:telaContas,financeiro:telaFinanceiro,bot:telaBot,config:telaConfig}[tela])();
   // transição só ao trocar de tela (re-render na mesma tela não pisca)
   if(tela!==telaAnterior){telaAnterior=tela;const el=app();
@@ -2011,19 +2012,22 @@ function telaEstoque(){
   const produtosEstoque=Object.values(DB.produtosEstoque||{}).filter(p=>!q||p.nome.toLowerCase().includes(q));
   app().innerHTML=head('Estoque de produtos','Quantas unidades de cada item dá para produzir com os insumos atuais (ficha técnica) e produtos de revenda em estoque',
     `<button class="btn btn-gold" onclick="abrirNovoPrato();ir('receituario')">+ Novo prato (com ficha técnica)</button>
+     <button class="btn" onclick="ir('inventario')">Inventário / contagem</button>
      <button class="btn" onclick="ir('importacao')">Importar em massa (XML/planilha)</button>`)
+  +ajusteRapidoHTML()
   +`<div class="table-wrap"><table><thead><tr><th>Produto</th><th>Categoria</th><th>Preço</th><th>Dá para fazer</th><th>Status</th></tr></thead><tbody>
   ${produtos.map(p=>`<tr><td><strong>${esc(p.nome)}</strong>${p.semFicha?' <span class="alerta">⚠ sem ficha técnica — estoque não baixa</span>':''}</td><td>${esc(p.cat)}</td><td>${fmt(precoDe(p))}</td>
     <td><strong>${p.pode}</strong>${p.limitante?'<div class="small muted">limitado por: '+esc(p.limitante)+'</div>':''}</td>
     <td>${p.semFicha?'<span class="alerta">Cadastrar ficha</span>':p.pode===0?'<span class="alerta">Esgotado</span>':p.pode<10?'<span class="warn">Acabando</span>':'<span class="ok">OK</span>'}</td></tr>`).join('')}
   </tbody></table></div>
   <h2>Produtos de estoque (revenda)</h2>
-  ${produtosEstoque.length?`<div class="table-wrap"><table><thead><tr><th>Produto</th><th>Estoque</th><th>Mínimo</th><th>Custo compra</th><th>Preço venda</th><th>Margem</th><th>Valor em estoque</th><th>Fornecedor</th><th>Status</th></tr></thead><tbody>
+  ${produtosEstoque.length?`<div class="table-wrap"><table><thead><tr><th>Produto</th><th>Estoque</th><th>Mínimo</th><th>Custo compra</th><th>Preço venda</th><th>Margem</th><th>Valor em estoque</th><th>Fornecedor</th><th>Status</th><th></th></tr></thead><tbody>
   ${produtosEstoque.map(p=>{const m=margemVenda(p.custo,p.precoVenda);return `<tr><td><strong>${esc(p.nome)}</strong>${p.codigoBarras?'<div class="small muted">EAN '+esc(p.codigoBarras)+'</div>':''}</td>
     <td><strong>${p.qtd}</strong> ${esc(p.un)}</td><td>${p.min||0} ${esc(p.un)}</td><td>${fmt(p.custo)}</td>
     <td>${p.precoVenda?fmt(p.precoVenda):'—'}</td><td>${m==null?'—':'<strong class="'+(m<0?'alerta':m<30?'warn':'ok')+'">'+pct(m)+'</strong>'}</td>
     <td>${fmt(p.qtd*p.custo)}</td><td>${esc(p.fornecedor||'—')}</td>
-    <td>${p.qtd<(p.min||0)?'<span class="alerta">Repor</span>':'<span class="ok">OK</span>'}</td></tr>`;}).join('')}
+    <td>${p.qtd<(p.min||0)?'<span class="alerta">Repor</span>':'<span class="ok">OK</span>'}</td>
+    <td><button class="btn btn-sm" onclick="abrirAjusteRapido('${p.id}')">Ajustar</button></td></tr>`;}).join('')}
   </tbody></table></div>`:'<div class="card empty">Nenhum produto de revenda ainda. Importe pela tela Importação em massa (XML da NF-e ou planilha) marcando o destino "Produto de estoque".</div>'}`;
 }
 let mostrarFormInsumo=false;
@@ -2035,6 +2039,7 @@ function telaInsumos(){
   const movs=DB.movimentacoes.slice(0,30);
   app().innerHTML=head('Insumos e estoque','Cadastro completo, movimentações e baixa automática a cada venda (ficha técnica)',
     `<button class="btn btn-gold" onclick="mostrarFormInsumo=!mostrarFormInsumo;render()">${mostrarFormInsumo?'Fechar cadastro':'+ Novo insumo'}</button>
+     <button class="btn" onclick="ir('inventario')">Inventário / contagem</button>
      <button class="btn btn-green" onclick="ir('importacao')">Importar em massa</button>
      <button class="btn" onclick="exportarInsumosCSV()">Exportar CSV</button>
      <button class="btn" onclick="imprimirRelatorio()">Imprimir</button>`)
@@ -2044,6 +2049,7 @@ function telaInsumos(){
     ${kpiCard(`<span style="color:${alertas.length?'var(--danger)':'var(--ok)'}">${alertas.length}</span>`,'Abaixo do estoque mínimo')}
     ${kpiCard(DB.movimentacoes.length,'Movimentações registradas')}
   </div>
+  ${ajusteRapidoHTML()}
   ${alertas.length?`<div class="card" style="margin-top:14px;border-color:#f0c9c6"><strong class="alerta">Repor:</strong> ${alertas.map(i=>`${esc(i.nome)} (${i.qtd} ${esc(i.un)} · mín. ${i.min})`).join(' · ')}</div>`:''}
   ${mostrarFormInsumo?`<div class="card" style="margin-top:14px"><h3>Cadastrar insumo</h3>
     <div class="form-grid">
@@ -2069,7 +2075,7 @@ function telaInsumos(){
     <td style="white-space:nowrap">
       <button class="btn btn-sm" onclick="movimentarInsumo('${i.id}','entrada')">+ Entrada</button>
       <button class="btn btn-sm" onclick="movimentarInsumo('${i.id}','saida')">− Saída</button>
-      <button class="btn btn-sm" onclick="movimentarInsumo('${i.id}','ajuste')">Ajuste</button></td></tr>`;}).join('')}
+      <button class="btn btn-sm" onclick="abrirAjusteRapido('${i.id}')">Ajuste</button></td></tr>`;}).join('')}
   </tbody></table></div>
   <p class="small muted" style="margin-top:10px">Editar o <strong>custo unitário</strong> recalcula na hora o custo e o CMV de todos os pratos em <a href="#" onclick="ir('custos');return false">Custos &amp; CMV</a>. Custos atuais são estimativas da demonstração — troque pelos valores reais das notas de compra.</p>
   <h2>Histórico de movimentações</h2>
@@ -2123,6 +2129,217 @@ function exportarInsumosCSV(){
   baixarCSV('insumos-seu-burguer.csv',[['Insumo','Quantidade','Unidade','Mínimo','Custo unitário','Valor em estoque','Fornecedor'],
     ...Object.values(DB.insumos).map(i=>[i.nome,i.qtd,i.un,i.min,i.custo.toFixed(3).replace('.',','),(i.qtd*i.custo).toFixed(2).replace('.',','),i.fornecedor||''])]);
 }
+
+
+// ---------- inventário / ajuste manual de estoque (v16 reforço) ----------
+// Contagem física x sistema, com divergência em quantidade e em R$.
+// Confirmar aplica o ajuste registrando movimentação no histórico (o
+// passado não é apagado) e guarda o inventário para relatório/auditoria.
+const MOTIVOS_AJUSTE=['Inventário','Perda/quebra','Vencimento','Erro de lançamento','Outro'];
+const podeAjustarEstoque=()=>['Administrador','Caixa'].includes(usuarioAtual().perfil);
+// === lógica pura: divergência de inventário (testada em Node) ===
+function divergenciaInventario(sistema,contado,custo){
+  if(contado==null||contado===''||isNaN(contado))return null;
+  const diferenca=Math.round((contado-sistema)*100)/100;
+  return {sistema,contado,diferenca,
+    valorDiferenca:Math.round(diferenca*(custo||0)*100)/100,
+    tipo:diferenca>0?'sobra':diferenca<0?'falta':'ok'};}
+function resumoInventario(linhas){
+  const contadas=(linhas||[]).filter(l=>l.div);
+  const divergentes=contadas.filter(l=>l.div.diferenca!==0);
+  const sobra=divergentes.filter(l=>l.div.diferenca>0)
+    .reduce((s,l)=>s+l.div.valorDiferenca,0);
+  const falta=divergentes.filter(l=>l.div.diferenca<0)
+    .reduce((s,l)=>s+l.div.valorDiferenca,0);
+  return {contados:contadas.length,divergentes:divergentes.length,
+    sobra:Math.round(sobra*100)/100,falta:Math.round(falta*100)/100,
+    liquido:Math.round((sobra+falta)*100)/100};}
+// === fim lógica pura inventário ===
+let contagemInventario={},motivoInventario='Inventário',responsavelInventario='',
+  buscaInventario='',filtroInventario='todos',inventarioAberto=null,ajusteRapido=null;
+function itensInventario(){
+  const insumos=Object.values(DB.insumos).map(i=>({id:i.id,nome:i.nome,tipo:'Insumo',
+    un:i.un,sistema:i.qtd,custo:i.custo,min:i.min,ref:i}));
+  const produtos=Object.values(DB.produtosEstoque||{}).map(p=>({id:p.id,nome:p.nome,
+    tipo:'Produto de revenda',un:p.un,sistema:p.qtd,custo:p.custo,min:p.min||0,ref:p}));
+  return [...insumos,...produtos].sort((a,b)=>a.nome.localeCompare(b.nome));}
+function linhasInventario(){
+  return itensInventario().map(item=>{
+    const bruto=contagemInventario[item.id];
+    const contado=bruto==null||bruto===''?null:parseFloat(String(bruto).replace(',','.'));
+    return {...item,contado,div:divergenciaInventario(item.sistema,contado,item.custo)};});}
+function contagemInput(id,el){
+  contagemInventario[id]=el.value;
+  // atualiza só o resumo/diferença sem perder o foco do campo
+  const pos=el.selectionStart;render();
+  const novo=document.getElementById('cont-'+id);
+  if(novo){novo.focus();try{novo.setSelectionRange(pos,pos);}catch(e){}}}
+function aplicarAjustesInventario(linhas,motivo,responsavel,origem){
+  const divergentes=linhas.filter(l=>l.div&&l.div.diferenca!==0);
+  const inv={id:'inv-'+(++seq),numero:(DB.inventarios?.length||0)+1,data:agora(),
+    motivo,responsavel,origem:origem||'Inventário',
+    itens:divergentes.map(l=>({id:l.id,nome:l.nome,tipo:l.tipo,un:l.un,
+      sistema:l.sistema,contado:l.contado,diferenca:l.div.diferenca,
+      custo:l.custo,valorDiferenca:l.div.valorDiferenca})),
+    ...resumoInventario(linhas)};
+  divergentes.forEach(l=>{
+    l.ref.qtd=l.contado;
+    registrarMov(l.id,'ajuste de inventário',l.div.diferenca,
+      `${inv.origem} #${inv.numero} · ${motivo} · resp. ${responsavel} · sistema ${l.sistema} ${l.un} → contado ${l.contado} ${l.un}`);});
+  DB.inventarios=DB.inventarios||[];DB.inventarios.unshift(inv);
+  salvar();return inv;}
+function confirmarInventario(){
+  if(!podeAjustarEstoque()){toast('Ajuste de estoque é só para Administrador ou Caixa');return;}
+  const responsavel=(responsavelInventario||usuarioAtual().nome||'').trim();
+  if(!responsavel){toast('Informe o responsável pela contagem');return;}
+  const linhas=linhasInventario(),resumo=resumoInventario(linhas);
+  if(!resumo.contados){toast('Conte pelo menos um item antes de confirmar');return;}
+  if(!resumo.divergentes){toast('Nenhuma divergência: o estoque do sistema bate com a contagem');return;}
+  if(!confirm(`Aplicar ${resumo.divergentes} ajuste(s) de inventário?\n`+
+    `Sobra: ${fmt(resumo.sobra)} · Falta: ${fmt(resumo.falta)} · Líquido: ${fmt(resumo.liquido)}\n`+
+    `Motivo: ${motivoInventario} · Responsável: ${responsavel}\n`+
+    'Cada ajuste fica registrado no histórico de movimentações.'))return;
+  const inv=aplicarAjustesInventario(linhas,motivoInventario,responsavel,'Inventário');
+  contagemInventario={};inventarioAberto=inv.id;render();
+  toast(`Inventário #${inv.numero} aplicado: ${inv.divergentes} ajuste(s), líquido ${fmt(inv.liquido)}`,'sucesso');}
+function exportarDivergenciasCSV(){
+  const linhas=linhasInventario().filter(l=>l.div&&l.div.diferenca!==0);
+  const fonte=linhas.length?linhas:(DB.inventarios?.[0]?.itens||[])
+    .map(i=>({...i,div:{diferenca:i.diferenca,valorDiferenca:i.valorDiferenca}}));
+  if(!fonte.length){toast('Nenhuma divergência para exportar — faça a contagem ou um inventário primeiro');return;}
+  const n=v=>String(v).replace('.',',');
+  baixarCSV('divergencias-inventario-seu-burguer.csv',
+    [['Item','Tipo','Unidade','Sistema','Contado','Diferença','Custo unitário','Diferença R$','Motivo','Responsável'],
+     ...fonte.map(l=>[l.nome,l.tipo,l.un,n(l.sistema),n(l.contado),n(l.div.diferenca),
+       n(l.custo),n(l.div.valorDiferenca),motivoInventario,
+       responsavelInventario||usuarioAtual().nome||''])]);}
+function telaInventario(){
+  const pode=podeAjustarEstoque();
+  const q=buscaInventario.trim().toLowerCase();
+  const todas=linhasInventario(),resumo=resumoInventario(todas);
+  const linhas=todas.filter(l=>(!q||l.nome.toLowerCase().includes(q))
+    &&(filtroInventario==='todos'
+      ||(filtroInventario==='divergentes'&&l.div&&l.div.diferenca!==0)
+      ||(filtroInventario==='contados'&&l.div)
+      ||(filtroInventario==='abaixo-minimo'&&l.sistema<l.min)));
+  if(!responsavelInventario)responsavelInventario=usuarioAtual().nome||'';
+  app().innerHTML=head('Inventário · ajuste manual de estoque',
+    'Conte o estoque físico, compare com o sistema e aplique as diferenças com motivo e responsável',
+    `<button class="btn" onclick="exportarDivergenciasCSV()">Relatório de divergências (CSV)</button>
+     <button class="btn" onclick="imprimirRelatorio()">Imprimir</button>`)
+  +`${pode?'':'<div class="card" style="margin-bottom:14px;border-color:#f0c9c6"><strong class="alerta">Somente leitura:</strong> ajuste de estoque é permitido só para os perfis Administrador e Caixa.</div>'}
+  <div class="grid">
+    ${kpiCard(resumo.contados+' / '+todas.length,'Itens contados')}
+    ${kpiCard(resumo.divergentes,'Divergências')}
+    ${kpiCard('<span class="ok">'+fmt(resumo.sobra)+'</span>','Sobra (R$)')}
+    ${kpiCard('<span class="alerta">'+fmt(resumo.falta)+'</span>','Falta (R$)')}
+    ${kpiCard(fmt(resumo.liquido),'Diferença líquida (R$)')}
+  </div>
+  <div class="card" style="margin-top:14px">
+    <div class="form-grid">
+      <label>Motivo do ajuste<select ${pode?'':'disabled'} onchange="motivoInventario=this.value">
+        ${MOTIVOS_AJUSTE.map(m=>`<option ${m===motivoInventario?'selected':''}>${m}</option>`).join('')}</select></label>
+      <label>Responsável<input value="${esc(responsavelInventario)}" ${pode?'':'disabled'}
+        placeholder="Quem contou" onchange="responsavelInventario=this.value"></label>
+      <label>Buscar item<input id="busca-inventario" value="${esc(buscaInventario)}"
+        placeholder="Nome do insumo/produto" oninput="buscaInventario=this.value;render();
+          const el=document.getElementById('busca-inventario');el.focus();
+          try{el.setSelectionRange(el.value.length,el.value.length)}catch(e){}"></label>
+    </div>
+    <div class="chips" style="margin:12px 0">
+      ${[['todos','Todos'],['contados','Contados'],['divergentes','Divergentes'],['abaixo-minimo','Abaixo do mínimo']]
+        .map(([id,label])=>`<button class="chip ${filtroInventario===id?'ativo':''}"
+          onclick="filtroInventario='${id}';render()">${label}</button>`).join('')}
+      <button class="chip" onclick="contagemInventario={};render()">Limpar contagem</button>
+    </div>
+    <div class="table-wrap"><table><thead><tr><th>Item</th><th>Tipo</th><th>No sistema</th>
+      <th>Quantidade contada</th><th>Diferença</th><th>Diferença em R$</th><th>Status</th></tr></thead><tbody>
+    ${linhas.map(l=>`<tr>
+      <td><strong>${esc(l.nome)}</strong>${l.sistema<l.min?' <span class="alerta small">abaixo do mínimo ('+l.min+' '+esc(l.un)+')</span>':''}</td>
+      <td class="small">${esc(l.tipo)}</td>
+      <td><strong>${l.sistema}</strong> ${esc(l.un)}</td>
+      <td><input id="cont-${l.id}" class="input-contagem" type="number" step="any" min="0"
+        value="${esc(contagemInventario[l.id]??'')}" placeholder="contar…" ${pode?'':'disabled'}
+        aria-label="Quantidade contada de ${esc(l.nome)}" oninput="contagemInput('${l.id}',this)"> ${esc(l.un)}</td>
+      <td>${l.div?`<strong class="${l.div.diferenca>0?'ok':l.div.diferenca<0?'alerta':''}">${l.div.diferenca>0?'+':''}${l.div.diferenca} ${esc(l.un)}</strong>`:'<span class="muted">—</span>'}</td>
+      <td>${l.div?`<strong class="${l.div.valorDiferenca>0?'ok':l.div.valorDiferenca<0?'alerta':''}">${fmt(l.div.valorDiferenca)}</strong>`:'<span class="muted">—</span>'}</td>
+      <td>${!l.div?'<span class="muted">não contado</span>':l.div.tipo==='ok'?'<span class="ok">bate ✓</span>'
+        :l.div.tipo==='sobra'?'<span class="ok">sobra</span>':'<span class="alerta">falta</span>'}</td>
+    </tr>`).join('')||'<tr><td colspan="7">Nenhum item neste filtro.</td></tr>'}
+    </tbody></table></div>
+    <p style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
+      <button class="btn btn-gold btn-lg" ${pode&&resumo.divergentes?'':'disabled'}
+        onclick="confirmarInventario()">Confirmar ajustes (${resumo.divergentes} divergência(s))</button>
+      <span class="small muted" style="align-self:center">Confirmar grava movimentação de ajuste no histórico
+        de cada item (sem apagar o passado) e guarda o inventário abaixo.</span>
+    </p>
+  </div>
+  <h2>Histórico de inventários e ajustes</h2>
+  ${(DB.inventarios||[]).length?`<div class="table-wrap"><table><thead><tr>
+    <th>#</th><th>Data/hora</th><th>Origem</th><th>Motivo</th><th>Responsável</th>
+    <th>Ajustes</th><th>Sobra</th><th>Falta</th><th>Líquido</th><th></th></tr></thead><tbody>
+    ${DB.inventarios.map(inv=>`<tr>
+      <td><strong>#${inv.numero}</strong></td>
+      <td>${new Date(inv.data).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td>
+      <td>${esc(inv.origem||'Inventário')}</td><td>${esc(inv.motivo)}</td><td>${esc(inv.responsavel)}</td>
+      <td>${inv.divergentes}</td><td class="ok">${fmt(inv.sobra)}</td>
+      <td class="alerta">${fmt(inv.falta)}</td><td><strong>${fmt(inv.liquido)}</strong></td>
+      <td><button class="btn btn-sm" onclick="inventarioAberto=inventarioAberto==='${inv.id}'?null:'${inv.id}';render()">
+        ${inventarioAberto===inv.id?'Fechar':'Ver itens'}</button></td></tr>
+      ${inventarioAberto===inv.id?`<tr><td colspan="10" style="background:var(--surface-2)">
+        ${inv.itens.map(i=>`<div class="linha"><span>${esc(i.nome)} <span class="muted small">${esc(i.tipo)}</span></span>
+          <span>sistema ${i.sistema} ${esc(i.un)} → contado ${i.contado} ${esc(i.un)} ·
+          <strong class="${i.diferenca>0?'ok':'alerta'}">${i.diferenca>0?'+':''}${i.diferenca} ${esc(i.un)} (${fmt(i.valorDiferenca)})</strong></span></div>`).join('')}
+      </td></tr>`:''}`).join('')}
+    </tbody></table></div>`
+    :'<div class="card empty">Nenhum inventário ainda. Faça a contagem acima e confirme os ajustes.</div>'}`;}
+// ----- ajuste rápido individual (Insumos/Estoque) -----
+function abrirAjusteRapido(id){
+  const item=itensInventario().find(i=>i.id===id);if(!item)return;
+  ajusteRapido={id,contado:item.sistema,motivo:'Inventário',
+    responsavel:usuarioAtual().nome||''};
+  if(tela!=='insumos'&&tela!=='estoque')ir('insumos');else render();
+  window.scrollTo(0,0);}
+function confirmarAjusteRapido(){
+  if(!podeAjustarEstoque()){toast('Ajuste de estoque é só para Administrador ou Caixa');return;}
+  const item=itensInventario().find(i=>i.id===ajusteRapido?.id);if(!item)return;
+  const contado=parseFloat(String(ajusteRapido.contado).replace(',','.'));
+  if(isNaN(contado)||contado<0){toast('Informe a quantidade contada');return;}
+  if(!ajusteRapido.responsavel.trim()){toast('Informe o responsável pelo ajuste');return;}
+  const linha={...item,contado,div:divergenciaInventario(item.sistema,contado,item.custo)};
+  if(!linha.div.diferenca){toast('Sem diferença: o sistema já está com '+contado+' '+item.un);ajusteRapido=null;render();return;}
+  const inv=aplicarAjustesInventario([linha],ajusteRapido.motivo,
+    ajusteRapido.responsavel.trim(),'Ajuste rápido');
+  ajusteRapido=null;render();
+  toast(`Ajuste registrado: ${item.nome} ${linha.div.diferenca>0?'+':''}${linha.div.diferenca} ${item.un} (${fmt(linha.div.valorDiferenca)}) · inventário #${inv.numero}`,'sucesso');}
+function ajusteRapidoHTML(){
+  if(!ajusteRapido)return '';
+  const item=itensInventario().find(i=>i.id===ajusteRapido.id);if(!item)return '';
+  const contado=parseFloat(String(ajusteRapido.contado).replace(',','.'));
+  const div=divergenciaInventario(item.sistema,isNaN(contado)?null:contado,item.custo);
+  return `<div class="card" style="margin:14px 0;border:2px solid var(--gold)">
+    <h3>Ajuste rápido — ${esc(item.nome)}</h3>
+    <p class="small muted">No sistema: <strong>${item.sistema} ${esc(item.un)}</strong> ·
+      custo ${fmt(item.custo)}/${esc(item.un)}${podeAjustarEstoque()?'':' · <span class="alerta">somente leitura (Administrador/Caixa)</span>'}</p>
+    <div class="form-grid">
+      <label>Quantidade contada (${esc(item.un)})<input type="number" step="any" min="0"
+        value="${esc(ajusteRapido.contado)}" ${podeAjustarEstoque()?'':'disabled'}
+        onchange="ajusteRapido.contado=this.value;render()"></label>
+      <label>Motivo<select ${podeAjustarEstoque()?'':'disabled'}
+        onchange="ajusteRapido.motivo=this.value">
+        ${MOTIVOS_AJUSTE.map(m=>`<option ${m===ajusteRapido.motivo?'selected':''}>${m}</option>`).join('')}</select></label>
+      <label>Responsável<input value="${esc(ajusteRapido.responsavel)}" ${podeAjustarEstoque()?'':'disabled'}
+        onchange="ajusteRapido.responsavel=this.value"></label>
+    </div>
+    ${div?`<p style="margin-top:10px">Diferença: <strong class="${div.diferenca>0?'ok':div.diferenca<0?'alerta':''}">
+      ${div.diferenca>0?'+':''}${div.diferenca} ${esc(item.un)} (${fmt(div.valorDiferenca)})</strong>
+      ${div.diferenca===0?'— bate com o sistema':div.diferenca>0?'— sobra':'— falta'}</p>`:''}
+    <p style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn btn-gold" ${podeAjustarEstoque()&&div&&div.diferenca?'':'disabled'}
+        onclick="confirmarAjusteRapido()">Confirmar ajuste</button>
+      <button class="btn" onclick="ajusteRapido=null;render()">Cancelar</button>
+      <button class="btn" onclick="ir('inventario')">Inventário completo</button>
+    </p></div>`;}
 
 
 // ---------- importação em massa: NF-e (XML), planilha (CSV/XLSX), manual ----------

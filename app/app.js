@@ -529,6 +529,29 @@ function empresasPadrao(hoje){
     slogan:'Pizza de verdade, todo dia',criadoEm:hoje}];}
 // === fim lógica pura SaaS ===
 
+// === lógica pura: segurança da demo (testada em Node) ===
+// Limite de tentativas de login/PIN e expiração de sessão. Na versão live
+// isso é conferido no SERVIDOR (rate limit por IP+conta) — navegador
+// sozinho nunca é barreira de verdade. Ver SEGURANCA.md / PLANO-SAAS.md.
+const LOGIN_MAX_TENTATIVAS=5,LOGIN_BLOQUEIO_MIN=5,SESSAO_HORAS=12;
+function registrarFalhaLogin(estado,chave,agoraMs){
+  estado=estado||{};const atual=estado[chave]||{falhas:0,bloqueadoAte:0};
+  if(atual.bloqueadoAte>agoraMs)return {estado,bloqueado:true,
+    minutosRestantes:Math.ceil((atual.bloqueadoAte-agoraMs)/60000)};
+  atual.falhas=(atual.bloqueadoAte&&atual.bloqueadoAte<=agoraMs)?1:atual.falhas+1;
+  if(atual.falhas>=LOGIN_MAX_TENTATIVAS){
+    atual.bloqueadoAte=agoraMs+LOGIN_BLOQUEIO_MIN*60000;atual.falhas=0;
+    estado[chave]=atual;
+    return {estado,bloqueado:true,minutosRestantes:LOGIN_BLOQUEIO_MIN};}
+  estado[chave]=atual;
+  return {estado,bloqueado:false,tentativasRestantes:LOGIN_MAX_TENTATIVAS-atual.falhas};}
+function loginBloqueado(estado,chave,agoraMs){
+  const atual=(estado||{})[chave];
+  if(!atual||!atual.bloqueadoAte||atual.bloqueadoAte<=agoraMs)return null;
+  return Math.ceil((atual.bloqueadoAte-agoraMs)/60000);}
+const sessaoExpirada=(sessao,agoraMs)=>!sessao||!sessao.expiraEm||sessao.expiraEm<=agoraMs;
+// === fim lógica pura segurança ===
+
 let seq = 1000;
 
 // ---------- estado / persistência ----------
@@ -1034,10 +1057,25 @@ function autorizarComPIN(perm,descricao){
   if(pin===null)return null;
   const autorizador=autorizadorPorPinEm(DB.usuarios,DB.cargos,pin,perm,
     new Date().toISOString().slice(0,10));
-  if(!autorizador){toast('PIN não autorizado para essa ação');return null;}
+  const chavePin='pin:'+(usuarioAtual().login||'');
+  const bloqPin=loginBloqueado(tentativasLogin(),chavePin,Date.now());
+  if(bloqPin){toast('Muitas tentativas de PIN. Aguarde '+bloqPin+' min.');return null;}
+  if(!autorizador){
+    const r=registrarFalhaLogin(tentativasLogin(),chavePin,Date.now());
+    salvarTentativas(r.estado);
+    registrarAuditoria('Autorização por PIN negada',descricao);
+    toast(r.bloqueado?'PIN bloqueado por '+r.minutosRestantes+' min (muitas tentativas)'
+      :'PIN não autorizado para essa ação');return null;}
   registrarAuditoria('Autorização por PIN',descricao,autorizador.nome);
   toast('Autorizado por '+autorizador.nome);
   return autorizador;}
+function tentativasLogin(){try{return JSON.parse(localStorage.getItem('sb-tentativas'))||{};}catch(e){return {};}}
+function salvarTentativas(t){localStorage.setItem('sb-tentativas',JSON.stringify(t));}
+function assinaturaPermiteOperar(acao){
+  if(!assinaturaBloqueia(empresaAtiva(),hojeISOCheck()))return true;
+  toast('Assinatura vencida/bloqueada: '+acao+' está em modo somente leitura. Regularize em Assinatura / plano.');
+  registrarAuditoria('Ação bloqueada por assinatura',acao+' · empresa '+empresaAtiva().nome);
+  return false;}
 function montarMenu(){
   const nav=NAV.map(([sec,itens])=>[sec,itens.filter(([id])=>podeVerTela(id))])
     .filter(([,itens])=>itens.length);
@@ -1047,7 +1085,7 @@ function montarMenu(){
   ).join('');
 }
 function ir(t){
-  if(planoBloqueiaTela(empresaAtiva(),t)){toast('Módulo fora do plano '+planoPorId(empresaAtiva().plano).nome+' — veja em Assinatura / plano');return;}
+  if(planoBloqueiaTela(empresaAtiva(),t)){registrarAuditoria('Acesso negado (plano)','Tela '+t);toast('Módulo fora do plano '+planoPorId(empresaAtiva().plano).nome+' — veja em Assinatura / plano');return;}
   if(!podeVerTela(t)){toast('Seu cargo ('+(usuarioAtual().perfil||'—')
     +') não tem acesso a essa tela');return;}
   tela=t;document.getElementById('sidebar').classList.remove('open');montarMenu();render();window.scrollTo(0,0);}
@@ -1061,14 +1099,20 @@ document.getElementById('login-form').addEventListener('submit',e=>{
   e.preventDefault();
   const login=document.getElementById('login-user').value.trim();
   const pin=document.getElementById('login-pass').value;
+  const chaveLogin='login:'+login.toLowerCase();
+  const bloq=loginBloqueado(tentativasLogin(),chaveLogin,Date.now());
+  if(bloq){toast('Muitas tentativas de login. Aguarde '+bloq+' min e tente de novo.');return;}
   const r=validarLoginEm(DB.usuarios,DB.cargos,login,pin,
     new Date().toISOString().slice(0,10));
   if(!r.ok){
+    const f=registrarFalhaLogin(tentativasLogin(),chaveLogin,Date.now());
+    salvarTentativas(f.estado);
     DB.auditoria=DB.auditoria||[];
     DB.auditoria.unshift({id:'aud-'+(++seq),data:agora(),usuario:login||'—',login,
       cargo:'—',acao:'Login recusado',detalhe:r.motivo,autorizadoPor:''});
-    salvar();toast(r.motivo);return;}
-  sessionStorage.setItem('sb-user',JSON.stringify({id:r.usuario.id,nome:r.usuario.nome,
+    salvar();toast(f.bloqueado?'Login bloqueado por '+f.minutosRestantes+' min (muitas tentativas)':r.motivo);return;}
+  {const t=tentativasLogin();delete t[chaveLogin];salvarTentativas(t);}
+  sessionStorage.setItem('sb-user',JSON.stringify({expiraEm:Date.now()+SESSAO_HORAS*3600000,id:r.usuario.id,nome:r.usuario.nome,
     login:r.usuario.login,cargoId:r.usuario.cargoId,perfil:r.cargo.nome,
     garcomId:r.usuario.garcomId||null,motoboyId:r.usuario.motoboyId||null}));
   registrarAuditoria('Login','Entrou no sistema');
@@ -1158,7 +1202,7 @@ function tabelaPedidos(lista){
   if(!lista.length)return '<div class="card empty">Nenhum pedido encontrado.</div>';
   return `<div class="table-wrap"><table><thead><tr><th>Pedido</th><th>Hora</th><th>Origem</th><th>Cliente</th><th>Itens</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>
   ${lista.map(p=>`<tr><td><strong>#${p.id}</strong></td><td>${hora(p.criado)}</td><td>${canalBadge(p.canal)}</td>
-    <td>${esc(p.cliente)} ${seloCompra(p)}</td><td class="small">${p.itens.map(i=>`${i.q}x ${prod(i.pid).nome}`).join(', ')}</td>
+    <td>${esc(p.cliente)} ${seloCompra(p)}</td><td class="small">${p.itens.map(i=>`${i.q}x ${esc(prod(i.pid).nome)}`).join(', ')}</td>
     <td><strong>${fmt(p.total)}</strong></td><td>${statusBadge(p.status)}</td>
     <td><button class="btn btn-sm" onclick="abrirPedido(${p.id})">Abrir</button></td></tr>`).join('')}</tbody></table></div>`;
 }
@@ -1351,6 +1395,7 @@ function mudarStatus(id,st){const p=DB.pedidos.find(x=>x.id===id);
   salvar();pedidoDestaqueId=id;pedidoDestaqueAte=Date.now()+1600;
   toast(`Pedido #${id} agora está: ${st}`,st==='entregue'?'sucesso':undefined);render();}
 function simularPedido(){
+  if(!assinaturaPermiteOperar('criar pedido'))return;
   const canais=['iFood','99Food','Keeta','WhatsApp'].filter(c=>DB.config.canais[c]);
   const canal=canais[Math.floor(Math.random()*canais.length)]||'iFood';
   const itens=[{pid:CARDAPIO[Math.floor(Math.random()*12)].id,q:1},{pid:'refri-lata',q:1}];
@@ -1380,7 +1425,7 @@ function imprimirComanda(id){
    <h2>${esc(marcaNome().toUpperCase())}</h2><div style="text-align:center">${esc(marcaSlogan())}<br>${esc(empresaAtiva().cidade||'')}</div><hr>
    <div><strong>PEDIDO #${p.id}</strong> — ${p.canal}<br>${new Date(p.criado).toLocaleString('pt-BR')}<br>
    Cliente: ${esc(p.cliente)}${numeroDaCompra(p)?' — '+rotuloCompra(numeroDaCompra(p)).toUpperCase():''}<br>Tipo: ${p.tipo}</div><hr>
-   ${p.itens.map(i=>`<div>${i.q}x ${prod(i.pid).nome} (${fmt(precoItemPedido(p,i))}) .... ${fmt(precoItemPedido(p,i)*i.q)}</div>`).join('')}
+   ${p.itens.map(i=>`<div>${i.q}x ${esc(prod(i.pid).nome)} (${fmt(precoItemPedido(p,i))}) .... ${fmt(precoItemPedido(p,i)*i.q)}</div>`).join('')}
    ${p.obs?`<hr><div>OBS: ${esc(p.obs)}</div>`:''}<hr>
    <div>Subtotal: ${fmt(subtotalDe(p))}${descontoDe(p)?`<br>Desconto${p.desconto?.cupom?' ('+esc(p.desconto.cupom)+')':''}${p.desconto?.motivo?' — '+esc(p.desconto.motivo):''}: -${fmt(descontoDe(p))}`:''}
    <br><strong>TOTAL (${p.canal}): ${fmt(p.total)}</strong>
@@ -1891,7 +1936,7 @@ function resumoCarrinho(carrinho,canal='Balcão'){
   const itens=Object.entries(carrinho).filter(([,q])=>q>0);
   const total=itens.reduce((s,[id,q])=>s+precoCanal(prod(id),canal)*q,0);
   return {itens:itens.map(([pid,q])=>({pid,q})),total,
-    html:itens.length?itens.map(([id,q])=>`<div class="linha"><span>${q}x ${prod(id).nome}</span><span>${fmt(precoCanal(prod(id),canal)*q)}</span></div>`).join('')
+    html:itens.length?itens.map(([id,q])=>`<div class="linha"><span>${q}x ${esc(prod(id).nome)}</span><span>${fmt(precoCanal(prod(id),canal)*q)}</span></div>`).join('')
       +`<div class="linha"><strong>Total (${canal})</strong><strong>${fmt(total)}</strong></div>`:'<p class="muted">Carrinho vazio. Adicione itens ao lado.</p>'};
 }
 // ---------- PDV / Caixa / Mesas estilo touch (v13) ----------
@@ -2138,6 +2183,7 @@ function pdvAbaVendaHTML(){
     ${r.itens.length&&!val.ok?'<p class="small muted">Complete o pagamento (pode dividir em várias formas) para finalizar.</p>':''}
   </aside></div>`;}
 function fecharPDV(){
+  if(!assinaturaPermiteOperar('vender no PDV'))return;
   const {r,total,val,descontoValor,subtotal}=pdvTotais();
   const pctDesconto=subtotal>0?descontoValor/subtotal*100:0;
   const limite=cargoAtual()?.limiteDescontoPct??0;
@@ -2386,6 +2432,7 @@ function telaCardapio(){
   </div></div>`;
 }
 function finalizarDigital(){
+  if(!assinaturaPermiteOperar('finalizar pedido do cardápio digital'))return;
   const r=resumoCarrinho(carrinhoDigital,'Cardápio Digital');
   const nome=document.getElementById('dig-nome').value||'Cliente (cardápio digital)';
   const tipo=document.getElementById('dig-tipo').value;
@@ -3830,7 +3877,7 @@ function telaFinanceiro(){
         return `<div class="linha"><span>${canalBadge(c)} <span class="muted small">comissão ${pct(comissaoCanal(c))}</span></span>
         <span class="small">${fmt(v)}${com?` − ${fmt(com)} = <strong>${fmt(v-com)}</strong>`:''}</span></div>`;}).join('')}</div>
     <div class="card"><h3>Mais vendidos</h3>
-      ${top.map(([id,qt])=>`<div class="linha"><span>${prod(id).nome}</span><strong>${qt} un</strong></div>`).join('')||'<p class="muted">Sem vendas.</p>'}</div>
+      ${top.map(([id,qt])=>`<div class="linha"><span>${esc(prod(id).nome)}</span><strong>${qt} un</strong></div>`).join('')||'<p class="muted">Sem vendas.</p>'}</div>
   </div>
   ${baixasFinanceiroHTML(total,custo)}
   <p class="small muted" style="margin-top:14px">CMV = custo dos itens vendidos ÷ faturamento. Detalhe por prato e por canal em Custos & CMV. Comissões usam a taxa configurada em Preços por canal (padrão 25% nos apps, editável por canal). Fluxo de caixa e conciliação entram com o backend (ver plano de integrações).</p>`;
@@ -3900,7 +3947,7 @@ function telaConfig(){
     <div class="form-grid">
       <label>Nome do totem<input value="${esc(DB.totem.nome)}" onchange="DB.totem.nome=this.value;salvar();toast('Nome do totem salvo')"></label>
       <label>Voltar à tela inicial após (segundos)<input type="number" min="15" max="600" value="${DB.totem.inatividadeSeg}" onchange="DB.totem.inatividadeSeg=Math.max(15,+this.value||60);salvar();toast('Inatividade salva')"></label>
-      <label>PIN do admin p/ sair do totem (demo)<input value="${esc(DB.totem.pinAdmin)}" onchange="DB.totem.pinAdmin=this.value;salvar();toast('PIN do totem salvo')"></label>
+      <label>PIN do admin p/ sair do totem (demo)<input type="password" value="${esc(DB.totem.pinAdmin)}" onchange="DB.totem.pinAdmin=this.value;salvar();toast('PIN do totem salvo')"></label>
     </div>
     <p style="margin-top:12px"><button class="btn btn-gold" onclick="entrarTotem()">Entrar no modo totem</button></p>
   </div>
@@ -4203,7 +4250,7 @@ function detalheCliente(id){
     ${hist.map(p=>`<tr><td>${seloCompra(p)}</td><td><strong>#${p.id}</strong></td>
       <td>${new Date(p.criado).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td>
       <td>${canalBadge(p.canal)}</td>
-      <td class="small">${p.itens.map(i=>`${i.q}x ${prod(i.pid).nome}`).join(', ')}</td>
+      <td class="small">${p.itens.map(i=>`${i.q}x ${esc(prod(i.pid).nome)}`).join(', ')}</td>
       <td><strong>${fmt(p.total)}</strong></td><td>${statusBadge(p.status)}</td>
       <td><button class="btn btn-sm" onclick="abrirPedido(${p.id})">Abrir</button></td></tr>`).join('')}
     </tbody></table></div>`:'<p class="muted">Nenhum pedido registrado no sistema ainda.</p>'}
@@ -5231,6 +5278,7 @@ function mesaPedirConta(){const c=garantirComandaMesaQR(modoMesa.mesa);
   c.status='aguardando-conta';c.chamadoEm=agora();salvar();renderModoMesa();
   alert('Conta pedida! O garçom já traz a conta da Mesa '+modoMesa.mesa+'.');}
 function mesaReceberFinalizar(){
+  if(!assinaturaPermiteOperar('receber pelo QR da mesa'))return;
   const c=garantirComandaMesaQR(modoMesa.mesa);const t=totaisComanda(c);
   const restante=validarPagamentos(t.total,c.pagamentos||[]).restante;
   const valor=arred(Math.min(parseValor(modoMesa.valorTexto)||restante,restante));
@@ -5474,6 +5522,7 @@ function totemPagar(forma){
     reiniciarInatividadeTotem();return;}
   totemFinalizar(forma);}
 function totemFinalizar(forma){
+  if(!assinaturaPermiteOperar('vender no totem'))return;
   const itens=totemItens();if(!itens.length)return;
   const nome=totem.nome||'Cliente totem';
   const pagamentos=forma==='Pagar no caixa'?[]:[{forma,valor:totemTotal()}];
@@ -6179,7 +6228,7 @@ function formUsuarioHTML(){
       <label>Nome<input value="${esc(f.nome)}" onchange="usuarioFormSet('nome',this.value)" placeholder="Nome do funcionário"></label>
       <label>Login<input value="${esc(f.login)}" onchange="usuarioFormSet('login',this.value)" placeholder="ex.: caixa.maria"></label>
       <label>${f.id?'Novo PIN (vazio mantém)':'PIN (mín. 4 dígitos)'}<input value="${esc(f.pin)}"
-        inputmode="numeric" onchange="usuarioFormSet('pin',this.value)" placeholder="ex.: 1234"></label>
+        inputmode="numeric" onchange="usuarioFormSet('pin',this.value)" placeholder="••••" type="password"></label>
       <label>Cargo<select onchange="usuarioFormSet('cargoId',this.value)">
         ${cargosDisp.map(c=>`<option value="${c.id}" ${f.cargoId===c.id?'selected':''}>${esc(c.nome)} (nível ${c.nivel})</option>`).join('')}
       </select></label>
@@ -6365,6 +6414,7 @@ function avisoChecklistsDashboard(){
     ${abertura.length&&pend?' · ':''}${pend?`${pend} pendência(s) de checklist aguardando o gerente`:''}
     <button class="btn btn-sm" style="margin-left:10px" onclick="ir('checklists')">Abrir checklists</button></div>`;}
 function iniciarChecklist(modeloId){
+  if(!assinaturaPermiteOperar('executar checklist'))return;
   if(!pode('checklists.executar')){toast('Seu cargo não executa checklists');return;}
   const m=DB.checklistModelos.find(x=>x.id===modeloId);if(!m)return;
   let e=execucaoDoDia(modeloId,hojeISOCheck());
@@ -6839,7 +6889,8 @@ function telaPlataforma(){
 (function(){
   if(abrirMesaPorHash())return;
   try{const u=JSON.parse(sessionStorage.getItem('sb-user'));
-    if(u&&(u.id||u.perfil)){entrar();return;}}catch(e){}
+    if(u&&(u.id||u.perfil)&&!sessaoExpirada(u,Date.now())){entrar();return;}
+    if(u)sessionStorage.removeItem('sb-user');}catch(e){}
   aplicarMarcaEmpresa();
   document.getElementById('login').hidden=false;
 })();

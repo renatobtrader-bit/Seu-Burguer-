@@ -806,3 +806,18 @@ Testado em Node (22 verificações: planos, status/vencimento, bloqueio de
 módulo por plano, limites, MRR, chaves isoladas, permissões) + fumaça de
 isolamento (criar empresa, trocar, dados do Seu Burguer intactos ao
 voltar, modo suporte, DRE bloqueado no Essencial, gerente sem painel).
+
+### Segurança reforçada (anti-burla)
+
+Pedido do Renato em 31/12/2026: limite de tentativas de login/PIN
+(5 erros = bloqueio de 5 min, auditado), sessão com expiração de 12h,
+PIN oculto em todos os campos e fora de listas/relatórios, XSS auditado
+em texto de usuário/importado, isolamento entre empresas testado,
+permissões por cargo testadas, assinatura vencida/bloqueada em modo
+somente leitura (venda e checklist bloqueados) e auditoria de tentativas
+negadas. Desenho anti-pirataria da versão live (autenticação e licença
+no servidor, RLS por empresa, rate limit, HTTPS/HSTS, CSRF, webhooks
+assinados, backup, LGPD, termos de uso) em `SEGURANCA.md` e
+`PLANO-SAAS.md` — com a honestidade de que a demo local pode ser copiada
+e ofuscação não é segurança. Testado em Node (24 verificações de
+segurança + regressões).

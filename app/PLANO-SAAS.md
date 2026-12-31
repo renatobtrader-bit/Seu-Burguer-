@@ -78,3 +78,14 @@ Pedido do Renato em 31/12/2026. Este documento separa o que já está
 2. Painel da plataforma + cobrança recorrente + onboarding de teste.
 3. Piloto com 1–2 restaurantes conhecidos, preço de fundador.
 4. Abrir para venda com página de planos e contrato simples.
+
+## Anti-pirataria / anti-burla (resumo)
+
+A demonstração local não impede cópia do arquivo — e ofuscação não é
+segurança. A proteção real é o serviço morar no servidor: autenticação
+com hash forte + 2FA, autorização e isolamento por `empresa_id` no
+backend (RLS), assinatura validada no servidor com régua de
+inadimplência e bloqueio, limites do plano conferidos na API, rate
+limiting, HTTPS/HSTS e headers, CSRF, webhooks assinados, backup,
+monitoramento/auditoria e termos de uso por empresa/CNPJ. Detalhamento
+em `SEGURANCA.md` (atualização de 31/12/2026).

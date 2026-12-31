@@ -52,3 +52,64 @@ Guia simples para o Renato. Auditoria feita em 30/12/2026 no site e no app (MVP)
 
 ## Regra de ouro
 Preço e cardápio podem ser públicos. **Senha, chave de API e dado de cliente, nunca.** Na dúvida, pergunta antes de compartilhar.
+
+---
+
+## Atualização 31/12/2026 — checklists, SaaS multi-empresas e anti-burla
+
+### O que foi fechado na demonstração
+- **XSS**: auditoria de todo texto de usuário/importado exibido em tela;
+  nomes de produto que ainda iam sem escape em tabelas/comandas foram
+  corrigidos. Sem `eval`/`document.write`. Toast usa `textContent`.
+- **PIN não exposto**: campos de PIN (usuário, totem, monitor TV) viraram
+  `type=password`; PIN de funcionário não aparece em lista nem relatório.
+- **Limite de tentativas**: 5 erros de login ou de PIN de autorização
+  bloqueiam por 5 minutos (por conta), com registro na auditoria.
+- **Sessão com expiração**: login vale 12 horas; sessão antiga/expirada
+  volta para a tela de login.
+- **Isolamento entre empresas (demo)**: cada empresa numa chave separada;
+  usuário de uma empresa não existe na outra; troca só pelo painel do
+  dono da plataforma, com auditoria e faixa "modo suporte".
+- **Assinatura vencida/bloqueada**: modo somente leitura de verdade na
+  demo — vender no PDV/totem/QR/cardápio e executar checklist são
+  bloqueados com aviso e registro; regularizar o plano libera.
+- **Permissões por cargo** testadas (montador/garçom sem financeiro,
+  gerente sem painel SaaS, caixa não autoriza sangria etc.) e tentativas
+  negadas (login, PIN, tela fora do plano) ficam na auditoria.
+- Testes automatizados de segurança cobrindo esses casos (24 verificações)
+  + regressões de checklists/SaaS.
+
+### Honestidade: o que a demo NÃO consegue impedir
+A demonstração é um **arquivo local**: quem tem o arquivo pode copiar,
+abrir o código e mexer nos dados do próprio navegador. **Ofuscação não é
+segurança** e não prometemos isso. A proteção real contra uso sem pagar
+vem da **versão live com backend**: o valor (dados, integrações,
+atualizações, suporte) mora no servidor, e a assinatura é validada lá —
+copiar a tela não copia o serviço.
+
+### Desenho anti-pirataria/anti-burla da versão live
+- **Autenticação no servidor**: senha com hash forte (argon2id/bcrypt),
+  2FA para dono/gerente, sessão curta com refresh rotativo, bloqueio
+  progressivo e rate limit por IP + conta, captcha em abuso.
+- **Autorização no backend, nunca no navegador**: toda requisição confere
+  usuário, cargo e `empresa_id`; isolamento com Row Level Security no
+  banco. Esconder botão na tela é só usabilidade, não é a barreira.
+- **Licença/assinatura no servidor**: status conferido a cada sessão e
+  nas ações críticas; inadimplência entra em régua automática (aviso →
+  somente leitura → bloqueio), com webhook de pagamento assinado
+  reativando na hora. Sem "chave de ativação" copiável: a conta é a licença.
+- **Limites do plano na API** (usuários, mesas, módulos, volume), não só
+  na interface — burlar a tela não libera módulo.
+- **Transporte e navegador**: HTTPS com HSTS, CSP, X-Content-Type-Options,
+  frame-ancestors, cookies HttpOnly/Secure/SameSite e proteção CSRF.
+- **Webhooks assinados** (gateway, iFood, WhatsApp) com verificação de
+  assinatura e idempotência; segredos só em variáveis de ambiente/cofre.
+- **Backup** diário fora do servidor com restauração testada; logs de
+  acesso e auditoria imutável; monitoramento e alerta de anomalia
+  (muitos logins, exportação em massa, troca de empresa).
+- **LGPD**: contrato de tratamento com cada restaurante, privacidade,
+  exportação/exclusão de dados, retenção definida e plano de resposta a
+  incidente (acima).
+- **Termos de uso** claros: licença por empresa/CNPJ, proibição de
+  compartilhar acesso entre empresas, suspensão por inadimplência e
+  propriedade intelectual do sistema.

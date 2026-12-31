@@ -5984,29 +5984,89 @@ function disponiveisSelecionarTodos(){
   pedidosParaRota().forEach(p=>rotaSelPedidos[p.id]=true);render();}
 
 // ---------- monitor TV (sala de espera dos motoboys) ----------
+// Correção 31/12/2026 (Renato: "tá bugando na tela dos tele" no celular):
+// 1) requestFullscreen() nem sempre devolve Promise — em WebView/visualizador
+//    de arquivo no Android ele devolve undefined e o .catch() quebrava a
+//    abertura da TV (TypeError). Idem exitFullscreen() e erro síncrono.
+// 2) prompt()/alert() em tela cheia no celular derruba o fullscreen e pode
+//    nem aparecer — PIN de saída agora é teclado numérico dentro da própria TV.
+// 3) O tick de 5s trocava o innerHTML e a rolagem voltava pro topo no celular.
+// 4) AudioContext novo a cada bip (vazava e nascia suspenso) — reaproveita um só.
 let tvAberto=false,tvTimer=null,tvProntosConhecidos=null,tvConhecidos=null;
-function cfgTV(){return DB.monitorTV;}
+let tvPinAberto=false,tvPinDigitado='',tvPinErro=false,tvAudioCtx=null;
+function cfgTV(){ // auto-cura config antiga/incompleta salva no aparelho
+  const padrao=monitorTVPadrao();
+  DB.monitorTV={...padrao,...(DB.monitorTV||{}),
+    canais:{...padrao.canais,...((DB.monitorTV||{}).canais||{})}};
+  return DB.monitorTV;}
+function tvPedirTelaCheia(el){
+  try{const pedir=el&&(el.requestFullscreen||el.webkitRequestFullscreen);
+    if(!pedir)return;
+    const r=pedir.call(el);
+    if(r&&typeof r.catch==='function')r.catch(()=>{});}catch(e){}}
+function tvSairTelaCheia(){
+  try{if(!document.fullscreenElement&&!document.webkitFullscreenElement)return;
+    const sair=document.exitFullscreen||document.webkitExitFullscreen;
+    if(!sair)return;
+    const r=sair.call(document);
+    if(r&&typeof r.catch==='function')r.catch(()=>{});}catch(e){}}
 function entrarMonitorTV(){
+  if(tvAberto){renderMonitorTV();return;} // toque duplo não duplica timer/listener
   tvAberto=true;tvProntosConhecidos=null;tvConhecidos=null;
+  tvPinAberto=false;tvPinDigitado='';tvPinErro=false;
   renderMonitorTV();
   clearInterval(tvTimer);
   tvTimer=setInterval(()=>{if(tvAberto)renderMonitorTV();},5000);
   document.addEventListener('keydown',tvTecla);
-  const el=document.getElementById('overlay-tv');
-  if(el&&el.requestFullscreen)el.requestFullscreen().catch(()=>{});}
-function sairMonitorTV(){
-  const pin=prompt('PIN para sair do monitor TV:');
-  if(pin===null)return;
-  if(pin!==String(cfgTV().pin||'1234')){alert('PIN incorreto.');return;}
-  fecharMonitorTV();}
+  tvPedirTelaCheia(document.getElementById('overlay-tv'));}
+function sairMonitorTV(){ // abre o teclado de PIN dentro da TV (sem prompt)
+  tvPinAberto=true;tvPinDigitado='';tvPinErro=false;renderMonitorTV();}
+function tvPinCancelar(){tvPinAberto=false;tvPinDigitado='';tvPinErro=false;renderMonitorTV();}
+function tvPinTecla(d){
+  if(tvPinDigitado.length>=12)return;
+  tvPinDigitado+=d;tvPinErro=false;renderMonitorTV();}
+function tvPinApagar(){tvPinDigitado=tvPinDigitado.slice(0,-1);tvPinErro=false;renderMonitorTV();}
+function tvPinConfirmar(){
+  if(tvPinDigitado===String(cfgTV().pin||'1234')){fecharMonitorTV();return;}
+  tvPinDigitado='';tvPinErro=true;renderMonitorTV();}
+function tvPinHTML(){
+  if(!tvPinAberto)return '';
+  const teclas=['1','2','3','4','5','6','7','8','9','⌫','0','OK'];
+  return `<div class="tv-pin-fundo" role="dialog" aria-label="PIN para sair do monitor">
+    <div class="tv-pin">
+      <h2>🔒 PIN para sair do monitor</h2>
+      <div class="tv-pin-dots" aria-live="polite">${'●'.repeat(tvPinDigitado.length)||'○ ○ ○ ○'}</div>
+      ${tvPinErro?'<p class="tv-pin-erro">PIN incorreto — tenta de novo.</p>':''}
+      <div class="tv-pin-teclado">${teclas.map(t=>t==='⌫'
+        ?`<button type="button" onclick="tvPinApagar()" aria-label="Apagar">⌫</button>`
+        :t==='OK'
+        ?`<button type="button" class="tv-pin-ok" onclick="tvPinConfirmar()">OK</button>`
+        :`<button type="button" onclick="tvPinTecla('${t}')">${t}</button>`).join('')}</div>
+      <button type="button" class="tv-pin-cancelar" onclick="tvPinCancelar()">Cancelar e voltar ao monitor</button>
+    </div></div>`;}
 function fecharMonitorTV(){
-  tvAberto=false;clearInterval(tvTimer);
+  tvAberto=false;tvPinAberto=false;tvPinDigitado='';
+  clearInterval(tvTimer);tvTimer=null;
   document.removeEventListener('keydown',tvTecla);
-  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
-  document.getElementById('overlay-tv')?.remove();render();}
-function tvTecla(e){if(e.key==='Escape'&&tvAberto)sairMonitorTV();}
+  tvSairTelaCheia();
+  document.getElementById('overlay-tv')?.remove();
+  // se a TV foi aberta da tela de login, não renderiza o sistema atrás dela
+  const shell=document.getElementById('shell');
+  if(shell&&!shell.hidden)render();}
+function tvTecla(e){
+  if(!tvAberto)return;
+  if(tvPinAberto){
+    if(e.key==='Escape')tvPinCancelar();
+    else if(/^[0-9]$/.test(e.key))tvPinTecla(e.key);
+    else if(e.key==='Backspace')tvPinApagar();
+    else if(e.key==='Enter')tvPinConfirmar();
+    return;}
+  if(e.key==='Escape')sairMonitorTV();}
 function bipTV(){
-  try{const ctx=new (window.AudioContext||window.webkitAudioContext)();
+  try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    if(!tvAudioCtx)tvAudioCtx=new AC();
+    const ctx=tvAudioCtx;
+    if(ctx.state==='suspended'&&ctx.resume)ctx.resume().catch(()=>{});
     const o=ctx.createOscillator(),g=ctx.createGain();
     o.connect(g);g.connect(ctx.destination);
     o.frequency.value=880;g.gain.value=0.12;
@@ -6053,6 +6113,7 @@ function renderMonitorTV(){
     <header>${titulo}<span>${lista.length}</span></header>
     <div class="tv-lista">${lista.length?lista.map(p=>tvCardHTML(p,classe,animDe(p,classe))).join('')
       :'<div class="tv-vazio">—</div>'}</div></section>`;
+  const rolagem=el.scrollTop||0; // tick de 5s não joga a lista de volta pro topo
   el.innerHTML=`<div class="tv-wrap">
     <header class="tv-topo">
       <div class="tv-marca">🎩🍔 <strong>${esc(marcaNome())}</strong>
@@ -6072,7 +6133,8 @@ function renderMonitorTV(){
         +' · '+canalMonitor(p.canal).rotulo
         +(cfg.mostrarNome?' · '+esc(primeiroNome(p.cliente)):'')+'</span>').join('')}
     </footer>`:''}
-  </div>`;}
+  </div>`+tvPinHTML();
+  if(rolagem)el.scrollTop=rolagem;}
 function telaMonitor(){
   const cfg=cfgTV();
   const fila=filaMonitorTV(DB.pedidos,cfg,Date.now());

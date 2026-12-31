@@ -821,3 +821,23 @@ assinados, backup, LGPD, termos de uso) em `SEGURANCA.md` e
 `PLANO-SAAS.md` — com a honestidade de que a demo local pode ser copiada
 e ofuscação não é segurança. Testado em Node (24 verificações de
 segurança + regressões).
+
+### Correção: Monitor TV no celular (31/12/2026)
+
+Renato relatou bug ao testar a tela dos teles no celular. Causa
+reproduzida: `requestFullscreen()` nem sempre devolve Promise — em
+WebView/visualizador de arquivo no Android devolve `undefined` e o
+`.catch()` quebrava a abertura da TV (`TypeError`). Correções:
+fullscreen com guarda de Promise/erro síncrono (entrar e sair, com
+fallback `webkit`), PIN de saída em teclado numérico dentro da
+própria TV (o `prompt()` derrubava o fullscreen no celular e podia
+nem aparecer; PIN errado avisa sem fechar, cancelar volta ao
+monitor, Esc/teclado físico continuam funcionando), rolagem
+preservada no tick de atualização de 5s (a lista não volta mais pro
+topo), bip reaproveitando um único `AudioContext`, toque duplo não
+duplica o timer, config antiga/incompleta do monitor se auto-cura e
+sair da TV aberta pela tela de login não renderiza o sistema atrás.
+Testado em Node com DOM simulado carregando o `app.js` real (24
+verificações: abrir, tick de 5s, pedido pronto + bip, PIN
+certo/errado/cancelar, fullscreen undefined/rejeitando, dados
+antigos, rotas e kanban sem regressão) + `node --check`.

@@ -683,3 +683,47 @@ Pedido do Renato em 31/12/2026:
 Testado em Node (18 verificações: canais, comissão 25%, taxa de
 cartão, CMV sem cancelado, anti-duplicação, baixas separadas,
 lançamento manual) + regressões anteriores.
+
+### Usuários, cargos e acessos (Super Admin, hierarquia e auditoria)
+
+Pedido do Renato em 31/12/2026:
+
+- **Login por usuário + PIN** (atalhos demo na tela de login). **Renato é o
+  Super Admin** (`renato` / PIN `1234`): acessa tudo e **não pode ser
+  rebaixado, desativado ou excluído**. PIN é demonstração local — login
+  real (senha protegida, sessão no servidor) exige backend.
+- **Usuários demo**: `gerente.maria`/`2222` (Gerente), `caixa.joao`/`3333`
+  (Caixa), `montador.pedro`/`4444` (Cozinha/Montador), `garcom.rafael`/`1111`
+  (Garçom, vinculado ao Rafael G1), `entregador.lucas`/`5555` (Entregador,
+  vinculado ao Lucas), `atendimento.luiza`/`7777` (Atendimento),
+  `freelancer.ana`/`6666` (Freelancer, acesso expira em 7 dias) e um
+  ex-funcionário desativado para testar o bloqueio.
+- **Tela Usuários e acessos** (Gestão), com três abas:
+  - **Usuários**: cadastro com nome, login, PIN, cargo, telefone, admissão,
+    expiração do acesso (obrigatória para freelancer), vínculo com
+    garçom/motoboy, ativar/desativar, redefinir PIN e excluir com
+    confirmação.
+  - **Cargos e permissões**: cargos padrão editáveis — Super Admin (100),
+    Gerente (80), Caixa (60), Atendimento (50), Cozinha/Montador (40),
+    Garçom (40), Entregador (40) e Freelancer (20) —, criação de cargos
+    novos e **matriz de permissões** por módulo/ação (ver cada tela, criar,
+    editar, cancelar pedido, aprovar desconto, sangria, ajustar estoque,
+    ver DRE/financeiro, gerenciar usuários…), com limite de desconto por
+    cargo. Padrão: **gerente vê o DRE; caixa não**.
+  - **Auditoria**: quem fez o quê e quando — login e login recusado,
+    cancelamento, desconto, sangria/suprimento, ajuste de
+    estoque/inventário, baixa/perda, alteração de preço/ficha/receituário,
+    usuários/cargos/permissões e autorizações por PIN — com busca e CSV.
+- **Hierarquia de verdade**: ninguém cria/edita usuário ou cargo de nível
+  igual ou acima do seu; só o Super Admin mexe em todos. Menu e telas
+  escondem/bloqueiam o que o cargo não pode (montador sem PDV/DRE, garçom
+  só nas mesas dele, entregador só nas rotas dele).
+- **Ações sensíveis pedem PIN de gerente ou do Renato** quando o cargo não
+  pode: desconto acima do limite do cargo, cancelamento de pedido, sangria
+  e ajuste de inventário/estoque. A autorização fica registrada na auditoria
+  com o nome de quem autorizou.
+
+Testado em Node (50 verificações: login/PIN/inativo/freelancer expirado,
+matriz por cargo, caixa sem DRE, hierarquia gerente x super admin, PIN de
+autorização, menu filtrado, bloqueio de tela, CRUD com hierarquia, super
+admin protegido, auditoria e fumaça de telas).

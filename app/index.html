@@ -13,7 +13,7 @@
 </head>
 <body>
 
-<!-- Login da equipe (simulado) -->
+<!-- Login da equipe por usuário + PIN (demo; login real exige backend) -->
 <section id="login" class="login-wrap" hidden>
   <form class="login-card" id="login-form">
     <div class="login-logo" aria-hidden="true">
@@ -21,15 +21,23 @@
     </div>
     <h1>Seu Burguer</h1>
     <p class="login-sub">Você merece o extraordinário</p>
-    <label>Usuário<input id="login-user" value="renato" autocomplete="username"></label>
-    <label>Senha<input id="login-pass" type="password" value="demo" autocomplete="current-password"></label>
-    <label>Perfil
-      <select id="login-perfil"><option>Administrador</option><option>Caixa</option><option>Cozinha</option><option>Atendimento</option><option>Garçom</option></select>
-    </label>
+    <label>Login<input id="login-user" value="renato" autocomplete="username" placeholder="ex.: renato"></label>
+    <label>PIN<input id="login-pass" type="password" inputmode="numeric" value="1234" autocomplete="current-password" placeholder="PIN do funcionário"></label>
     <button class="btn btn-gold btn-block" type="submit">Entrar no sistema</button>
+    <p class="login-hint" style="margin:12px 0 6px">Atalhos da demonstração (toca e entra):</p>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center">
+      <button class="btn btn-sm" type="button" onclick="preencherLoginDemo('renato','1234')">👑 Renato · Super Admin</button>
+      <button class="btn btn-sm" type="button" onclick="preencherLoginDemo('gerente.maria','2222')">Gerente</button>
+      <button class="btn btn-sm" type="button" onclick="preencherLoginDemo('caixa.joao','3333')">Caixa</button>
+      <button class="btn btn-sm" type="button" onclick="preencherLoginDemo('montador.pedro','4444')">Montador</button>
+      <button class="btn btn-sm" type="button" onclick="preencherLoginDemo('garcom.rafael','1111')">Garçom</button>
+      <button class="btn btn-sm" type="button" onclick="preencherLoginDemo('entregador.lucas','5555')">Entregador</button>
+      <button class="btn btn-sm" type="button" onclick="preencherLoginDemo('atendimento.luiza','7777')">Atendimento</button>
+      <button class="btn btn-sm" type="button" onclick="preencherLoginDemo('freelancer.ana','6666')">Freelancer</button>
+    </div>
     <button class="btn btn-block" type="button" style="margin-top:10px" onclick="entrarTotem()">Modo totem (autoatendimento)</button>
     <button class="btn btn-block" type="button" style="margin-top:10px" onclick="entrarMonitorTV()">Monitor TV (sala dos motoboys)</button>
-    <p class="login-hint">Demonstração — qualquer usuário/senha entra. Perfil Garçom: use o nome/código do garçom (ex.: Rafael ou G1) para ver só as mesas dele. Login real exige backend.</p>
+    <p class="login-hint">Cada funcionário entra com login e PIN e vê só o que o cargo permite. Renato (renato / 1234) é o Super Admin e acessa tudo. PIN é demonstração local — login real exige backend.</p>
   </form>
 </section>
 

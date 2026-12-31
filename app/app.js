@@ -259,6 +259,129 @@ const descontoDe=p=>p.descontoValor||0;
 const subtotalDe=p=>p.subtotal??arred(p.total+descontoDe(p));
 const fmt = v => v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const agora = () => new Date().toISOString();
+// === lógica pura: usuários, cargos, permissões e hierarquia (testada em Node) ===
+// Renato é o Super Admin (nível 100, acessa tudo e não pode ser rebaixado/
+// excluído). Os demais cargos têm nível de hierarquia e uma matriz de
+// permissões editável. Ninguém cria/edita usuário ou cargo de nível igual ou
+// acima do seu — só o Super Admin. Login real (senha com hash, sessão no
+// servidor) exige backend; aqui é demonstração com PIN local.
+const PERMISSOES=[
+ ['Operação',[['ver.dashboard','Ver dashboard'],['ver.pedidos','Ver pedidos (kanban)'],
+   ['pedidos.criar','Criar pedidos'],['pedidos.cancelar','Cancelar pedido'],
+   ['pedidos.desconto','Aprovar desconto acima do limite'],['ver.kds','Ver cozinha · KDS'],
+   ['ver.receituario','Ver receituário'],['receituario.editar','Editar receituário/ficha técnica'],
+   ['ver.salao','Ver salão · mesas'],['ver.garcom','Ver tela do garçom (minhas mesas)'],
+   ['ver.garcons','Ver garçons'],['garcons.editar','Editar garçons/comissões'],
+   ['ver.pdv','Ver caixa / PDV'],['caixa.operar','Operar caixa (abrir/fechar/suprimento)'],
+   ['caixa.sangria','Fazer sangria'],['ver.entregas','Ver entregas · motoboys'],
+   ['ver.rotas','Ver rotas de entrega'],['rotas.editar','Montar/editar rotas'],
+   ['ver.monitor','Ver monitor TV']]],
+ ['Vendas',[['ver.cardapio','Ver cardápio digital'],['ver.clientes','Ver clientes'],
+   ['clientes.editar','Editar clientes'],['ver.promocoes','Ver promoções e cupons'],
+   ['promocoes.editar','Editar promoções/cupons'],['ver.fidelidade','Ver fidelidade'],
+   ['ver.bot','Ver bot WhatsApp']]],
+ ['Gestão',[['ver.estoque','Ver estoque'],['estoque.ajustar','Ajustar estoque / inventário'],
+   ['ver.insumos','Ver insumos'],['insumos.editar','Editar insumos/custos'],
+   ['ver.inventario','Ver inventário'],['ver.baixas','Ver baixas e perdas'],
+   ['baixas.lancar','Lançar baixa/perda/brinde'],['ver.dre','Ver DRE (resultado completo)'],
+   ['ver.financeiro','Ver financeiro'],['ver.importacao','Ver importação em massa'],
+   ['importacao.executar','Importar XML/planilha'],['ver.precos','Ver preços por canal'],
+   ['precos.editar','Editar preços'],['ver.custos','Ver custos & CMV'],
+   ['ver.contas','Ver contas a pagar/receber'],['contas.editar','Editar contas'],
+   ['ver.config','Ver configurações'],['config.editar','Editar configurações da loja']]],
+ ['Acessos',[['usuarios.ver','Ver usuários'],['usuarios.editar','Criar/editar usuários'],
+   ['cargos.editar','Criar/editar cargos e permissões'],['auditoria.ver','Ver auditoria']]]];
+const TODAS_PERMISSOES=PERMISSOES.flatMap(([,itens])=>itens.map(([id])=>id));
+// tela -> permissão de visualização (menu e bloqueio de tela)
+const PERMISSAO_TELA={dashboard:'ver.dashboard',pedidos:'ver.pedidos',kds:'ver.kds',
+  receituario:'ver.receituario',salao:'ver.salao',garcom:'ver.garcom',garcons:'ver.garcons',
+  pdv:'ver.pdv',entregas:'ver.entregas',rotas:'ver.rotas',monitor:'ver.monitor',
+  cardapio:'ver.cardapio',clientes:'ver.clientes',promocoes:'ver.promocoes',
+  fidelidade:'ver.fidelidade',bot:'ver.bot',estoque:'ver.estoque',insumos:'ver.insumos',
+  inventario:'ver.inventario',baixas:'ver.baixas',dre:'ver.dre',importacao:'ver.importacao',
+  precos:'ver.precos',custos:'ver.custos',contas:'ver.contas',financeiro:'ver.financeiro',
+  config:'ver.config',usuarios:'usuarios.ver'};
+const permsDe=lista=>Object.fromEntries(TODAS_PERMISSOES.map(id=>[id,lista.includes(id)]));
+function cargosPadrao(){return [
+ {id:'super-admin',nome:'Super Admin',nivel:100,sistema:true,limiteDescontoPct:100,
+  descricao:'Renato, dono da casa: acessa tudo, sem exceção.',
+  perms:permsDe(TODAS_PERMISSOES)},
+ {id:'gerente',nome:'Gerente',nivel:80,sistema:true,limiteDescontoPct:20,
+  descricao:'Quase tudo: operação, equipe abaixo dele e DRE. Não altera o Super Admin nem cargos acima dele.',
+  perms:permsDe(TODAS_PERMISSOES.filter(id=>id!=='config.editar'))},
+ {id:'caixa',nome:'Caixa',nivel:60,sistema:true,limiteDescontoPct:10,
+  descricao:'PDV, caixa, pedidos, clientes e ajuste de estoque. Sem DRE/financeiro completo.',
+  perms:permsDe(['ver.dashboard','ver.pedidos','pedidos.criar','ver.salao','ver.garcom',
+   'ver.pdv','caixa.operar','ver.entregas','ver.rotas','ver.monitor','ver.cardapio',
+   'ver.clientes','clientes.editar','ver.promocoes','ver.fidelidade','ver.estoque',
+   'estoque.ajustar','ver.insumos','ver.inventario','ver.baixas','baixas.lancar',
+   'ver.contas','ver.receituario'])},
+ {id:'atendimento',nome:'Atendimento',nivel:50,sistema:true,limiteDescontoPct:5,
+  descricao:'Pedidos, cardápio digital, clientes, bot e salão.',
+  perms:permsDe(['ver.dashboard','ver.pedidos','pedidos.criar','ver.salao','ver.garcom',
+   'ver.monitor','ver.cardapio','ver.clientes','clientes.editar','ver.promocoes',
+   'ver.fidelidade','ver.bot','ver.receituario','ver.entregas','ver.rotas'])},
+ {id:'montador',nome:'Cozinha / Montador',nivel:40,sistema:true,limiteDescontoPct:0,
+  descricao:'KDS, receituário, estoque e baixas da cozinha.',
+  perms:permsDe(['ver.kds','ver.receituario','ver.pedidos','ver.monitor','ver.estoque',
+   'ver.insumos','ver.baixas','baixas.lancar'])},
+ {id:'garcom',nome:'Garçom',nivel:40,sistema:true,limiteDescontoPct:0,
+  descricao:'Só as próprias mesas, mapa do salão, pedidos e receituário.',
+  perms:permsDe(['ver.garcom','ver.salao','ver.pedidos','ver.receituario'])},
+ {id:'entregador',nome:'Entregador',nivel:40,sistema:true,limiteDescontoPct:0,
+  descricao:'Só as próprias rotas, entregas e monitor TV.',
+  perms:permsDe(['ver.rotas','ver.entregas','ver.monitor','ver.pedidos'])},
+ {id:'freelancer',nome:'Freelancer',nivel:20,sistema:true,limiteDescontoPct:0,
+  descricao:'Acesso limitado e temporário (com data de expiração no usuário).',
+  perms:permsDe(['ver.kds','ver.receituario','ver.salao','ver.garcom','ver.pedidos','ver.monitor'])}];}
+function usuariosPadrao(hojeISO){
+  const emDias=d=>new Date(new Date(hojeISO).getTime()+d*86400000).toISOString().slice(0,10);
+  const base={ativo:true,telefone:'',admissao:emDias(-30),expiraEm:'',garcomId:null,motoboyId:null};
+  return [
+   {...base,id:'user-renato',nome:'Renato',login:'renato',pin:'1234',cargoId:'super-admin',
+    telefone:'(55) 99170-1028',admissao:'2026-12-27'},
+   {...base,id:'user-gerente',nome:'Maria Gerente (demo)',login:'gerente.maria',pin:'2222',cargoId:'gerente'},
+   {...base,id:'user-caixa',nome:'João Caixa (demo)',login:'caixa.joao',pin:'3333',cargoId:'caixa'},
+   {...base,id:'user-montador',nome:'Pedro Montador (demo)',login:'montador.pedro',pin:'4444',cargoId:'montador'},
+   {...base,id:'user-garcom',nome:'Rafael Garçom (demo)',login:'garcom.rafael',pin:'1111',cargoId:'garcom',garcomId:'gar-1'},
+   {...base,id:'user-entregador',nome:'Lucas Entregador (demo)',login:'entregador.lucas',pin:'5555',cargoId:'entregador',motoboyId:'moto-1'},
+   {...base,id:'user-atendimento',nome:'Luiza Atendimento (demo)',login:'atendimento.luiza',pin:'7777',cargoId:'atendimento'},
+   {...base,id:'user-freelancer',nome:'Ana Freelancer (demo)',login:'freelancer.ana',pin:'6666',cargoId:'freelancer',
+    admissao:emDias(-2),expiraEm:emDias(7)},
+   {...base,id:'user-inativo',nome:'Ex-funcionário (demo)',login:'ex.funcionario',pin:'8888',cargoId:'montador',ativo:false}];}
+const cargoPorIdEm=(cargos,id)=>(cargos||[]).find(c=>c.id===id)||null;
+const ehSuperAdmin=cargo=>!!cargo&&(cargo.id==='super-admin'||cargo.nivel>=100);
+function podeCom(cargo,perm){if(!cargo)return false;
+  if(ehSuperAdmin(cargo))return true;return !!(cargo.perms&&cargo.perms[perm]);}
+// hierarquia: só gerencia quem está ESTRITAMENTE abaixo; super admin gerencia todos
+function podeGerenciarNivel(atorCargo,nivelAlvo){
+  if(!atorCargo)return false;if(ehSuperAdmin(atorCargo))return true;
+  return nivelAlvo<atorCargo.nivel;}
+function podeGerenciarUsuario(atorCargo,alvoCargo){
+  if(!alvoCargo)return false;
+  if(ehSuperAdmin(alvoCargo))return ehSuperAdmin(atorCargo);
+  return podeGerenciarNivel(atorCargo,alvoCargo.nivel);}
+function acessoValido(usuario,hojeISO){
+  if(!usuario)return {ok:false,motivo:'Usuário não encontrado'};
+  if(!usuario.ativo)return {ok:false,motivo:'Usuário desativado — peça ao gerente ou ao Renato'};
+  if(usuario.expiraEm&&usuario.expiraEm<hojeISO)
+    return {ok:false,motivo:'Acesso expirado em '+usuario.expiraEm.split('-').reverse().join('/')+' — peça renovação ao gerente ou ao Renato'};
+  return {ok:true,motivo:''};}
+function validarLoginEm(usuarios,cargos,login,pin,hojeISO){
+  const u=(usuarios||[]).find(x=>x.login.toLowerCase()===String(login||'').trim().toLowerCase());
+  if(!u||String(u.pin)!==String(pin||''))return {ok:false,motivo:'Login ou PIN incorreto'};
+  const acesso=acessoValido(u,hojeISO);if(!acesso.ok)return acesso;
+  const cargo=cargoPorIdEm(cargos,u.cargoId);
+  if(!cargo)return {ok:false,motivo:'Cargo do usuário não existe mais — peça ao Renato'};
+  return {ok:true,usuario:u,cargo};}
+// quem pode autorizar ação sensível com PIN: tem a permissão e é gerente+ (ou super)
+function autorizadorPorPinEm(usuarios,cargos,pin,perm,hojeISO){
+  return (usuarios||[]).find(u=>String(u.pin)===String(pin||'')
+    &&acessoValido(u,hojeISO).ok
+    &&(()=>{const c=cargoPorIdEm(cargos,u.cargoId);
+      return c&&c.nivel>=80&&podeCom(c,perm);})())||null;}
+// === fim lógica pura usuários/cargos ===
+
 let seq = 1000;
 
 // ---------- estado / persistência ----------
@@ -358,7 +481,7 @@ function seed(){
     {id:'gar-3',nome:'Diego (demo)',codigo:'G3',pin:'3333',ativo:false,comissaoPct:8}];
   const caixas=[novoCaixaObj({id:'caixa-'+(++seq),nome:'CAIXA 01',responsavel:'Renato (demo)',
     fundo:100,formaFundo:'Dinheiro',data:new Date(Date.now()-5*3600000).toISOString()})];
-  return {insumos,produtosEstoque:{},importacoes:[],pedidos,seq,config,mesas:{total:12},garcons,comandas:[],mesasReservas:{},caixas,rotas:[],monitorTV:monitorTVPadrao(),atrasosCfg:atrasosCfgPadrao(),receituario:{},produtosNovos:[],inventarios:[],baixas:[],totem:{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'},mesaQR:{ativo:true,desativadas:{},codigos:{}},
+  return {insumos,produtosEstoque:{},importacoes:[],pedidos,seq,config,mesas:{total:12},garcons,comandas:[],mesasReservas:{},caixas,rotas:[],cargos:cargosPadrao(),usuarios:usuariosPadrao(new Date().toISOString().slice(0,10)),auditoria:[],monitorTV:monitorTVPadrao(),atrasosCfg:atrasosCfgPadrao(),receituario:{},produtosNovos:[],inventarios:[],baixas:[],totem:{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'},mesaQR:{ativo:true,desativadas:{},codigos:{}},
     automacao:{aceitarAutomatico:false,imprimirAoAceitar:true,avisarAtraso:true},
     notasLote:{emitirAoEntregar:false,serie:'1'},movimentacoes,precos:{},fichas:{},origens:{},canaisCfg,precosCanal,motoboys,contas,cupons,clientes,fidelidade,ifood:{aplicado:true,data:IFOOD_IMPORT.data,pedidoMinimo:IFOOD_IMPORT.pedidoMinimo}};
 }
@@ -376,6 +499,7 @@ if(!DB||!DB.config){DB=seed();aplicarItensIfood();salvar();}else{seq=DB.seq||100
   if(DB.config.taxaServicoPadrao==null)DB.config.taxaServicoPadrao=10;
   DB.totem=DB.totem||{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'};
   DB.mesaQR=DB.mesaQR||{ativo:true,desativadas:{},codigos:{}};
+  DB.cargos=DB.cargos||cargosPadrao();DB.usuarios=DB.usuarios||usuariosPadrao(new Date().toISOString().slice(0,10));DB.auditoria=DB.auditoria||[];
   DB.rotas=DB.rotas||[];DB.monitorTV=DB.monitorTV||monitorTVPadrao();DB.receituario=DB.receituario||{};DB.produtosNovos=DB.produtosNovos||[];DB.inventarios=DB.inventarios||[];DB.baixas=DB.baixas||[];
   DB.atrasosCfg={...atrasosCfgPadrao(),...(DB.atrasosCfg||{})};
   DB.monitorTV.canais=DB.monitorTV.canais||monitorTVPadrao().canais;
@@ -643,13 +767,14 @@ const ICONS={
   fidelidade:'<path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6C19 16.4 12 21 12 21Z"/>',
   clientes:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 15.2c2.6.2 4.7 1.7 5.5 4.8"/>',
   contas:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 14h4M7 17h7"/>',
+  usuarios:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M16 11l2 2 4-4"/>',
   config:'<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/>',
 };
 const ico=(n,s=18)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||''}</svg>`;
 const NAV=[
   ['Operação',[['dashboard','Dashboard'],['pedidos','Pedidos'],['kds','Cozinha · KDS'],['receituario','Receituário'],['salao','Salão · Mesas'],['garcom','Garçom'],['garcons','Garçons'],['pdv','Caixa / PDV'],['entregas','Entregas · Motoboys'],['rotas','Rotas de entrega'],['monitor','Monitor TV']]],
   ['Vendas',[['cardapio','Cardápio Digital'],['clientes','Clientes'],['promocoes','Promoções e cupons'],['fidelidade','Fidelidade'],['bot','Bot WhatsApp']]],
-  ['Gestão',[['estoque','Estoque'],['insumos','Insumos'],['inventario','Inventário'],['baixas','Baixas e perdas'],['dre','DRE — resultado'],['importacao','Importação em massa'],['precos','Preços por canal'],['custos','Custos & CMV'],['contas','Contas a pagar/receber'],['financeiro','Financeiro'],['config','Configurações']]],
+  ['Gestão',[['estoque','Estoque'],['insumos','Insumos'],['inventario','Inventário'],['baixas','Baixas e perdas'],['dre','DRE — resultado'],['importacao','Importação em massa'],['precos','Preços por canal'],['custos','Custos & CMV'],['contas','Contas a pagar/receber'],['financeiro','Financeiro'],['usuarios','Usuários e acessos'],['config','Configurações']]],
 ];
 const canalClass=c=>({'iFood':'ch-ifood','99Food':'ch-99food','Keeta':'ch-keeta','WhatsApp':'ch-whatsapp','Balcão':'ch-balcao','Cardápio Digital':'ch-cardapio','Totem':'ch-totem','Mesa QR':'ch-mesaqr'}[c]||'ch-balcao');
 const canalBadge=c=>`<span class="ch ${canalClass(c)}">${c}</span>`;
@@ -668,30 +793,89 @@ function head(titulo,sub,acoes=''){return `<div class="page-head"><div><h1>${tit
 let tela='dashboard',telaAnterior=null,pedidoDestaqueId=null,pedidoDestaqueAte=0,filtroCanal='Todos',filtroStatus='Todos',pedidoAberto=null,buscaGlobal='';
 let periodoPedidos='hoje',buscaPedidos='',colunaMobile='aguardando',painelPedidos=null,mesaSelecionada=null;
 let carrinhoPDV={},carrinhoDigital={},chat=[],charts=[];
-function usuarioAtual(){try{return JSON.parse(sessionStorage.getItem('sb-user'))||{};}catch(e){return {};}}
+function sessaoAtual(){try{return JSON.parse(sessionStorage.getItem('sb-user'))||{};}catch(e){return {};}}
+// usuário logado enriquecido com o cadastro atual (cargo/permissões valem na hora)
+function usuarioAtual(){
+  const sess=sessaoAtual();
+  const u=(DB.usuarios||[]).find(x=>x.id===sess.id)
+    ||(DB.usuarios||[]).find(x=>x.login===(sess.login||'').toLowerCase());
+  if(u){const cargo=cargoPorIdEm(DB.cargos,u.cargoId);
+    return {...u,perfil:cargo?cargo.nome:(sess.perfil||''),cargo};}
+  // sessão antiga (antes dos usuários): mapeia o perfil para o cargo equivalente
+  const mapa={'Administrador':'super-admin','Caixa':'caixa','Cozinha':'montador',
+    'Atendimento':'atendimento','Garçom':'garcom'};
+  const cargo=cargoPorIdEm(DB.cargos,mapa[sess.perfil]||'super-admin');
+  return {nome:sess.nome||'Renato',login:sess.login||'renato',perfil:cargo?cargo.nome:'Super Admin',
+    cargoId:cargo?.id,garcomId:sess.garcomId||null,motoboyId:sess.motoboyId||null,cargo};}
+const cargoAtual=()=>usuarioAtual().cargo||null;
+const pode=perm=>podeCom(cargoAtual(),perm);
+const podeVerTela=t=>!PERMISSAO_TELA[t]||pode(PERMISSAO_TELA[t]);
+function primeiraTelaPermitida(){
+  for(const [,itens] of NAV)for(const [id] of itens)if(podeVerTela(id))return id;
+  return 'dashboard';}
+function registrarAuditoria(acao,detalhe,autorizadoPor){
+  DB.auditoria=DB.auditoria||[];
+  const u=usuarioAtual();
+  DB.auditoria.unshift({id:'aud-'+(++seq),data:agora(),usuario:u.nome||'—',
+    login:u.login||'',cargo:u.perfil||'',acao,detalhe:detalhe||'',
+    autorizadoPor:autorizadoPor||''});
+  if(DB.auditoria.length>500)DB.auditoria.length=500;
+  salvar();}
+// ação sensível: se o cargo não pode, pede PIN de gerente/super admin
+function autorizarComPIN(perm,descricao){
+  if(pode(perm))return usuarioAtual();
+  const pin=prompt('🔒 '+descricao+'\nSeu cargo ('+(usuarioAtual().perfil||'—')
+    +') não tem essa permissão.\nPIN de um gerente ou do Renato (Super Admin) para autorizar:');
+  if(pin===null)return null;
+  const autorizador=autorizadorPorPinEm(DB.usuarios,DB.cargos,pin,perm,
+    new Date().toISOString().slice(0,10));
+  if(!autorizador){toast('PIN não autorizado para essa ação');return null;}
+  registrarAuditoria('Autorização por PIN',descricao,autorizador.nome);
+  toast('Autorizado por '+autorizador.nome);
+  return autorizador;}
 function montarMenu(){
-  const perfil=usuarioAtual().perfil;
-  const nav=perfil==='Garçom'?[['Salão',[['garcom','Minhas mesas'],['salao','Mapa de mesas'],['pedidos','Pedidos'],['receituario','Receituário']]]]:NAV;
+  const nav=NAV.map(([sec,itens])=>[sec,itens.filter(([id])=>podeVerTela(id))])
+    .filter(([,itens])=>itens.length);
   document.getElementById('menu').innerHTML=nav.map(([sec,itens])=>
     `<div class="nav-section">${sec}</div>`+itens.map(([id,label])=>
       `<button data-tela="${id}" class="${tela===id?'ativo':''}" onclick="ir('${id}')">${ico(id)}<span>${label}</span>${id==='pedidos'?'<span class="count" id="badge-novos"></span>':''}</button>`).join('')
   ).join('');
 }
-function ir(t){tela=t;document.getElementById('sidebar').classList.remove('open');montarMenu();render();window.scrollTo(0,0);}
-function sair(){sessionStorage.removeItem('sb-user');location.reload();}
+function ir(t){
+  if(!podeVerTela(t)){toast('Seu cargo ('+(usuarioAtual().perfil||'—')
+    +') não tem acesso a essa tela');return;}
+  tela=t;document.getElementById('sidebar').classList.remove('open');montarMenu();render();window.scrollTo(0,0);}
+function sair(){registrarAuditoria('Logout','Saiu do sistema');
+  sessionStorage.removeItem('sb-user');location.reload();}
+function preencherLoginDemo(login,pin){
+  document.getElementById('login-user').value=login;
+  document.getElementById('login-pass').value=pin;
+  document.getElementById('login-form').requestSubmit();}
 document.getElementById('login-form').addEventListener('submit',e=>{
   e.preventDefault();
-  const nome=document.getElementById('login-user').value.trim()||'Renato';
-  const perfil=document.getElementById('login-perfil').value;
-  sessionStorage.setItem('sb-user',JSON.stringify({nome,perfil}));
-  entrar(nome,perfil);
+  const login=document.getElementById('login-user').value.trim();
+  const pin=document.getElementById('login-pass').value;
+  const r=validarLoginEm(DB.usuarios,DB.cargos,login,pin,
+    new Date().toISOString().slice(0,10));
+  if(!r.ok){
+    DB.auditoria=DB.auditoria||[];
+    DB.auditoria.unshift({id:'aud-'+(++seq),data:agora(),usuario:login||'—',login,
+      cargo:'—',acao:'Login recusado',detalhe:r.motivo,autorizadoPor:''});
+    salvar();toast(r.motivo);return;}
+  sessionStorage.setItem('sb-user',JSON.stringify({id:r.usuario.id,nome:r.usuario.nome,
+    login:r.usuario.login,cargoId:r.usuario.cargoId,perfil:r.cargo.nome,
+    garcomId:r.usuario.garcomId||null,motoboyId:r.usuario.motoboyId||null}));
+  registrarAuditoria('Login','Entrou no sistema');
+  entrar();
 });
-function entrar(nome,perfil){
+function entrar(){
+  const u=usuarioAtual();
   document.getElementById('login').hidden=true;
   document.getElementById('shell').hidden=false;
-  document.getElementById('user-nome').textContent=nome.charAt(0).toUpperCase()+nome.slice(1);
-  document.getElementById('user-perfil').textContent=perfil;
-  document.getElementById('user-avatar').textContent=nome.charAt(0).toUpperCase();
+  document.getElementById('user-nome').textContent=u.nome;
+  document.getElementById('user-perfil').textContent=u.perfil;
+  document.getElementById('user-avatar').textContent=(u.nome||'?').charAt(0).toUpperCase();
+  if(!podeVerTela(tela))tela=primeiraTelaPermitida();
   montarMenu();render();
 }
 const app=()=>document.getElementById('app');
@@ -702,9 +886,10 @@ function render(){
   const novos=DB.pedidos.filter(p=>p.status==='novo').length;
   const b=document.getElementById('badge-novos');if(b){b.textContent=novos;b.style.display=novos?'grid':'none';}
   document.getElementById('store-status-text').textContent=DB.config.lojaAberta?'Loja aberta · delivery':'Loja fechada';
+  if(!podeVerTela(tela))tela=primeiraTelaPermitida();
   ({dashboard:telaDashboard,pedidos:telaPedidos,kds:telaKDS,pdv:telaPDV,entregas:telaEntregas,rotas:telaRotas,monitor:telaMonitor,cardapio:telaCardapio,
     receituario:telaReceituario,salao:telaSalao,garcom:telaGarcom,garcons:telaGarcons,clientes:telaClientes,promocoes:telaPromocoes,fidelidade:telaFidelidade,estoque:telaEstoque,insumos:telaInsumos,inventario:telaInventario,baixas:telaBaixas,dre:telaDRE,importacao:telaImportacao,precos:telaPrecos,
-    custos:telaCustos,contas:telaContas,financeiro:telaFinanceiro,bot:telaBot,config:telaConfig}[tela])();
+    custos:telaCustos,contas:telaContas,financeiro:telaFinanceiro,bot:telaBot,config:telaConfig,usuarios:telaUsuarios}[tela])();
   // transição só ao trocar de tela (re-render na mesma tela não pisca)
   if(tela!==telaAnterior){telaAnterior=tela;const el=app();
     el.classList.remove('tela-entrando');void el.offsetWidth;el.classList.add('tela-entrando');
@@ -940,6 +1125,9 @@ function detalhePedido(id){
   </div></div>`;
 }
 function mudarStatus(id,st){const p=DB.pedidos.find(x=>x.id===id);
+  if(st==='cancelado'&&p.status!=='cancelado'){
+    if(!autorizarComPIN('pedidos.cancelar','Cancelar o pedido #'+id))return;
+    registrarAuditoria('Cancelamento de pedido','Pedido #'+id+' · '+p.cliente+' · '+fmt(p.total));}
   if(st==='cancelado'&&p.status!=='cancelado'){estornarInsumos(p);
     estornarPagamentosNoCaixa(p.pagamentos,'Cancelamento',{pedidoId:p.id,motivo:'Estorno cancelamento pedido #'+p.id});}
   p.status=st;
@@ -1286,6 +1474,8 @@ function buscaReceituarioInput(el){
   const novo=document.getElementById('busca-receituario');
   if(novo){novo.focus();try{novo.setSelectionRange(pos,pos);}catch(e){}}}
 function editarReceituario(pid,campo,valor){
+  if(!pode('receituario.editar')){toast('Seu cargo não edita o receituário');render();return;}
+  registrarAuditoria('Alteração de receituário',prod(pid).nome+' · '+campo);
   DB.receituario=DB.receituario||{};DB.receituario[pid]={...(DB.receituario[pid]||{}),[campo]:valor};
   salvar();toast('Receituário atualizado: '+prod(pid).nome);}
 // ----- cadastro de prato novo: ficha técnica completa é obrigatória -----
@@ -1419,7 +1609,7 @@ function formNovoPratoHTML(){
       <button class="btn" onclick="novoPrato=null;render()">Cancelar</button>
     </p></div>`;}
 function telaReceituario(){
-  const admin=usuarioAtual().perfil==='Administrador';
+  const admin=pode('receituario.editar');
   const q=buscaReceituario.trim().toLowerCase();
   const cats=['Todas',...new Set(CARDAPIO.map(p=>p.cat))];
   const lista=CARDAPIO.filter(p=>(catReceituario==='Todas'||p.cat===catReceituario)
@@ -1431,7 +1621,7 @@ function telaReceituario(){
   +`<div class="toolbar">
       <div class="search" style="max-width:380px"><input id="busca-receituario" placeholder="Buscar prato ou ingrediente…"
         value="${esc(buscaReceituario)}" oninput="buscaReceituarioInput(this)"></div>
-      <span class="muted small">${lista.length} prato(s)${admin?' · você pode editar quantidades, tempo e ponto':' · edição só para o perfil Administrador'}</span>
+      <span class="muted small">${lista.length} prato(s)${admin?' · você pode editar quantidades, tempo e ponto':' · edição só para quem tem a permissão de editar receituário'}</span>
     </div>
     <div class="chips" style="margin-bottom:14px">${cats.map(c=>
       `<button class="chip ${c===catReceituario?'ativo':''}" onclick="catReceituario='${c}';render()">${c}</button>`).join('')}</div>
@@ -1739,7 +1929,15 @@ function pdvAbaVendaHTML(){
     ${r.itens.length&&!val.ok?'<p class="small muted">Complete o pagamento (pode dividir em várias formas) para finalizar.</p>':''}
   </aside></div>`;}
 function fecharPDV(){
-  const {r,total,val}=pdvTotais();
+  const {r,total,val,descontoValor,subtotal}=pdvTotais();
+  const pctDesconto=subtotal>0?descontoValor/subtotal*100:0;
+  const limite=cargoAtual()?.limiteDescontoPct??0;
+  if(pctDesconto>limite&&!pode('pedidos.desconto')
+    &&!autorizarComPIN('pedidos.desconto',
+      'Desconto de '+pctDesconto.toFixed(1).replace('.',',')+'% (seu limite é '+limite+'%)'))return;
+  if(descontoValor>0)registrarAuditoria('Desconto no PDV',
+    fmt(descontoValor)+' ('+pctDesconto.toFixed(1).replace('.',',')+'%)'
+    +(pdvDesconto.motivo?' · '+pdvDesconto.motivo:''));
   if(!val.ok){toast(val.erro||'Pagamento incompleto');return;}
   const cliente=(document.getElementById('pdv-cliente')?.value||pdvClienteTexto||'').trim()||'Balcão';
   const usaPontos=pdvDesconto.motivo&&pdvDesconto.motivo.includes('Resgate fidelidade')?DB.fidelidade.pontosResgate:0;
@@ -1897,6 +2095,8 @@ function movimentoCaixaConfirmar(tipo){
   if(valor<=0){toast('Informe o valor');return;}
   const motivo=(caixaMotivo||'').trim();
   if(tipo==='sangria'&&!motivo){toast('Informe o motivo da sangria');return;}
+  if(tipo==='sangria'&&!autorizarComPIN('caixa.sangria',
+    'Sangria de '+fmt(valor)+' em '+caixaFormaSel))return;
   if(tipo==='sangria'){
     const disponivel=saldoCaixa(cx).porForma[caixaFormaSel]||0;
     if(valor>disponivel+0.001){
@@ -1904,6 +2104,8 @@ function movimentoCaixaConfirmar(tipo){
   cx.movimentos.push({id:'cxmov-'+(++seq),tipo,forma:caixaFormaSel,valor,
     motivo:motivo||(tipo==='suprimento'?'Suprimento':'Sangria'),
     data:agora(),origem:'Controle de caixa'});
+  registrarAuditoria(tipo==='sangria'?'Sangria':'Suprimento',
+    fmt(valor)+' em '+caixaFormaSel+' · '+(motivo||'sem motivo'));
   caixaPainel='saldo';caixaValorTexto='';caixaMotivo='';salvar();render();
   toast((tipo==='suprimento'?'Suprimento':'Sangria')+' de '+fmt(valor)+' em '+caixaFormaSel+' registrado(a)');}
 function fecharCaixaConfirmar(){
@@ -2137,7 +2339,7 @@ function exportarInsumosCSV(){
 // Confirmar aplica o ajuste registrando movimentação no histórico (o
 // passado não é apagado) e guarda o inventário para relatório/auditoria.
 const MOTIVOS_AJUSTE=['Inventário','Perda/quebra','Vencimento','Erro de lançamento','Outro'];
-const podeAjustarEstoque=()=>['Administrador','Caixa'].includes(usuarioAtual().perfil);
+const podeAjustarEstoque=()=>pode('estoque.ajustar');
 // === lógica pura: divergência de inventário (testada em Node) ===
 function divergenciaInventario(sistema,contado,custo){
   if(contado==null||contado===''||isNaN(contado))return null;
@@ -2190,7 +2392,8 @@ function aplicarAjustesInventario(linhas,motivo,responsavel,origem){
   DB.inventarios=DB.inventarios||[];DB.inventarios.unshift(inv);
   salvar();return inv;}
 function confirmarInventario(){
-  if(!podeAjustarEstoque()){toast('Ajuste de estoque é só para Administrador ou Caixa');return;}
+  if(!podeAjustarEstoque()
+    &&!autorizarComPIN('estoque.ajustar','Aplicar ajustes de inventário'))return;
   const responsavel=(responsavelInventario||usuarioAtual().nome||'').trim();
   if(!responsavel){toast('Informe o responsável pela contagem');return;}
   const linhas=linhasInventario(),resumo=resumoInventario(linhas);
@@ -2201,6 +2404,8 @@ function confirmarInventario(){
     `Motivo: ${motivoInventario} · Responsável: ${responsavel}\n`+
     'Cada ajuste fica registrado no histórico de movimentações.'))return;
   const inv=aplicarAjustesInventario(linhas,motivoInventario,responsavel,'Inventário');
+  registrarAuditoria('Ajuste de inventário','Inventário #'+inv.numero+' · '
+    +inv.divergentes+' ajuste(s) · líquido '+fmt(inv.liquido)+' · '+motivoInventario);
   contagemInventario={};inventarioAberto=inv.id;render();
   toast(`Inventário #${inv.numero} aplicado: ${inv.divergentes} ajuste(s), líquido ${fmt(inv.liquido)}`,'sucesso');}
 function exportarDivergenciasCSV(){
@@ -2228,7 +2433,7 @@ function telaInventario(){
     'Conte o estoque físico, compare com o sistema e aplique as diferenças com motivo e responsável',
     `<button class="btn" onclick="exportarDivergenciasCSV()">Relatório de divergências (CSV)</button>
      <button class="btn" onclick="imprimirRelatorio()">Imprimir</button>`)
-  +`${pode?'':'<div class="card" style="margin-bottom:14px;border-color:#f0c9c6"><strong class="alerta">Somente leitura:</strong> ajuste de estoque é permitido só para os perfis Administrador e Caixa.</div>'}
+  +`${pode?'':'<div class="card" style="margin-bottom:14px;border-color:#f0c9c6"><strong class="alerta">Somente leitura:</strong> ajuste de estoque exige a permissão do cargo ou PIN de gerente/Renato na confirmação.</div>'}
   <div class="grid">
     ${kpiCard(resumo.contados+' / '+todas.length,'Itens contados')}
     ${kpiCard(resumo.divergentes,'Divergências')}
@@ -2302,7 +2507,8 @@ function abrirAjusteRapido(id){
   if(tela!=='insumos'&&tela!=='estoque')ir('insumos');else render();
   window.scrollTo(0,0);}
 function confirmarAjusteRapido(){
-  if(!podeAjustarEstoque()){toast('Ajuste de estoque é só para Administrador ou Caixa');return;}
+  if(!podeAjustarEstoque()
+    &&!autorizarComPIN('estoque.ajustar','Ajuste manual de estoque'))return;
   const item=itensInventario().find(i=>i.id===ajusteRapido?.id);if(!item)return;
   const contado=parseFloat(String(ajusteRapido.contado).replace(',','.'));
   if(isNaN(contado)||contado<0){toast('Informe a quantidade contada');return;}
@@ -2311,6 +2517,9 @@ function confirmarAjusteRapido(){
   if(!linha.div.diferenca){toast('Sem diferença: o sistema já está com '+contado+' '+item.un);ajusteRapido=null;render();return;}
   const inv=aplicarAjustesInventario([linha],ajusteRapido.motivo,
     ajusteRapido.responsavel.trim(),'Ajuste rápido');
+  registrarAuditoria('Ajuste manual de estoque',item.nome+' '
+    +(linha.div.diferenca>0?'+':'')+linha.div.diferenca+' '+item.un
+    +' · '+ajusteRapido.motivo);
   ajusteRapido=null;render();
   toast(`Ajuste registrado: ${item.nome} ${linha.div.diferenca>0?'+':''}${linha.div.diferenca} ${item.un} (${fmt(linha.div.valorDiferenca)}) · inventário #${inv.numero}`,'sucesso');}
 function ajusteRapidoHTML(){
@@ -2321,7 +2530,7 @@ function ajusteRapidoHTML(){
   return `<div class="card" style="margin:14px 0;border:2px solid var(--gold)">
     <h3>Ajuste rápido — ${esc(item.nome)}</h3>
     <p class="small muted">No sistema: <strong>${item.sistema} ${esc(item.un)}</strong> ·
-      custo ${fmt(item.custo)}/${esc(item.un)}${podeAjustarEstoque()?'':' · <span class="alerta">somente leitura (Administrador/Caixa)</span>'}</p>
+      custo ${fmt(item.custo)}/${esc(item.un)}${podeAjustarEstoque()?'':' · <span class="alerta">somente leitura (sem permissão de ajuste)</span>'}</p>
     <div class="form-grid">
       <label>Quantidade contada (${esc(item.un)})<input type="number" step="any" min="0"
         value="${esc(ajusteRapido.contado)}" ${podeAjustarEstoque()?'':'disabled'}
@@ -2353,7 +2562,7 @@ const rotuloBaixa=t=>(TIPOS_BAIXA.find(x=>x[0]===t)||[t,t])[1];
 const grupoBaixa=t=>['quebra','vencimento'].includes(t)?'perdas':t==='brinde'?'brindes':'consumo';
 let baixaForm={tipo:'quebra',itemSel:'',qtd:'',motivo:'',responsavel:'',paraQuem:''};
 let filtroBaixaTipo='todos',filtroBaixaDias=30;
-function podeLancarBaixa(){return ['Administrador','Caixa','Cozinha'].includes(perfilAtual);}
+function podeLancarBaixa(){return pode('baixas.lancar');}
 // Monta a baixa (custo, detalhe de insumos, se excede o estoque) sem aplicar.
 function montarBaixa(tipo,itemTipo,itemId,qtd){
   qtd=+qtd||0;
@@ -2410,6 +2619,8 @@ function confirmarBaixa(){
   const aviso=b.excede.length?`\n\n⚠ ATENÇÃO: baixa maior que o estoque atual de: ${b.excede.join(', ')}. O estoque vai ficar negativo — confira a contagem (inventário) depois.`:'';
   if(!confirm(`Lançar baixa de ${rotuloBaixa(b.tipo)}?\n${qtd} ${b.un} de ${b.nome} · custo ${fmt(b.custoTotal)}\nMotivo: ${baixaForm.motivo}${aviso}`))return;
   aplicarBaixa(b,baixaForm.motivo.trim(),baixaForm.responsavel.trim(),baixaForm.paraQuem.trim());
+  registrarAuditoria('Baixa/perda',rotuloBaixa(b.tipo)+' · '+qtd+' '+b.un+' de '
+    +b.nome+' · custo '+fmt(b.custoTotal)+' · '+baixaForm.motivo.trim());
   salvar();
   toast(`Baixa registrada: ${rotuloBaixa(b.tipo)} de ${b.nome} (${fmt(b.custoTotal)} de custo)`);
   baixaForm={tipo:baixaForm.tipo,itemSel:'',qtd:'',motivo:'',responsavel:baixaForm.responsavel,paraQuem:''};
@@ -2450,7 +2661,7 @@ function telaBaixas(){
   </div>
   <div class="two-col" style="margin-top:16px">
     <div class="card"><h3>Lançar baixa (saída sem venda)</h3>
-      ${pode?'':'<p class="alerta">👁 Somente leitura: lançar baixa é do Administrador, Caixa ou Cozinha.</p>'}
+      ${pode?'':'<p class="alerta">👁 Somente leitura: lançar baixa exige a permissão do cargo (montador, caixa, gerente…).</p>'}
       <label>Tipo de baixa
         <select ${pode?'':'disabled'} onchange="baixaForm.tipo=this.value;render()">
           ${TIPOS_BAIXA.map(([v,l])=>`<option value="${v}" ${baixaForm.tipo===v?'selected':''}>${l}</option>`).join('')}
@@ -3209,7 +3420,9 @@ function editarCanalCfg(canal,campo,valor){
   DB.canaisCfg[canal][campo]=Math.max(0,parseFloat(String(valor).replace(',','.'))||0);
   salvar();toast(`${canal}: ${campo==='acrescimo'?'acréscimo':'comissão'} atualizado — preços e CMV recalculados`);render();}
 function editarPrecoCanal(id,canal,valor){
+  if(!pode('precos.editar')){toast('Seu cargo não edita preços');render();return;}
   const v=Math.max(0,parseFloat(String(valor).replace(',','.'))||0);
+  registrarAuditoria('Alteração de preço',prod(id).nome+' no '+canal+' → '+fmt(v));
   DB.precosCanal[id]={...(DB.precosCanal[id]||{}),[canal]:v};
   salvar();toast(`${prod(id).nome} no ${canal}: ${fmt(v)} (balcão segue ${fmt(precoDe(prod(id)))})`);render();}
 function aplicarAcrescimoCanal(canal){
@@ -3336,10 +3549,14 @@ function detalheCusto(p){
   <p class="small muted">Quantidades seguem o padrão de montagem do receituário (1 fatia de queijo, 2 de bacon; Monstro: 4 cheddar e 3 bacon; pepperoni 4 fatias; Doritos 20g; cebola caramelizada 20g). Alterar quantidade, preço ou custo do insumo recalcula custo, margem e CMV na hora — use para simular reajustes.</p>`;
 }
 function editarPreco(id,valor){
+  if(!pode('precos.editar')){toast('Seu cargo não edita preços');render();return;}
   const v=Math.max(0,parseFloat(String(valor).replace(',','.'))||0);
+  registrarAuditoria('Alteração de preço',prod(id).nome+': '+fmt(precoDe(prod(id)))+' → '+fmt(v));
   DB.precos[id]=v;salvar();toast(`Preço base (balcão) de ${prod(id).nome}: ${fmt(v)} — canais por fórmula e CMV recalculados`);render();
 }
 function editarFicha(pid,ins,valor){
+  if(!pode('receituario.editar')){toast('Seu cargo não edita ficha técnica');render();return;}
+  registrarAuditoria('Alteração de ficha técnica',prod(pid).nome+' · '+(DB.insumos[ins]?.nome||ins)+' → '+valor);
   const p=prod(pid);DB.fichas[pid]={...fichaDe(p)};
   DB.fichas[pid][ins]=Math.max(0,parseFloat(String(valor).replace(',','.'))||0);
   salvar();toast('Ficha técnica atualizada — custo recalculado');render();
@@ -3692,7 +3909,7 @@ function excluirCupom(id){if(!confirm('Excluir este cupom?'))return;
 let clienteAberto=null,buscaCliente='',ordemClientes='compras',mostrarFormNovoCliente=false;
 function abrirCliente(id){clienteAberto=id;tela='clientes';montarMenu();render();
   document.getElementById('cliente-detalhe')?.scrollIntoView({behavior:'smooth'});}
-const dataBR=iso=>iso?new Date(iso).toLocaleDateString('pt-BR'):'—';
+const dataBR=iso=>!iso?'—':/^\d{4}-\d{2}-\d{2}$/.test(iso)?iso.split('-').reverse().join('/'):new Date(iso).toLocaleDateString('pt-BR');
 function telaClientes(){
   const q=(buscaCliente||buscaGlobal).trim().toLowerCase();
   let lista=DB.clientes.map(c=>({c,st:statsCliente(c)}))
@@ -3945,13 +4162,13 @@ const iniciaisGarcom=nome=>String(nome||'?').replace(/ \(demo\)$/,'').trim().spl
   .slice(0,2).map(p=>p[0]).join('').toUpperCase();
 function garcomLogado(){
   const u=usuarioAtual();
-  if(u.perfil!=='Garçom')return null;
+  if(u.cargoId!=='garcom')return null;
   if(u.garcomId&&garcomPorId(u.garcomId))return garcomPorId(u.garcomId);
   const nome=String(u.nome||'').trim().toLowerCase();
   return (DB.garcons||[]).find(g=>g.codigo.toLowerCase()===nome
     ||g.nome.replace(/ \(demo\)$/,'').toLowerCase()===nome
     ||g.nome.toLowerCase().startsWith(nome))||null;}
-const ehGarcom=()=>usuarioAtual().perfil==='Garçom';
+const ehGarcom=()=>usuarioAtual().cargoId==='garcom';
 let comandaAberta=null,abaSalao='mapa',periodoGarcons='hoje',mostrarFormGarcom=false;
 let abrirMesaForm=null; // {mesa}
 let divisaoSel={}; // uid -> true (dividir por itens)
@@ -4454,7 +4671,7 @@ function telaGarcom(){
     .filter(n=>statusDaMesa(n,DB.comandas,DB.mesasReservas)==='livre');
   app().innerHTML=head('Garçom','Suas mesas, itens prontos para entregar e abertura rápida de comanda')
   +(!g?`<div class="card"><h3>Quem é você?</h3>
-      <p class="small muted">Perfil Garçom: escolha seu cadastro para ver só as suas mesas. (Demo — PIN real entra com login no backend.)</p>
+      <p class="small muted">Cargo Garçom: seu cadastro para ver só as suas mesas. (Demo — PIN real entra com login no backend.)</p>
       <div class="form-grid"><label>Garçom<select id="garcom-quem">${ativos.map(x=>
         `<option value="${x.id}">${esc(x.nome)} · ${esc(x.codigo)}</option>`).join('')}</select></label>
       <label>PIN (demo)<input id="garcom-pin" type="password" inputmode="numeric" placeholder="Ex.: 1111"></label></div>
@@ -4533,7 +4750,7 @@ function telaGarcons(){
   </tbody></table></div>
   <div class="card" style="margin-top:16px"><h3>Como funciona</h3>
     <p class="small muted" style="margin:0">Ao abrir a mesa, o garçom responsável é escolhido e a taxa de serviço (padrão ${DB.config.taxaServicoPadrao??10}%, editável por garçom e por mesa) pode ser cobrada ou não.
-    No fechamento, a taxa vira a comissão do garçom no relatório. Perfil <strong>Garçom</strong> no login vê só as próprias mesas; Caixa e Administrador veem tudo.
+    No fechamento, a taxa vira a comissão do garçom no relatório. Usuário com cargo <strong>Garçom</strong> vê só as próprias mesas; Caixa, Gerente e o Super Admin veem tudo.
     PIN aqui é só demonstração — login real com senha entra com o backend.</p></div>`;
 }
 function cadastrarGarcom(){
@@ -5426,9 +5643,14 @@ function rotaCardHTML(r){
         onclick="registrarAcerto('${r.id}')">${r.acertoRecebido?'✓ Acerto recebido (desfazer)':'Registrar acerto recebido'}</button>`:''}
     </div></div>`;}
 function telaRotas(){
-  const disponiveis=pedidosParaRota();
-  const ativas=(DB.rotas||[]).filter(r=>['montando','saiu','entregando'].includes(r.status));
-  const historico=(DB.rotas||[]).filter(r=>['concluida','cancelada'].includes(r.status));
+  const uAtual=usuarioAtual();
+  const soMinhas=uAtual.cargoId==='entregador'&&uAtual.motoboyId;
+  const disponiveis=soMinhas?[]:pedidosParaRota();
+  const ativas=(DB.rotas||[]).filter(r=>['montando','saiu','entregando'].includes(r.status)
+    &&(!soMinhas||r.motoboyId===uAtual.motoboyId));
+  const historico=(DB.rotas||[]).filter(r=>['concluida','cancelada'].includes(r.status)
+    &&(!soMinhas||r.motoboyId===uAtual.motoboyId));
+  if(soMinhas){rotaSelMotoboy=uAtual.motoboyId;rotaVisaoMoto=uAtual.motoboyId;}
   const porBairro={};
   disponiveis.forEach(p=>{const b=bairroDe(enderecoPedido(p));
     (porBairro[b]=porBairro[b]||[]).push(p);});
@@ -5642,10 +5864,279 @@ function telaMonitor(){
   </div>`;}
 
 
+// ---------- usuários, cargos, permissões e auditoria ----------
+let abaUsuarios='usuarios',usuarioForm=null,cargoSelPermissoes='gerente',novoCargoForm=null;
+let filtroAuditoria='';
+const hojeISO=()=>new Date().toISOString().slice(0,10);
+function cargosOrdenados(){return [...(DB.cargos||[])].sort((a,b)=>b.nivel-a.nivel);}
+function seloAcesso(u){
+  const a=acessoValido(u,hojeISO());
+  if(!u.ativo)return '<span class="badge st-cancelado">inativo</span>';
+  if(!a.ok)return '<span class="badge st-novo">expirado</span>';
+  if(u.expiraEm)return '<span class="badge st-preparando">até '+dataBR(u.expiraEm)+'</span>';
+  return '<span class="badge st-entregue">ativo</span>';}
+function abrirFormUsuario(id){
+  const u=id?DB.usuarios.find(x=>x.id===id):null;
+  if(u&&!podeGerenciarUsuario(cargoAtual(),cargoPorIdEm(DB.cargos,u.cargoId))){
+    toast('Hierarquia: você não edita usuário de cargo igual ou acima do seu');return;}
+  usuarioForm=u?{...u,pin:''}:{id:'',nome:'',login:'',pin:'',cargoId:'montador',
+    telefone:'',admissao:hojeISO(),expiraEm:'',ativo:true,garcomId:'',motoboyId:''};
+  abaUsuarios='usuarios';render();}
+function usuarioFormSet(campo,valor){usuarioForm[campo]=valor;
+  if(campo==='cargoId'&&valor==='freelancer'&&!usuarioForm.expiraEm)
+    usuarioForm.expiraEm=new Date(Date.now()+7*86400000).toISOString().slice(0,10);
+  render();}
+function salvarUsuario(){
+  if(!pode('usuarios.editar')){toast('Seu cargo não gerencia usuários');return;}
+  const f=usuarioForm,ator=cargoAtual();
+  const nome=f.nome.trim(),login=f.login.trim().toLowerCase();
+  if(!nome||!login){toast('Informe nome e login');return;}
+  if(!/^[a-z0-9._-]+$/.test(login)){toast('Login só com letras, números, ponto, hífen ou _');return;}
+  if(DB.usuarios.some(x=>x.login===login&&x.id!==f.id)){toast('Já existe usuário com esse login');return;}
+  const cargoNovo=cargoPorIdEm(DB.cargos,f.cargoId);
+  if(!cargoNovo){toast('Escolha um cargo');return;}
+  if(ehSuperAdmin(cargoNovo)&&f.id!=='user-renato'){
+    toast('O cargo Super Admin é só do Renato');return;}
+  if(!podeGerenciarNivel(ator,cargoNovo.nivel)
+    &&!(f.id&&cargoNovo.id===DB.usuarios.find(x=>x.id===f.id)?.cargoId)){
+    toast('Hierarquia: você só cria/edita usuários abaixo do seu cargo');return;}
+  if(cargoNovo.id==='freelancer'&&!f.expiraEm){
+    toast('Freelancer precisa de data de expiração do acesso');return;}
+  if(f.id){
+    const u=DB.usuarios.find(x=>x.id===f.id);
+    if(ehSuperAdmin(cargoPorIdEm(DB.cargos,u.cargoId))&&!ehSuperAdmin(ator)){
+      toast('Ninguém altera o Super Admin além dele mesmo');return;}
+    Object.assign(u,{nome,login,cargoId:f.cargoId,telefone:f.telefone.trim(),
+      admissao:f.admissao,expiraEm:f.expiraEm||'',ativo:!!f.ativo,
+      garcomId:f.garcomId||null,motoboyId:f.motoboyId||null});
+    if(f.pin)u.pin=String(f.pin);
+    registrarAuditoria('Usuário editado',nome+' ('+login+') · cargo '+cargoNovo.nome);
+    toast('Usuário atualizado: '+nome,'sucesso');
+  }else{
+    if(!f.pin||String(f.pin).length<4){toast('Defina um PIN de pelo menos 4 dígitos');return;}
+    DB.usuarios.push({id:'user-'+(++seq),nome,login,pin:String(f.pin),cargoId:f.cargoId,
+      telefone:f.telefone.trim(),admissao:f.admissao||hojeISO(),expiraEm:f.expiraEm||'',
+      ativo:!!f.ativo,garcomId:f.garcomId||null,motoboyId:f.motoboyId||null});
+    registrarAuditoria('Usuário criado',nome+' ('+login+') · cargo '+cargoNovo.nome
+      +(f.expiraEm?' · acesso até '+dataBR(f.expiraEm):''));
+    toast('Usuário criado: '+nome+' · login '+login,'sucesso');
+  }
+  usuarioForm=null;salvar();render();}
+function alternarAtivoUsuario(id){
+  const u=DB.usuarios.find(x=>x.id===id);if(!u)return;
+  if(ehSuperAdmin(cargoPorIdEm(DB.cargos,u.cargoId))){
+    toast('O Super Admin não pode ser desativado');return;}
+  if(!podeGerenciarUsuario(cargoAtual(),cargoPorIdEm(DB.cargos,u.cargoId))){
+    toast('Hierarquia: você não altera usuário de cargo igual ou acima do seu');return;}
+  u.ativo=!u.ativo;salvar();
+  registrarAuditoria(u.ativo?'Usuário ativado':'Usuário desativado',u.nome+' ('+u.login+')');
+  toast(u.nome+(u.ativo?' ativado':' desativado'));render();}
+function redefinirPinUsuario(id){
+  const u=DB.usuarios.find(x=>x.id===id);if(!u)return;
+  const ehEleMesmo=usuarioAtual().id===id;
+  if(!ehEleMesmo&&!podeGerenciarUsuario(cargoAtual(),cargoPorIdEm(DB.cargos,u.cargoId))){
+    toast('Hierarquia: você não redefine o PIN desse usuário');return;}
+  const pin=prompt('Novo PIN para '+u.nome+' (mínimo 4 dígitos):');
+  if(pin===null)return;
+  if(String(pin).length<4){toast('PIN precisa de pelo menos 4 dígitos');return;}
+  u.pin=String(pin);salvar();
+  registrarAuditoria('PIN redefinido',u.nome+' ('+u.login+')');
+  toast('PIN de '+u.nome+' redefinido');render();}
+function excluirUsuario(id){
+  const u=DB.usuarios.find(x=>x.id===id);if(!u)return;
+  if(ehSuperAdmin(cargoPorIdEm(DB.cargos,u.cargoId))){
+    toast('O Super Admin não pode ser excluído');return;}
+  if(!podeGerenciarUsuario(cargoAtual(),cargoPorIdEm(DB.cargos,u.cargoId))){
+    toast('Hierarquia: você não exclui usuário de cargo igual ou acima do seu');return;}
+  if(!confirm('Excluir o usuário '+u.nome+' ('+u.login+')?\n'
+    +'O histórico de auditoria dele continua registrado.'))return;
+  DB.usuarios=DB.usuarios.filter(x=>x.id!==id);salvar();
+  registrarAuditoria('Usuário excluído',u.nome+' ('+u.login+')');
+  toast('Usuário excluído: '+u.nome);render();}
+function formUsuarioHTML(){
+  if(!usuarioForm)return '';
+  const f=usuarioForm,ator=cargoAtual();
+  const cargosDisp=cargosOrdenados().filter(c=>!ehSuperAdmin(c)
+    &&(podeGerenciarNivel(ator,c.nivel)||c.id===f.cargoId));
+  return `<div class="card" style="margin-bottom:16px;border-color:var(--gold)">
+    <h3>${f.id?'Editar usuário':'Novo usuário'}</h3>
+    <div class="form-grid">
+      <label>Nome<input value="${esc(f.nome)}" onchange="usuarioFormSet('nome',this.value)" placeholder="Nome do funcionário"></label>
+      <label>Login<input value="${esc(f.login)}" onchange="usuarioFormSet('login',this.value)" placeholder="ex.: caixa.maria"></label>
+      <label>${f.id?'Novo PIN (vazio mantém)':'PIN (mín. 4 dígitos)'}<input value="${esc(f.pin)}"
+        inputmode="numeric" onchange="usuarioFormSet('pin',this.value)" placeholder="ex.: 1234"></label>
+      <label>Cargo<select onchange="usuarioFormSet('cargoId',this.value)">
+        ${cargosDisp.map(c=>`<option value="${c.id}" ${f.cargoId===c.id?'selected':''}>${esc(c.nome)} (nível ${c.nivel})</option>`).join('')}
+      </select></label>
+      <label>Telefone<input value="${esc(f.telefone||'')}" onchange="usuarioFormSet('telefone',this.value)" placeholder="(55) 99999-0000"></label>
+      <label>Data de admissão<input type="date" value="${esc(f.admissao||'')}" onchange="usuarioFormSet('admissao',this.value)"></label>
+      <label>Acesso expira em ${f.cargoId==='freelancer'?'(obrigatório p/ freelancer)':'(opcional)'}
+        <input type="date" value="${esc(f.expiraEm||'')}" onchange="usuarioFormSet('expiraEm',this.value)"></label>
+      <label>Vincular garçom (se cargo Garçom)<select onchange="usuarioFormSet('garcomId',this.value)">
+        <option value="">— nenhum —</option>
+        ${(DB.garcons||[]).map(g=>`<option value="${g.id}" ${f.garcomId===g.id?'selected':''}>${esc(g.nome)} (${esc(g.codigo)})</option>`).join('')}
+      </select></label>
+      <label>Vincular motoboy (se Entregador)<select onchange="usuarioFormSet('motoboyId',this.value)">
+        <option value="">— nenhum —</option>
+        ${(DB.motoboys||[]).map(m=>`<option value="${m.id}" ${f.motoboyId===m.id?'selected':''}>${esc(m.nome)}</option>`).join('')}
+      </select></label>
+      <label style="display:flex;align-items:center;gap:8px">Ativo
+        <input type="checkbox" style="width:auto" ${f.ativo?'checked':''} onchange="usuarioFormSet('ativo',this.checked)"></label>
+    </div>
+    <p style="display:flex;gap:10px;margin-top:12px">
+      <button class="btn btn-gold" onclick="salvarUsuario()">Salvar usuário</button>
+      <button class="btn" onclick="usuarioForm=null;render()">Cancelar</button></p>
+    <p class="small muted">PIN aqui é demonstração local. Login real (senha protegida, sessão no servidor) entra com o backend.</p>
+  </div>`;}
+function abaUsuariosHTML(){
+  const ator=cargoAtual();
+  return formUsuarioHTML()+`<div class="table-wrap"><table>
+    <thead><tr><th>Usuário</th><th>Login</th><th>Cargo</th><th>Admissão</th><th>Acesso</th><th></th></tr></thead><tbody>
+    ${[...DB.usuarios].sort((a,b)=>(cargoPorIdEm(DB.cargos,b.cargoId)?.nivel||0)
+      -(cargoPorIdEm(DB.cargos,a.cargoId)?.nivel||0)).map(u=>{
+      const c=cargoPorIdEm(DB.cargos,u.cargoId);
+      const podeMexer=pode('usuarios.editar')&&podeGerenciarUsuario(ator,c);
+      return `<tr><td><strong>${esc(u.nome)}</strong>${ehSuperAdmin(c)?' 👑':''}
+        <div class="small muted">${esc(u.telefone||'')}</div></td>
+        <td>${esc(u.login)}</td>
+        <td>${esc(c?c.nome:'—')}<div class="small muted">nível ${c?c.nivel:'—'}</div></td>
+        <td>${dataBR(u.admissao)}</td><td>${seloAcesso(u)}</td>
+        <td style="white-space:nowrap">
+          ${podeMexer||usuarioAtual().id===u.id?`<button class="btn btn-sm" onclick="abrirFormUsuario('${u.id}')">Editar</button>
+          <button class="btn btn-sm" onclick="redefinirPinUsuario('${u.id}')">PIN</button>`:''}
+          ${podeMexer&&!ehSuperAdmin(c)?`<button class="btn btn-sm" onclick="alternarAtivoUsuario('${u.id}')">${u.ativo?'Desativar':'Ativar'}</button>
+          <button class="btn btn-sm" onclick="excluirUsuario('${u.id}')">Excluir</button>`:''}
+        </td></tr>`;}).join('')}
+    </tbody></table></div>
+    <p class="small muted" style="margin-top:10px">Hierarquia: ninguém cria/edita usuário de cargo igual ou acima do seu — só o Renato (Super Admin) mexe em todos. Freelancer tem data de expiração e perde o acesso sozinho.</p>`;}
+function alternarPermissaoCargo(cargoId,perm,valor){
+  const cargo=cargoPorIdEm(DB.cargos,cargoId);if(!cargo)return;
+  if(ehSuperAdmin(cargo)){toast('O Super Admin tem todas as permissões, sem exceção');render();return;}
+  if(!pode('cargos.editar')||!podeGerenciarNivel(cargoAtual(),cargo.nivel)){
+    toast('Hierarquia: você não edita permissões de cargo igual ou acima do seu');render();return;}
+  cargo.perms[perm]=!!valor;salvar();
+  registrarAuditoria('Permissão alterada',cargo.nome+' · '+perm+' → '+(valor?'permitido':'negado'));
+  toast(cargo.nome+': permissão '+(valor?'liberada':'retirada'));render();}
+function editarCargoCampo(cargoId,campo,valor){
+  const cargo=cargoPorIdEm(DB.cargos,cargoId);if(!cargo||ehSuperAdmin(cargo))return;
+  if(!pode('cargos.editar')||!podeGerenciarNivel(cargoAtual(),cargo.nivel)){
+    toast('Hierarquia: você não edita cargo igual ou acima do seu');render();return;}
+  if(campo==='limiteDescontoPct')cargo.limiteDescontoPct=Math.max(0,Math.min(100,+valor||0));
+  if(campo==='nome'&&valor.trim())cargo.nome=valor.trim();
+  if(campo==='descricao')cargo.descricao=valor;
+  salvar();registrarAuditoria('Cargo editado',cargo.nome+' · '+campo);
+  toast('Cargo atualizado: '+cargo.nome);render();}
+function criarCargo(){
+  const nome=(novoCargoForm?.nome||'').trim();
+  const nivel=Math.max(1,Math.min(90,+novoCargoForm?.nivel||30));
+  if(!nome){toast('Informe o nome do cargo');return;}
+  if(!podeGerenciarNivel(cargoAtual(),nivel)){
+    toast('Hierarquia: o novo cargo precisa ficar abaixo do seu nível');return;}
+  const id='cargo-'+(++seq);
+  DB.cargos.push({id,nome,nivel,sistema:false,limiteDescontoPct:0,
+    descricao:(novoCargoForm.descricao||'').trim(),
+    perms:permsDe(['ver.dashboard','ver.pedidos','ver.receituario'])});
+  novoCargoForm=null;cargoSelPermissoes=id;salvar();
+  registrarAuditoria('Cargo criado',nome+' · nível '+nivel);
+  toast('Cargo criado: '+nome+' — ajuste as permissões na matriz','sucesso');render();}
+function excluirCargo(id){
+  const cargo=cargoPorIdEm(DB.cargos,id);if(!cargo)return;
+  if(cargo.sistema){toast('Cargo padrão do sistema não é excluído — edite as permissões dele');return;}
+  if(!podeGerenciarNivel(cargoAtual(),cargo.nivel)){
+    toast('Hierarquia: você não exclui cargo igual ou acima do seu');return;}
+  const usando=DB.usuarios.filter(u=>u.cargoId===id);
+  if(usando.length){toast('Há '+usando.length+' usuário(s) nesse cargo — mude o cargo deles antes');return;}
+  if(!confirm('Excluir o cargo '+cargo.nome+'?'))return;
+  DB.cargos=DB.cargos.filter(c=>c.id!==id);cargoSelPermissoes='gerente';salvar();
+  registrarAuditoria('Cargo excluído',cargo.nome);
+  toast('Cargo excluído: '+cargo.nome);render();}
+function abaCargosHTML(){
+  const ator=cargoAtual();
+  const cargo=cargoPorIdEm(DB.cargos,cargoSelPermissoes)||cargosOrdenados()[1];
+  const podeEditarCargo=pode('cargos.editar')&&!ehSuperAdmin(cargo)
+    &&podeGerenciarNivel(ator,cargo.nivel);
+  return `<div class="two-col">
+    <div class="card"><h3>Cargos (hierarquia)</h3>
+      ${cargosOrdenados().map(c=>`<div class="linha" style="cursor:pointer" onclick="cargoSelPermissoes='${c.id}';render()">
+        <span><strong>${esc(c.nome)}</strong>${ehSuperAdmin(c)?' 👑':''}
+        <span class="small muted">· nível ${c.nivel} · desconto até ${c.limiteDescontoPct}%</span>
+        <div class="small muted">${esc(c.descricao||'')}</div></span>
+        <span class="small">${DB.usuarios.filter(u=>u.cargoId===c.id&&u.ativo).length} usuário(s)</span>
+      </div>`).join('')}
+      ${pode('cargos.editar')?`<h3 style="margin-top:16px">Novo cargo</h3>
+      <div class="form-grid">
+        <label>Nome<input value="${esc(novoCargoForm?.nome||'')}" placeholder="ex.: Estoquista"
+          onchange="novoCargoForm={...(novoCargoForm||{}),nome:this.value}"></label>
+        <label>Nível (abaixo do seu: ${ator.nivel})<input type="number" min="1" max="90"
+          value="${novoCargoForm?.nivel||30}"
+          onchange="novoCargoForm={...(novoCargoForm||{}),nivel:this.value}"></label>
+        <label>Descrição<input value="${esc(novoCargoForm?.descricao||'')}"
+          onchange="novoCargoForm={...(novoCargoForm||{}),descricao:this.value}"></label>
+      </div>
+      <button class="btn btn-gold" style="margin-top:10px" onclick="criarCargo()">Criar cargo</button>`:''}
+    </div>
+    <div class="card"><h3>Matriz de permissões — ${esc(cargo.nome)}</h3>
+      ${ehSuperAdmin(cargo)?'<p class="small muted">👑 Super Admin (Renato) acessa tudo e não pode ser rebaixado, desativado ou excluído.</p>'
+        :podeEditarCargo?`<div class="form-grid">
+          <label>Nome do cargo<input value="${esc(cargo.nome)}" onchange="editarCargoCampo('${cargo.id}','nome',this.value)"></label>
+          <label>Limite de desconto sem aprovação (%)<input type="number" min="0" max="100" value="${cargo.limiteDescontoPct}"
+            onchange="editarCargoCampo('${cargo.id}','limiteDescontoPct',this.value)"></label>
+        </div>
+        ${cargo.sistema?'':'<button class="btn btn-sm" style="margin:8px 0" onclick="excluirCargo(\''+cargo.id+'\')">Excluir cargo</button>'}`
+        :'<p class="small muted">Somente leitura: seu cargo não edita permissões deste cargo (hierarquia).</p>'}
+      ${PERMISSOES.map(([grupo,itens])=>`<h4 style="margin:14px 0 6px">${grupo}</h4>`
+        +itens.map(([id,label])=>`<label class="linha" style="cursor:pointer">
+          <span>${label} <span class="small muted">${id}</span></span>
+          <input type="checkbox" style="width:auto" ${podeCom(cargo,id)?'checked':''}
+            ${podeEditarCargo?'':'disabled'}
+            onchange="alternarPermissaoCargo('${cargo.id}','${id}',this.checked)">
+        </label>`).join('')).join('')}
+    </div></div>`;}
+function exportarAuditoriaCSV(){
+  baixarCSV('auditoria-seu-burguer.csv',[['Data/hora','Usuário','Login','Cargo','Ação','Detalhe','Autorizado por'],
+    ...(DB.auditoria||[]).map(a=>[new Date(a.data).toLocaleString('pt-BR'),
+      a.usuario,a.login,a.cargo,a.acao,a.detalhe,a.autorizadoPor])]);}
+function abaAuditoriaHTML(){
+  if(!pode('auditoria.ver'))return '<div class="card empty">Seu cargo não vê a auditoria.</div>';
+  const q=filtroAuditoria.trim().toLowerCase();
+  const lista=(DB.auditoria||[]).filter(a=>!q
+    ||(a.usuario+' '+a.acao+' '+a.detalhe+' '+a.cargo).toLowerCase().includes(q));
+  return `<div class="toolbar">
+      <input placeholder="Buscar na auditoria (usuário, ação, detalhe)…" value="${esc(filtroAuditoria)}"
+        oninput="filtroAuditoria=this.value;render()" style="max-width:420px">
+      <button class="btn" onclick="exportarAuditoriaCSV()">Exportar CSV</button>
+    </div>
+    <div class="table-wrap"><table><thead><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Detalhe</th><th>Autorizado por</th></tr></thead><tbody>
+    ${lista.slice(0,200).map(a=>`<tr>
+      <td style="white-space:nowrap">${new Date(a.data).toLocaleString('pt-BR')}</td>
+      <td><strong>${esc(a.usuario)}</strong><div class="small muted">${esc(a.cargo)} · ${esc(a.login)}</div></td>
+      <td>${esc(a.acao)}</td><td>${esc(a.detalhe)}</td><td>${esc(a.autorizadoPor||'—')}</td></tr>`).join('')
+      ||'<tr><td colspan="5">Nenhum registro ainda.</td></tr>'}
+    </tbody></table></div>
+    <p class="small muted" style="margin-top:10px">Registra login (e login recusado), cancelamento, desconto, sangria/suprimento, ajuste de estoque/inventário, baixa/perda, alteração de preço/ficha/receituário, usuários, cargos, permissões e autorizações por PIN. Guardamos os últimos 500 registros nesta demonstração.</p>`;}
+function telaUsuarios(){
+  const u=usuarioAtual();
+  const abas=[['usuarios','Usuários'],['cargos','Cargos e permissões'],['auditoria','Auditoria']];
+  app().innerHTML=head('Usuários e acessos',
+    'Você é '+esc(u.nome)+' · '+esc(u.perfil)+' (nível '+(u.cargo?.nivel??'—')+') — cada funcionário entra com login e PIN e vê só o que o cargo permite',
+    pode('usuarios.editar')?'<button class="btn btn-gold" onclick="abrirFormUsuario()">+ Novo usuário</button>':'')
+  +`<div class="toolbar">${abas.map(([id,label])=>
+      `<button class="btn ${abaUsuarios===id?'btn-gold':''}" onclick="abaUsuarios='${id}';render()">${label}</button>`).join('')}</div>`
+  +(abaUsuarios==='cargos'?abaCargosHTML()
+    :abaUsuarios==='auditoria'?abaAuditoriaHTML():abaUsuariosHTML())
+  +`<div class="card" style="margin-top:16px"><h3>Como funciona</h3>
+    <p class="small muted">👑 <strong>Renato é o Super Admin</strong>: acessa tudo e não pode ser rebaixado, desativado ou excluído.
+    <strong>Gerente</strong> faz quase tudo e gerencia quem está abaixo dele. <strong>Caixa</strong> não vê DRE/financeiro completo.
+    <strong>Montador</strong> fica na cozinha (KDS/receituário/baixas), <strong>Garçom</strong> só nas mesas dele,
+    <strong>Entregador</strong> só nas rotas dele e <strong>Freelancer</strong> tem acesso limitado com data para expirar.
+    Desconto acima do limite do cargo, cancelamento, sangria e ajuste de inventário pedem <strong>PIN de gerente ou do Renato</strong> —
+    e tudo fica na <strong>auditoria</strong>. PIN é demonstração local; login real exige backend.</p></div>`;
+}
+
 // ---------- início ----------
 (function(){
   if(abrirMesaPorHash())return;
   try{const u=JSON.parse(sessionStorage.getItem('sb-user'));
-    if(u){entrar(u.nome,u.perfil);return;}}catch(e){}
+    if(u&&(u.id||u.perfil)){entrar();return;}}catch(e){}
   document.getElementById('login').hidden=false;
 })();

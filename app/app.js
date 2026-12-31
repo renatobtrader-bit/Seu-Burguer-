@@ -275,7 +275,9 @@ const PERMISSOES=[
    ['ver.pdv','Ver caixa / PDV'],['caixa.operar','Operar caixa (abrir/fechar/suprimento)'],
    ['caixa.sangria','Fazer sangria'],['ver.entregas','Ver entregas · motoboys'],
    ['ver.rotas','Ver rotas de entrega'],['rotas.editar','Montar/editar rotas'],
-   ['ver.monitor','Ver monitor TV']]],
+   ['ver.monitor','Ver monitor TV'],['ver.checklists','Ver checklists'],
+   ['checklists.executar','Executar checklists'],['checklists.modelos','Criar/editar modelos de checklist'],
+   ['checklists.relatorios','Ver relatório de conformidade dos checklists']]],
  ['Vendas',[['ver.cardapio','Ver cardápio digital'],['ver.clientes','Ver clientes'],
    ['clientes.editar','Editar clientes'],['ver.promocoes','Ver promoções e cupons'],
    ['promocoes.editar','Editar promoções/cupons'],['ver.fidelidade','Ver fidelidade'],
@@ -300,7 +302,7 @@ const PERMISSAO_TELA={dashboard:'ver.dashboard',pedidos:'ver.pedidos',kds:'ver.k
   fidelidade:'ver.fidelidade',bot:'ver.bot',estoque:'ver.estoque',insumos:'ver.insumos',
   inventario:'ver.inventario',baixas:'ver.baixas',dre:'ver.dre',importacao:'ver.importacao',
   precos:'ver.precos',custos:'ver.custos',contas:'ver.contas',financeiro:'ver.financeiro',
-  config:'ver.config',usuarios:'usuarios.ver'};
+  config:'ver.config',usuarios:'usuarios.ver',checklists:'ver.checklists'};
 const permsDe=lista=>Object.fromEntries(TODAS_PERMISSOES.map(id=>[id,lista.includes(id)]));
 function cargosPadrao(){return [
  {id:'super-admin',nome:'Super Admin',nivel:100,sistema:true,limiteDescontoPct:100,
@@ -315,25 +317,25 @@ function cargosPadrao(){return [
    'ver.pdv','caixa.operar','ver.entregas','ver.rotas','ver.monitor','ver.cardapio',
    'ver.clientes','clientes.editar','ver.promocoes','ver.fidelidade','ver.estoque',
    'estoque.ajustar','ver.insumos','ver.inventario','ver.baixas','baixas.lancar',
-   'ver.contas','ver.receituario'])},
+   'ver.contas','ver.receituario','ver.checklists','checklists.executar'])},
  {id:'atendimento',nome:'Atendimento',nivel:50,sistema:true,limiteDescontoPct:5,
   descricao:'Pedidos, cardápio digital, clientes, bot e salão.',
   perms:permsDe(['ver.dashboard','ver.pedidos','pedidos.criar','ver.salao','ver.garcom',
    'ver.monitor','ver.cardapio','ver.clientes','clientes.editar','ver.promocoes',
-   'ver.fidelidade','ver.bot','ver.receituario','ver.entregas','ver.rotas'])},
+   'ver.fidelidade','ver.bot','ver.receituario','ver.entregas','ver.rotas','ver.checklists','checklists.executar'])},
  {id:'montador',nome:'Cozinha / Montador',nivel:40,sistema:true,limiteDescontoPct:0,
   descricao:'KDS, receituário, estoque e baixas da cozinha.',
   perms:permsDe(['ver.kds','ver.receituario','ver.pedidos','ver.monitor','ver.estoque',
-   'ver.insumos','ver.baixas','baixas.lancar'])},
+   'ver.insumos','ver.baixas','baixas.lancar','ver.checklists','checklists.executar'])},
  {id:'garcom',nome:'Garçom',nivel:40,sistema:true,limiteDescontoPct:0,
   descricao:'Só as próprias mesas, mapa do salão, pedidos e receituário.',
-  perms:permsDe(['ver.garcom','ver.salao','ver.pedidos','ver.receituario'])},
+  perms:permsDe(['ver.garcom','ver.salao','ver.pedidos','ver.receituario','ver.checklists','checklists.executar'])},
  {id:'entregador',nome:'Entregador',nivel:40,sistema:true,limiteDescontoPct:0,
   descricao:'Só as próprias rotas, entregas e monitor TV.',
-  perms:permsDe(['ver.rotas','ver.entregas','ver.monitor','ver.pedidos'])},
+  perms:permsDe(['ver.rotas','ver.entregas','ver.monitor','ver.pedidos','ver.checklists','checklists.executar'])},
  {id:'freelancer',nome:'Freelancer',nivel:20,sistema:true,limiteDescontoPct:0,
   descricao:'Acesso limitado e temporário (com data de expiração no usuário).',
-  perms:permsDe(['ver.kds','ver.receituario','ver.salao','ver.garcom','ver.pedidos','ver.monitor'])}];}
+  perms:permsDe(['ver.kds','ver.receituario','ver.salao','ver.garcom','ver.pedidos','ver.monitor','ver.checklists','checklists.executar'])}];}
 function usuariosPadrao(hojeISO){
   const emDias=d=>new Date(new Date(hojeISO).getTime()+d*86400000).toISOString().slice(0,10);
   const base={ativo:true,telefone:'',admissao:emDias(-30),expiraEm:'',garcomId:null,motoboyId:null};
@@ -381,6 +383,101 @@ function autorizadorPorPinEm(usuarios,cargos,pin,perm,hojeISO){
     &&(()=>{const c=cargoPorIdEm(cargos,u.cargoId);
       return c&&c.nivel>=80&&podeCom(c,perm);})())||null;}
 // === fim lógica pura usuários/cargos ===
+
+// === lógica pura: checklists operacionais (testada em Node) ===
+const MOMENTOS_CHECKLIST=[['abertura','Abertura'],['fechamento','Fechamento'],
+  ['troca-turno','Troca de turno'],['limpeza','Limpeza'],['cozinha','Cozinha'],
+  ['salao','Salão'],['delivery','Delivery'],['personalizado','Personalizado']];
+const rotuloMomento=m=>(MOMENTOS_CHECKLIST.find(([id])=>id===m)||[])[1]||m;
+const TIPOS_RESPOSTA=[['ok','OK / Não OK'],['simnao','Sim / Não'],
+  ['numero','Número / quantidade'],['foto','Foto'],['obs','Observação']];
+const itemCheck=(id,texto,categoria,extra={})=>({id,texto,categoria,
+  obrigatorio:extra.obrigatorio!==false,tipo:extra.tipo||'ok',especial:extra.especial||''});
+function checklistModelosPadrao(){return [
+ {id:'chk-abertura',nome:'Abertura da loja',momento:'abertura',recorrencia:'diario',
+  diaSemana:1,horarioLimite:'10:45',cargoResponsavelId:'gerente',ativo:true,itens:[
+  itemCheck('ab-limpeza','Loja limpa: piso, balcão, mesas e fachada','Limpeza'),
+  itemCheck('ab-banheiros','Banheiros limpos e com papel/sabonete','Limpeza'),
+  itemCheck('ab-equip','Equipamentos ligados e funcionando (geladeiras, freezer)','Equipamentos'),
+  itemCheck('ab-chapa','Chapa e fritadeira ligadas e na temperatura','Cozinha'),
+  itemCheck('ab-insumos','Insumos conferidos — nada essencial faltando','Estoque',{especial:'insumos-minimo'}),
+  itemCheck('ab-praca','Praça de montagem completa: tudo no lugar (mise en place)','Cozinha'),
+  itemCheck('ab-caixa','Caixa aberto com fundo conferido','Caixa',{especial:'caixa'}),
+  itemCheck('ab-apps','Cardápio digital e apps (iFood/99Food/Keeta) abertos','Delivery'),
+  itemCheck('ab-mesas','Mesas arrumadas e QR Codes no lugar','Salão'),
+  itemCheck('ab-equipe','Equipe do turno presente e uniformizada','Equipe',{tipo:'simnao'}),
+  itemCheck('ab-foto','Foto da loja pronta para abrir (opcional)','Registro',{tipo:'foto',obrigatorio:false})]},
+ {id:'chk-fechamento',nome:'Fechamento da loja',momento:'fechamento',recorrencia:'diario',
+  diaSemana:1,horarioLimite:'23:30',cargoResponsavelId:'gerente',ativo:true,itens:[
+  itemCheck('fe-limpeza','Cozinha e salão limpos','Limpeza'),
+  itemCheck('fe-equip','Equipamentos desligados (chapa, fritadeira, forno)','Equipamentos'),
+  itemCheck('fe-estoque','Estoque guardado, etiquetado e datado','Estoque'),
+  itemCheck('fe-caixa','Caixa fechado e conferido','Caixa',{especial:'caixa-fechamento'}),
+  itemCheck('fe-apps','Apps e cardápio digital pausados/fechados','Delivery'),
+  itemCheck('fe-lixo','Lixo retirado e lixeiras com saco novo','Limpeza'),
+  itemCheck('fe-banheiros','Banheiros limpos','Limpeza'),
+  itemCheck('fe-portas','Portas, janelas e gás fechados','Segurança'),
+  itemCheck('fe-obs','Ocorrências do dia (opcional)','Registro',{tipo:'obs',obrigatorio:false})]},
+ {id:'chk-cozinha',nome:'Cozinha / Montagem',momento:'cozinha',recorrencia:'diario',
+  diaSemana:1,horarioLimite:'11:00',cargoResponsavelId:'montador',ativo:true,itens:[
+  itemCheck('cz-maos','Equipe de luvas/touca e mãos higienizadas','Higiene'),
+  itemCheck('cz-praca','Praça completa conforme receituário','Montagem'),
+  itemCheck('cz-blends','Blends porcionados e dentro da validade','Estoque',{tipo:'numero'}),
+  itemCheck('cz-validade','Validades conferidas — nada vencido na praça','Estoque'),
+  itemCheck('cz-embalagem','Embalagens e comandas abastecidas','Montagem')]},
+ {id:'chk-salao',nome:'Salão',momento:'salao',recorrencia:'diario',
+  diaSemana:1,horarioLimite:'11:00',cargoResponsavelId:'garcom',ativo:true,itens:[
+  itemCheck('sa-mesas','Mesas e cadeiras limpas e alinhadas','Salão'),
+  itemCheck('sa-qr','QR Codes das mesas funcionando','Salão'),
+  itemCheck('sa-bebidas','Geladeira de bebidas abastecida','Estoque',{tipo:'numero'}),
+  itemCheck('sa-banheiros','Banheiros conferidos','Limpeza'),
+  itemCheck('sa-musica','Ambiente pronto: luz, som e ar','Salão')]}];}
+// devido na data? diário sempre; semanal no dia da semana; manual só quando chamado
+function checklistDevidoEm(modelo,dataISO){
+  if(!modelo||modelo.ativo===false)return false;
+  if(modelo.recorrencia==='diario')return true;
+  if(modelo.recorrencia==='semanal')
+    return new Date(dataISO+'T12:00:00').getDay()===Number(modelo.diaSemana);
+  return false;}
+const respostaRespondida=r=>!!r&&r.valor!==undefined&&r.valor!==null&&String(r.valor).trim()!=='';
+function respostaConforme(item,r){
+  if(!respostaRespondida(r))return null;
+  if(item.tipo==='ok')return r.valor==='ok';
+  if(item.tipo==='simnao')return r.valor==='sim';
+  return true;} // número, foto e observação: respondeu = conforme
+function progressoChecklist(modelo,respostas){
+  const itens=modelo.itens||[];respostas=respostas||{};
+  const respondidos=itens.filter(i=>respostaRespondida(respostas[i.id])).length;
+  const obrigatorios=itens.filter(i=>i.obrigatorio);
+  const obrigRespondidos=obrigatorios.filter(i=>respostaRespondida(respostas[i.id])).length;
+  const naoConformes=itens.filter(i=>respostaConforme(i,respostas[i.id])===false);
+  const conformes=itens.filter(i=>respostaConforme(i,respostas[i.id])===true).length;
+  return {total:itens.length,respondidos,obrigatorios:obrigatorios.length,obrigRespondidos,
+    conformes,naoConformes,pct:itens.length?Math.round(respondidos/itens.length*100):100,
+    podeConcluir:obrigRespondidos===obrigatorios.length};}
+function statusChecklistDia(modelo,execucao,agoraDate){
+  if(execucao&&execucao.status==='concluido')return 'concluido';
+  const limite=modelo.horarioLimite||'';
+  const hhmm=String(agoraDate.getHours()).padStart(2,'0')+':'
+    +String(agoraDate.getMinutes()).padStart(2,'0');
+  const atrasado=limite&&hhmm>limite;
+  if(execucao)return atrasado?'em-andamento-atrasado':'em-andamento';
+  return atrasado?'atrasado':'pendente';}
+function conformidadeExecucoes(execucoes){
+  const concluidas=(execucoes||[]).filter(e=>e.status==='concluido');
+  const porChave=chave=>{const mapa={};
+    concluidas.forEach(e=>{const k=chave(e);mapa[k]=mapa[k]||{nome:k,execucoes:0,conformes:0,respondidos:0,naoConformes:0};
+      mapa[k].execucoes++;mapa[k].conformes+=e.conformes||0;
+      mapa[k].respondidos+=e.respondidos||0;mapa[k].naoConformes+=(e.naoConformes||[]).length;});
+    return Object.values(mapa).map(x=>({...x,
+      pct:x.respondidos?Math.round(x.conformes/x.respondidos*100):100}))
+      .sort((a,b)=>a.pct-b.pct);};
+  const totResp=concluidas.reduce((s,e)=>s+(e.respondidos||0),0);
+  const totConf=concluidas.reduce((s,e)=>s+(e.conformes||0),0);
+  return {execucoes:concluidas.length,respondidos:totResp,conformes:totConf,
+    pct:totResp?Math.round(totConf/totResp*100):100,
+    porChecklist:porChave(e=>e.nome),porEquipe:porChave(e=>e.executor||'—')};}
+// === fim lógica pura checklists ===
 
 let seq = 1000;
 
@@ -481,7 +578,7 @@ function seed(){
     {id:'gar-3',nome:'Diego (demo)',codigo:'G3',pin:'3333',ativo:false,comissaoPct:8}];
   const caixas=[novoCaixaObj({id:'caixa-'+(++seq),nome:'CAIXA 01',responsavel:'Renato (demo)',
     fundo:100,formaFundo:'Dinheiro',data:new Date(Date.now()-5*3600000).toISOString()})];
-  return {insumos,produtosEstoque:{},importacoes:[],pedidos,seq,config,mesas:{total:12},garcons,comandas:[],mesasReservas:{},caixas,rotas:[],cargos:cargosPadrao(),usuarios:usuariosPadrao(new Date().toISOString().slice(0,10)),auditoria:[],monitorTV:monitorTVPadrao(),atrasosCfg:atrasosCfgPadrao(),receituario:{},produtosNovos:[],inventarios:[],baixas:[],totem:{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'},mesaQR:{ativo:true,desativadas:{},codigos:{}},
+  return {insumos,produtosEstoque:{},importacoes:[],pedidos,seq,config,mesas:{total:12},garcons,comandas:[],mesasReservas:{},caixas,rotas:[],cargos:cargosPadrao(),usuarios:usuariosPadrao(new Date().toISOString().slice(0,10)),auditoria:[],monitorTV:monitorTVPadrao(),atrasosCfg:atrasosCfgPadrao(),receituario:{},produtosNovos:[],inventarios:[],baixas:[],checklistModelos:checklistModelosPadrao(),checklistExecucoes:[],checklistPendencias:[],totem:{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'},mesaQR:{ativo:true,desativadas:{},codigos:{}},
     automacao:{aceitarAutomatico:false,imprimirAoAceitar:true,avisarAtraso:true},
     notasLote:{emitirAoEntregar:false,serie:'1'},movimentacoes,precos:{},fichas:{},origens:{},canaisCfg,precosCanal,motoboys,contas,cupons,clientes,fidelidade,ifood:{aplicado:true,data:IFOOD_IMPORT.data,pedidoMinimo:IFOOD_IMPORT.pedidoMinimo}};
 }
@@ -500,6 +597,8 @@ if(!DB||!DB.config){DB=seed();aplicarItensIfood();salvar();}else{seq=DB.seq||100
   DB.totem=DB.totem||{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'};
   DB.mesaQR=DB.mesaQR||{ativo:true,desativadas:{},codigos:{}};
   DB.cargos=DB.cargos||cargosPadrao();DB.usuarios=DB.usuarios||usuariosPadrao(new Date().toISOString().slice(0,10));DB.auditoria=DB.auditoria||[];
+  DB.checklistModelos=DB.checklistModelos||checklistModelosPadrao();DB.checklistExecucoes=DB.checklistExecucoes||[];DB.checklistPendencias=DB.checklistPendencias||[];
+  DB.cargos.forEach(c=>{c.perms=c.perms||{};const padrao=cargosPadrao().find(x=>x.id===c.id);TODAS_PERMISSOES.forEach(id=>{if(c.perms[id]===undefined)c.perms[id]=padrao?!!padrao.perms[id]:false;});});
   DB.rotas=DB.rotas||[];DB.monitorTV=DB.monitorTV||monitorTVPadrao();DB.receituario=DB.receituario||{};DB.produtosNovos=DB.produtosNovos||[];DB.inventarios=DB.inventarios||[];DB.baixas=DB.baixas||[];
   DB.atrasosCfg={...atrasosCfgPadrao(),...(DB.atrasosCfg||{})};
   DB.monitorTV.canais=DB.monitorTV.canais||monitorTVPadrao().canais;
@@ -767,12 +866,13 @@ const ICONS={
   fidelidade:'<path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6C19 16.4 12 21 12 21Z"/>',
   clientes:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 15.2c2.6.2 4.7 1.7 5.5 4.8"/>',
   contas:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 14h4M7 17h7"/>',
+  checklists:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="m9 12 2 2 4-4M9 7h6"/>',
   usuarios:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M16 11l2 2 4-4"/>',
   config:'<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/>',
 };
 const ico=(n,s=18)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||''}</svg>`;
 const NAV=[
-  ['Operação',[['dashboard','Dashboard'],['pedidos','Pedidos'],['kds','Cozinha · KDS'],['receituario','Receituário'],['salao','Salão · Mesas'],['garcom','Garçom'],['garcons','Garçons'],['pdv','Caixa / PDV'],['entregas','Entregas · Motoboys'],['rotas','Rotas de entrega'],['monitor','Monitor TV']]],
+  ['Operação',[['dashboard','Dashboard'],['pedidos','Pedidos'],['kds','Cozinha · KDS'],['receituario','Receituário'],['salao','Salão · Mesas'],['garcom','Garçom'],['garcons','Garçons'],['pdv','Caixa / PDV'],['entregas','Entregas · Motoboys'],['rotas','Rotas de entrega'],['monitor','Monitor TV'],['checklists','Checklists']]],
   ['Vendas',[['cardapio','Cardápio Digital'],['clientes','Clientes'],['promocoes','Promoções e cupons'],['fidelidade','Fidelidade'],['bot','Bot WhatsApp']]],
   ['Gestão',[['estoque','Estoque'],['insumos','Insumos'],['inventario','Inventário'],['baixas','Baixas e perdas'],['dre','DRE — resultado'],['importacao','Importação em massa'],['precos','Preços por canal'],['custos','Custos & CMV'],['contas','Contas a pagar/receber'],['financeiro','Financeiro'],['usuarios','Usuários e acessos'],['config','Configurações']]],
 ];
@@ -889,7 +989,7 @@ function render(){
   if(!podeVerTela(tela))tela=primeiraTelaPermitida();
   ({dashboard:telaDashboard,pedidos:telaPedidos,kds:telaKDS,pdv:telaPDV,entregas:telaEntregas,rotas:telaRotas,monitor:telaMonitor,cardapio:telaCardapio,
     receituario:telaReceituario,salao:telaSalao,garcom:telaGarcom,garcons:telaGarcons,clientes:telaClientes,promocoes:telaPromocoes,fidelidade:telaFidelidade,estoque:telaEstoque,insumos:telaInsumos,inventario:telaInventario,baixas:telaBaixas,dre:telaDRE,importacao:telaImportacao,precos:telaPrecos,
-    custos:telaCustos,contas:telaContas,financeiro:telaFinanceiro,bot:telaBot,config:telaConfig,usuarios:telaUsuarios}[tela])();
+    custos:telaCustos,contas:telaContas,financeiro:telaFinanceiro,bot:telaBot,config:telaConfig,usuarios:telaUsuarios,checklists:telaChecklists}[tela])();
   // transição só ao trocar de tela (re-render na mesma tela não pisca)
   if(tela!==telaAnterior){telaAnterior=tela;const el=app();
     el.classList.remove('tela-entrando');void el.offsetWidth;el.classList.add('tela-entrando');
@@ -909,6 +1009,7 @@ function telaDashboard(){
   const abertos=DB.pedidos.filter(p=>['novo','preparando'].includes(p.status)).length;
   app().innerHTML=head('Dashboard','Visão do dia em todos os canais · dados de demonstração',
     `<button class="btn" onclick="simularPedido()">Simular pedido chegando</button><button class="btn btn-gold" onclick="ir('pedidos')">Ver pedidos</button>`)
+  +avisoChecklistsDashboard()
   +`<div class="grid">
     ${kpiCard(fmt(fat),'Faturamento de hoje')}
     ${kpiCard(hj.length,'Pedidos hoje')}
@@ -6132,6 +6233,321 @@ function telaUsuarios(){
     Desconto acima do limite do cargo, cancelamento, sangria e ajuste de inventário pedem <strong>PIN de gerente ou do Renato</strong> —
     e tudo fica na <strong>auditoria</strong>. PIN é demonstração local; login real exige backend.</p></div>`;
 }
+
+// ---------- checklists operacionais ----------
+let abaChecklists='hoje',execucaoAbertaId=null,modeloEditando=null;
+let filtroHistCheck={data:'',responsavel:'',status:''},periodoRelCheck='30';
+const hojeISOCheck=()=>new Date().toISOString().slice(0,10);
+const nomeCargo=id=>(DB.cargos.find(c=>c.id===id)||{}).nome||id||'—';
+const execucaoDoDia=(modeloId,data)=>DB.checklistExecucoes.find(e=>e.modeloId===modeloId&&e.data===data);
+function avisoChecklistsDashboard(){
+  if(!podeVerTela('checklists'))return '';
+  const abertura=DB.checklistModelos.filter(m=>m.momento==='abertura'&&checklistDevidoEm(m,hojeISOCheck()))
+    .filter(m=>{const e=execucaoDoDia(m.id,hojeISOCheck());return !e||e.status!=='concluido';});
+  const pend=DB.checklistPendencias.filter(x=>x.status==='aberta').length;
+  if(!abertura.length&&!pend)return '';
+  return `<div class="card" style="border-color:#ead9a0;background:var(--gold-soft);margin-bottom:14px">
+    <strong>📋 Checklists:</strong> ${abertura.length?`abertura de hoje ainda não concluída (${abertura.map(m=>esc(m.nome)).join(', ')})`:''}
+    ${abertura.length&&pend?' · ':''}${pend?`${pend} pendência(s) de checklist aguardando o gerente`:''}
+    <button class="btn btn-sm" style="margin-left:10px" onclick="ir('checklists')">Abrir checklists</button></div>`;}
+function iniciarChecklist(modeloId){
+  if(!pode('checklists.executar')){toast('Seu cargo não executa checklists');return;}
+  const m=DB.checklistModelos.find(x=>x.id===modeloId);if(!m)return;
+  let e=execucaoDoDia(modeloId,hojeISOCheck());
+  if(e&&e.status==='concluido'){execucaoAbertaId=e.id;render();return;}
+  if(!e){const u=usuarioAtual();
+    e={id:'chkex-'+(++seq),modeloId,nome:m.nome,momento:m.momento,data:hojeISOCheck(),
+      status:'em-andamento',iniciadoEm:agora(),concluidoEm:null,
+      executor:u.nome,executorLogin:u.login,cargo:u.perfil,assinadoPor:'',
+      respostas:{},naoConformes:[],conformes:0,respondidos:0};
+    DB.checklistExecucoes.unshift(e);
+    registrarAuditoria('Checklist iniciado',m.nome+' · '+e.data);}
+  execucaoAbertaId=e.id;salvar();render();}
+function responderChecklist(execId,itemId,valor){
+  const e=DB.checklistExecucoes.find(x=>x.id===execId);
+  if(!e||e.status==='concluido')return;
+  e.respostas[itemId]={...(e.respostas[itemId]||{}),valor,respondidoEm:agora()};
+  salvar();render();}
+function obsChecklist(execId,itemId,obs){
+  const e=DB.checklistExecucoes.find(x=>x.id===execId);
+  if(!e||e.status==='concluido')return;
+  e.respostas[itemId]={...(e.respostas[itemId]||{}),obs};salvar();}
+function fotoChecklist(execId,itemId,input){
+  const nome=input.files&&input.files[0]?input.files[0].name:'';
+  if(nome)responderChecklist(execId,itemId,'📷 '+nome);}
+function concluirChecklist(execId){
+  const e=DB.checklistExecucoes.find(x=>x.id===execId);if(!e)return;
+  const m=DB.checklistModelos.find(x=>x.id===e.modeloId);if(!m)return;
+  const prog=progressoChecklist(m,e.respostas);
+  if(!prog.podeConcluir){toast('Faltam itens obrigatórios: '
+    +(prog.obrigatorios-prog.obrigRespondidos)+' sem resposta');return;}
+  const pin=prompt('Assinatura do responsável\nDigite seu PIN para concluir "'+m.nome+'":');
+  if(pin===null)return;
+  const u=usuarioAtual();
+  const meu=(DB.usuarios||[]).find(x=>x.login===u.login);
+  const autorizador=(meu&&String(meu.pin)===String(pin))?u
+    :autorizadorPorPinEm(DB.usuarios,DB.cargos,pin,'checklists.executar',hojeISOCheck());
+  if(!autorizador){toast('PIN não confere — checklist não concluído');return;}
+  e.status='concluido';e.concluidoEm=agora();e.assinadoPor=autorizador.nome||u.nome;
+  e.conformes=prog.conformes;e.respondidos=prog.respondidos;
+  e.naoConformes=prog.naoConformes.map(i=>({itemId:i.id,texto:i.texto,
+    obs:(e.respostas[i.id]||{}).obs||''}));
+  e.naoConformes.forEach(nc=>DB.checklistPendencias.unshift({
+    id:'chkpend-'+(++seq),execucaoId:e.id,checklist:m.nome,item:nc.texto,
+    descricao:nc.obs||'Item não conforme no checklist',status:'aberta',
+    criadoEm:agora(),resolvidoEm:null,resolvidoPor:''}));
+  registrarAuditoria('Checklist concluído',m.nome+' · '+prog.conformes+'/'+prog.respondidos
+    +' conformes'+(e.naoConformes.length?' · '+e.naoConformes.length+' não conforme(s) → pendência p/ gerente':''));
+  salvar();toast('Checklist "'+m.nome+'" concluído e assinado','sucesso');render();}
+function resolverPendenciaCheck(id){
+  const x=DB.checklistPendencias.find(p=>p.id===id);if(!x)return;
+  x.status='resolvida';x.resolvidoEm=agora();x.resolvidoPor=usuarioAtual().nome;
+  registrarAuditoria('Pendência de checklist resolvida',x.checklist+' · '+x.item);
+  salvar();toast('Pendência resolvida','sucesso');render();}
+function especialChecklistHTML(item){
+  if(item.especial==='insumos-minimo'){
+    const abaixo=Object.values(DB.insumos).filter(i=>i.qtd<i.min);
+    return abaixo.length?`<div class="small" style="color:var(--danger);margin-top:6px">⚠️ Abaixo do mínimo agora: ${abaixo.map(i=>esc(i.nome)+' ('+i.qtd+' '+esc(i.un)+' · mín. '+i.min+')').join(' · ')}</div>`
+      :'<div class="small muted" style="margin-top:6px">✓ Nenhum insumo abaixo do mínimo agora.</div>';}
+  if(item.especial==='caixa')return `<div class="small" style="margin-top:6px">${caixaAberto()
+    ?'✓ Caixa aberto: '+esc(caixaAberto().nome)+' · fundo '+fmt(caixaAberto().fundo||0)
+    :'<span style="color:var(--danger)">⚠️ Nenhum caixa aberto — abra no Caixa/PDV.</span>'}</div>`;
+  if(item.especial==='caixa-fechamento')return `<div class="small" style="margin-top:6px">${caixaAberto()
+    ?'<span style="color:var(--danger)">⚠️ Ainda há caixa aberto ('+esc(caixaAberto().nome)+') — feche e confira antes de concluir.</span>'
+    :'✓ Nenhum caixa aberto.'}</div>`;
+  return '';}
+function controleItemChecklist(e,item){
+  const r=e.respostas[item.id]||{};const travado=e.status==='concluido';
+  const conf=respostaConforme(item,r);
+  let controle='';
+  if(item.tipo==='ok'||item.tipo==='simnao'){
+    const opcoes=item.tipo==='ok'?[['ok','✓ OK'],['nao-ok','✗ Não OK']]:[['sim','Sim'],['nao','Não']];
+    controle=`<div class="chips">${opcoes.map(([v,label])=>
+      `<button class="chip ${r.valor===v?'ativo':''}" ${travado?'disabled':''}
+        onclick="responderChecklist('${e.id}','${item.id}','${v}')">${label}</button>`).join('')}</div>`;}
+  else if(item.tipo==='numero')
+    controle=`<input type="number" step="any" class="input-mini" style="width:130px" placeholder="Quantidade"
+      value="${esc(r.valor??'')}" ${travado?'disabled':''}
+      onchange="responderChecklist('${e.id}','${item.id}',this.value)">`;
+  else if(item.tipo==='foto')
+    controle=`<label class="btn btn-sm" style="display:inline-block;margin:0">📷 ${r.valor?esc(r.valor):'Anexar foto'}
+      <input type="file" accept="image/*" style="display:none" ${travado?'disabled':''}
+        onchange="fotoChecklist('${e.id}','${item.id}',this)"></label>
+      <span class="small muted">na demo guardamos só o nome do arquivo</span>`;
+  else controle=`<input placeholder="Escreva a observação" value="${esc(r.valor??'')}" ${travado?'disabled':''}
+      onchange="responderChecklist('${e.id}','${item.id}',this.value)">`;
+  return `<div class="linha" style="align-items:flex-start;gap:12px;padding:12px 0">
+    <div style="flex:1;min-width:220px">
+      <div>${conf===true?'✅':conf===false?'❌':'⬜'} <strong>${esc(item.texto)}</strong>
+        ${item.obrigatorio?'':'<span class="small muted">(opcional)</span>'}</div>
+      ${especialChecklistHTML(item)}
+      ${conf===false&&!travado?`<input placeholder="O que aconteceu? (vira pendência p/ o gerente)"
+        value="${esc(r.obs||'')}" style="margin-top:8px"
+        onchange="obsChecklist('${e.id}','${item.id}',this.value)">`:''}
+      ${r.obs&&travado?`<div class="small muted">Obs.: ${esc(r.obs)}</div>`:''}
+    </div><div>${controle}</div></div>`;}
+function execucaoChecklistHTML(e){
+  const m=DB.checklistModelos.find(x=>x.id===e.modeloId);
+  if(!m)return '<div class="card empty">Modelo removido.</div>';
+  const prog=progressoChecklist(m,e.respostas);
+  const categorias=[...new Set(m.itens.map(i=>i.categoria||'Geral'))];
+  return `<div class="card" style="margin-top:16px">
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <h3 style="margin:0">${esc(m.nome)} · ${e.data.split('-').reverse().join('/')}</h3>
+      <button class="btn btn-sm" onclick="execucaoAbertaId=null;render()">Fechar</button></div>
+    <p class="small muted">Responsável: ${esc(nomeCargo(m.cargoResponsavelId))} · executando: ${esc(e.executor)}
+      (${esc(e.cargo)}) · início ${hora(e.iniciadoEm)}${e.concluidoEm?' · fim '+hora(e.concluidoEm)
+      +' · assinado por '+esc(e.assinadoPor):''}</p>
+    <div class="progress"><div style="width:${prog.pct}%" class="${prog.pct<100?'low':''}"></div></div>
+    <p class="small">${prog.respondidos}/${prog.total} itens respondidos (${prog.pct}%)
+      ${prog.naoConformes.length?'· <span style="color:var(--danger)">'+prog.naoConformes.length+' não conforme(s)</span>':''}</p>
+    ${categorias.map(cat=>`<h4 style="margin:16px 0 4px">${esc(cat)}</h4>`
+      +m.itens.filter(i=>(i.categoria||'Geral')===cat)
+        .map(i=>controleItemChecklist(e,i)).join('')).join('')}
+    ${e.status!=='concluido'?`<p style="margin-top:16px">
+      <button class="btn btn-gold" onclick="concluirChecklist('${e.id}')">
+      Concluir e assinar com PIN${prog.podeConcluir?'':' (faltam obrigatórios)'}</button></p>`
+      :'<p style="margin-top:16px">✅ Concluído e assinado.</p>'}
+  </div>`;}
+const ROTULO_STATUS_CHECK={'pendente':'⏳ Pendente','atrasado':'🔴 Atrasado',
+  'em-andamento':'🟡 Em andamento','em-andamento-atrasado':'🔴 Em andamento · atrasado',
+  'concluido':'✅ Concluído'};
+function abaChecklistsHojeHTML(){
+  const devidos=DB.checklistModelos.filter(m=>checklistDevidoEm(m,hojeISOCheck()));
+  const manuais=DB.checklistModelos.filter(m=>m.ativo!==false&&m.recorrencia==='manual');
+  const card=m=>{const e=execucaoDoDia(m.id,hojeISOCheck());
+    const st=statusChecklistDia(m,e,new Date());
+    const prog=e?progressoChecklist(m,e.respostas):null;
+    return `<div class="card">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <strong>${esc(m.nome)}</strong><span class="badge">${ROTULO_STATUS_CHECK[st]}</span></div>
+      <p class="small muted">${rotuloMomento(m.momento)} · responsável: ${esc(nomeCargo(m.cargoResponsavelId))}
+        ${m.horarioLimite?'· até '+esc(m.horarioLimite):''} · ${m.itens.length} itens
+        ${e?'<br>Por '+esc(e.executor)+' · início '+hora(e.iniciadoEm)
+          +(e.concluidoEm?' · fim '+hora(e.concluidoEm):''):''}</p>
+      ${prog?`<div class="progress"><div style="width:${prog.pct}%"></div></div>
+        <p class="small">${prog.pct}% respondido</p>`:''}
+      <button class="btn ${st==='concluido'?'':'btn-gold'} btn-sm"
+        onclick="iniciarChecklist('${m.id}')">${st==='concluido'?'Ver':e?'Continuar':'Iniciar'}</button>
+    </div>`;};
+  const aberta=DB.checklistExecucoes.find(e=>e.id===execucaoAbertaId);
+  return `<h2>Checklists de hoje</h2>
+    ${devidos.length?`<div class="grid">${devidos.map(card).join('')}</div>`
+      :'<div class="card empty">Nenhum checklist programado para hoje.</div>'}
+    ${manuais.length?`<h2>Quando precisar</h2><div class="grid">${manuais.map(card).join('')}</div>`:''}
+    ${aberta?execucaoChecklistHTML(aberta):''}`;}
+function novoModeloChecklist(){
+  modeloEditando={id:'',nome:'',momento:'personalizado',recorrencia:'diario',diaSemana:1,
+    horarioLimite:'',cargoResponsavelId:'gerente',ativo:true,
+    itens:[{id:'item-1',texto:'',categoria:'Geral',obrigatorio:true,tipo:'ok',especial:''}]};
+  render();}
+function editarModeloChecklist(id){
+  const m=DB.checklistModelos.find(x=>x.id===id);if(!m)return;
+  modeloEditando=JSON.parse(JSON.stringify(m));render();}
+function salvarModeloChecklist(){
+  const f=modeloEditando;if(!f)return;
+  f.nome=document.getElementById('chk-nome').value.trim();
+  f.momento=document.getElementById('chk-momento').value;
+  f.recorrencia=document.getElementById('chk-recorrencia').value;
+  f.diaSemana=Number(document.getElementById('chk-dia').value);
+  f.horarioLimite=document.getElementById('chk-horario').value;
+  f.cargoResponsavelId=document.getElementById('chk-cargo').value;
+  f.ativo=document.getElementById('chk-ativo').checked;
+  f.itens=f.itens.map((i,idx)=>({id:i.id||('item-'+(++seq)),
+    texto:document.getElementById('chk-item-'+idx).value.trim(),
+    categoria:document.getElementById('chk-cat-'+idx).value.trim()||'Geral',
+    obrigatorio:document.getElementById('chk-obr-'+idx).checked,
+    tipo:document.getElementById('chk-tipo-'+idx).value,especial:i.especial||''}))
+    .filter(i=>i.texto);
+  if(!f.nome){toast('Dê um nome ao checklist');return;}
+  if(!f.itens.length){toast('Adicione pelo menos um item');return;}
+  if(f.id){const i=DB.checklistModelos.findIndex(x=>x.id===f.id);
+    DB.checklistModelos[i]=f;registrarAuditoria('Modelo de checklist editado',f.nome);}
+  else{f.id='chk-'+(++seq);DB.checklistModelos.push(f);
+    registrarAuditoria('Modelo de checklist criado',f.nome);}
+  modeloEditando=null;salvar();toast('Modelo salvo','sucesso');render();}
+function excluirModeloChecklist(id){
+  const m=DB.checklistModelos.find(x=>x.id===id);if(!m)return;
+  if(!confirm('Excluir o modelo "'+m.nome+'"? O histórico já executado fica guardado.'))return;
+  DB.checklistModelos=DB.checklistModelos.filter(x=>x.id!==id);
+  registrarAuditoria('Modelo de checklist excluído',m.nome);
+  salvar();render();}
+function abaModelosChecklistHTML(){
+  const podeEditar=pode('checklists.modelos');
+  const form=modeloEditando?`<div class="card" style="margin-bottom:16px">
+    <h3>${modeloEditando.id?'Editar modelo':'Novo modelo de checklist'}</h3>
+    <div class="form-grid">
+      <div><label>Nome</label><input id="chk-nome" value="${esc(modeloEditando.nome)}" placeholder="Ex.: Abertura da loja"></div>
+      <div><label>Momento</label><select id="chk-momento">${MOMENTOS_CHECKLIST.map(([id,l])=>
+        `<option value="${id}" ${modeloEditando.momento===id?'selected':''}>${l}</option>`).join('')}</select></div>
+      <div><label>Recorrência</label><select id="chk-recorrencia">
+        ${[['diario','Diário'],['semanal','Semanal'],['manual','Manual (quando precisar)']].map(([id,l])=>
+        `<option value="${id}" ${modeloEditando.recorrencia===id?'selected':''}>${l}</option>`).join('')}</select></div>
+      <div><label>Dia da semana (se semanal)</label><select id="chk-dia">
+        ${['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'].map((l,i)=>
+        `<option value="${i}" ${Number(modeloEditando.diaSemana)===i?'selected':''}>${l}</option>`).join('')}</select></div>
+      <div><label>Horário limite</label><input id="chk-horario" type="time" value="${esc(modeloEditando.horarioLimite||'')}"></div>
+      <div><label>Cargo responsável</label><select id="chk-cargo">${DB.cargos.map(c=>
+        `<option value="${c.id}" ${modeloEditando.cargoResponsavelId===c.id?'selected':''}>${esc(c.nome)}</option>`).join('')}</select></div>
+      <div><label class="check-inline"><input type="checkbox" id="chk-ativo" ${modeloEditando.ativo!==false?'checked':''}> Modelo ativo</label></div>
+    </div>
+    <h4 style="margin:16px 0 6px">Itens</h4>
+    ${modeloEditando.itens.map((i,idx)=>`<div style="display:grid;grid-template-columns:2fr 1fr 1fr auto auto;gap:8px;margin-bottom:8px;align-items:end">
+      <input id="chk-item-${idx}" value="${esc(i.texto)}" placeholder="Item (ex.: Tudo limpo?)">
+      <input id="chk-cat-${idx}" value="${esc(i.categoria||'Geral')}" placeholder="Categoria">
+      <select id="chk-tipo-${idx}">${TIPOS_RESPOSTA.map(([id,l])=>
+        `<option value="${id}" ${i.tipo===id?'selected':''}>${l}</option>`).join('')}</select>
+      <label class="check-inline" style="margin:0"><input type="checkbox" id="chk-obr-${idx}" ${i.obrigatorio?'checked':''}> Obrigatório</label>
+      <button class="btn btn-sm" onclick="modeloEditando.itens.splice(${idx},1);render()">×</button></div>`).join('')}
+    <p><button class="btn btn-sm" onclick="modeloEditando.itens.push({id:'item-'+Date.now(),texto:'',categoria:'Geral',obrigatorio:true,tipo:'ok',especial:''});render()">+ Item</button>
+    <button class="btn btn-gold" onclick="salvarModeloChecklist()">Salvar modelo</button>
+    <button class="btn" onclick="modeloEditando=null;render()">Cancelar</button></p></div>`:'';
+  return form+`<div class="grid">${DB.checklistModelos.map(m=>`<div class="card">
+    <strong>${esc(m.nome)}</strong> ${m.ativo===false?'<span class="badge">inativo</span>':''}
+    <p class="small muted">${rotuloMomento(m.momento)} · ${m.recorrencia==='diario'?'diário'
+      :m.recorrencia==='semanal'?'semanal':'manual'}${m.horarioLimite?' · até '+esc(m.horarioLimite):''}
+      <br>Responsável: ${esc(nomeCargo(m.cargoResponsavelId))} · ${m.itens.length} itens</p>
+    ${podeEditar?`<button class="btn btn-sm" onclick="editarModeloChecklist('${m.id}')">Editar</button>
+      <button class="btn btn-sm" onclick="excluirModeloChecklist('${m.id}')">Excluir</button>`:''}
+  </div>`).join('')}</div>
+  ${podeEditar?'':'<p class="small muted">Criar/editar modelos é do gerente ou do Renato (permissão na matriz de cargos).</p>'}`;}
+function abaHistoricoChecklistHTML(){
+  const f=filtroHistCheck;
+  const lista=DB.checklistExecucoes.filter(e=>
+    (!f.data||e.data===f.data)&&(!f.status||e.status===f.status)
+    &&(!f.responsavel||(e.executor||'').toLowerCase().includes(f.responsavel.toLowerCase())));
+  return `<div class="toolbar">
+      <input type="date" value="${esc(f.data)}" onchange="filtroHistCheck.data=this.value;render()">
+      <input placeholder="Responsável" value="${esc(f.responsavel)}"
+        oninput="filtroHistCheck.responsavel=this.value;render()">
+      <select onchange="filtroHistCheck.status=this.value;render()">
+        <option value="">Todos os status</option>
+        <option value="concluido" ${f.status==='concluido'?'selected':''}>Concluídos</option>
+        <option value="em-andamento" ${f.status==='em-andamento'?'selected':''}>Em andamento</option></select>
+      <button class="btn" onclick="exportarHistoricoChecklistCSV()">Exportar CSV</button></div>
+    <div class="table-wrap"><table><thead><tr><th>Data</th><th>Checklist</th><th>Quem executou</th>
+      <th>Início → fim</th><th>Progresso</th><th>Não conformes</th><th>Status</th></tr></thead><tbody>
+    ${lista.map(e=>{const m=DB.checklistModelos.find(x=>x.id===e.modeloId);
+      const prog=m?progressoChecklist(m,e.respostas):{pct:100};
+      return `<tr><td>${e.data.split('-').reverse().join('/')}</td><td><strong>${esc(e.nome)}</strong></td>
+      <td>${esc(e.executor)}<div class="small muted">${esc(e.cargo)}</div></td>
+      <td>${hora(e.iniciadoEm)}${e.concluidoEm?' → '+hora(e.concluidoEm):''}</td>
+      <td>${prog.pct}%</td><td>${(e.naoConformes||[]).length||'—'}</td>
+      <td>${e.status==='concluido'?'✅ Concluído':'🟡 Em andamento'}</td></tr>`;}).join('')
+      ||'<tr><td colspan="7">Nenhuma execução com esses filtros.</td></tr>'}
+    </tbody></table></div>`;}
+function exportarHistoricoChecklistCSV(){
+  baixarCSV('checklists-historico.csv',[['Data','Checklist','Momento','Executor','Cargo','Início','Fim','Assinado por','Respondidos','Conformes','Não conformes','Status'],
+    ...DB.checklistExecucoes.map(e=>[e.data,e.nome,rotuloMomento(e.momento),e.executor,e.cargo,
+      e.iniciadoEm,e.concluidoEm||'',e.assinadoPor||'',e.respondidos||0,e.conformes||0,
+      (e.naoConformes||[]).map(n=>n.texto).join(' | '),e.status])]);}
+function abaPendenciasChecklistHTML(){
+  const abertas=DB.checklistPendencias.filter(x=>x.status==='aberta');
+  const resolvidas=DB.checklistPendencias.filter(x=>x.status==='resolvida').slice(0,20);
+  const linha=x=>`<div class="linha" style="align-items:flex-start;gap:10px;padding:10px 0">
+    <div style="flex:1"><strong>${esc(x.item)}</strong>
+      <div class="small muted">${esc(x.checklist)} · ${new Date(x.criadoEm).toLocaleString('pt-BR')}
+      ${x.descricao?'· '+esc(x.descricao):''}
+      ${x.status==='resolvida'?'<br>Resolvida por '+esc(x.resolvidoPor)+' em '
+        +new Date(x.resolvidoEm).toLocaleString('pt-BR'):''}</div></div>
+    ${x.status==='aberta'?`<button class="btn btn-sm btn-gold" onclick="resolverPendenciaCheck('${x.id}')">Resolver</button>`:'✅'}
+  </div>`;
+  return `<h2>Pendências para o gerente (${abertas.length} abertas)</h2>
+    <div class="card">${abertas.map(linha).join('')||'<p class="muted">Nenhuma pendência aberta. 🎉</p>'}</div>
+    ${resolvidas.length?`<h2>Resolvidas recentes</h2><div class="card">${resolvidas.map(linha).join('')}</div>`:''}`;}
+function abaRelatorioChecklistHTML(){
+  const dias=periodoRelCheck==='tudo'?null:Number(periodoRelCheck);
+  const desde=dias?new Date(Date.now()-dias*86400000).toISOString().slice(0,10):'';
+  const rel=conformidadeExecucoes(DB.checklistExecucoes.filter(e=>!desde||e.data>=desde));
+  const tabela=(titulo,linhas)=>`<div class="card"><h3>${titulo}</h3>
+    ${linhas.length?linhas.map(x=>`<div class="linha"><span>${esc(x.nome)}
+      <span class="small muted">(${x.execucoes} execução(ões))</span></span>
+      <span><strong style="color:${x.pct>=90?'var(--ok)':x.pct>=70?'#b07d00':'var(--danger)'}">${x.pct}%</strong>
+      <span class="small muted"> · ${x.naoConformes} não conforme(s)</span></span></div>`).join('')
+      :'<p class="muted">Sem execuções concluídas no período.</p>'}</div>`;
+  return `<div class="toolbar">${[['7','7 dias'],['30','30 dias'],['tudo','Tudo']].map(([id,l])=>
+      `<button class="chip ${periodoRelCheck===id?'ativo':''}" onclick="periodoRelCheck='${id}';render()">${l}</button>`).join('')}</div>
+    <div class="grid">${kpiCard(rel.pct+'%','Conformidade geral')}
+      ${kpiCard(rel.execucoes,'Checklists concluídos')}
+      ${kpiCard(rel.conformes+'/'+rel.respondidos,'Itens conformes')}
+      ${kpiCard(DB.checklistPendencias.filter(x=>x.status==='aberta').length,'Pendências abertas')}</div>
+    <div class="two-col" style="margin-top:16px">
+      ${tabela('Por checklist',rel.porChecklist)}${tabela('Por equipe (quem executou)',rel.porEquipe)}</div>`;}
+function telaChecklists(){
+  const abas=[['hoje','Hoje'],['modelos','Modelos'],['historico','Histórico'],
+    ['pendencias','Pendências'+(DB.checklistPendencias.some(x=>x.status==='aberta')
+      ?' ('+DB.checklistPendencias.filter(x=>x.status==='aberta').length+')':'')]];
+  if(pode('checklists.relatorios'))abas.push(['relatorio','Relatório']);
+  if(abaChecklists==='relatorio'&&!pode('checklists.relatorios'))abaChecklists='hoje';
+  app().innerHTML=head('Checklists','Abertura, fechamento, cozinha e salão — tudo conferido e assinado, sem papel',
+    pode('checklists.modelos')?'<button class="btn btn-gold" onclick="abaChecklists=\'modelos\';novoModeloChecklist()">+ Novo modelo</button>':'')
+  +`<div class="toolbar">${abas.map(([id,label])=>
+      `<button class="btn ${abaChecklists===id?'btn-gold':''}" onclick="abaChecklists='${id}';render()">${label}</button>`).join('')}</div>`
+  +(abaChecklists==='modelos'?abaModelosChecklistHTML()
+    :abaChecklists==='historico'?abaHistoricoChecklistHTML()
+    :abaChecklists==='pendencias'?abaPendenciasChecklistHTML()
+    :abaChecklists==='relatorio'?abaRelatorioChecklistHTML()
+    :abaChecklistsHojeHTML());}
 
 // ---------- início ----------
 (function(){

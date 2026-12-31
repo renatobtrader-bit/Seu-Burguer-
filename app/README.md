@@ -727,3 +727,43 @@ Testado em Node (50 verificações: login/PIN/inativo/freelancer expirado,
 matriz por cargo, caixa sem DRE, hierarquia gerente x super admin, PIN de
 autorização, menu filtrado, bloqueio de tela, CRUD com hierarquia, super
 admin protegido, auditoria e fumaça de telas).
+
+### Checklists operacionais (abertura, fechamento, cozinha e salão)
+
+Pedido do Renato em 31/12/2026:
+
+- **Tela Checklists** (Operação), com abas **Hoje · Modelos · Histórico ·
+  Pendências · Relatório**.
+- **Modelos padrão prontos**: **Abertura da loja** (limpeza, banheiros,
+  equipamentos, chapa/fritadeira, **insumos conferidos com alerta dos que
+  estão abaixo do mínimo** puxando do estoque, praça/mise en place, **caixa
+  aberto com fundo**, cardápio digital e apps abertos, mesas/QR, equipe e
+  foto opcional), **Fechamento** (limpeza, equipamentos desligados, estoque
+  guardado/etiquetado, **caixa fechado e conferido — avisa se ainda há
+  caixa aberto**, apps pausados, lixo, banheiros, portas/gás), **Cozinha /
+  Montagem** e **Salão**.
+- **Modelos criáveis/editáveis** (gerente/Renato): nome, momento (abertura,
+  fechamento, troca de turno, limpeza, cozinha, salão, delivery,
+  personalizado), recorrência **diária, semanal ou manual**, horário
+  limite, cargo responsável e itens com categoria, **obrigatório/opcional**
+  e tipo de resposta (**OK/Não OK, Sim/Não, número/quantidade, foto,
+  observação**). Na demo a foto guarda só o nome do arquivo.
+- **Execução do dia**: pendentes, **atrasados** (passou do horário limite),
+  em andamento e concluídos, com progresso %, quem executou e hora de
+  início/fim. Item obrigatório sem resposta **barra a conclusão**;
+  concluir exige **assinatura com PIN** do responsável (ou de gerente/
+  Renato). Item **não conforme** pede observação e vira **pendência para o
+  gerente** na aba Pendências, até ser resolvida.
+- **Histórico** com filtros por data, responsável e status + **CSV**;
+  **relatório de conformidade** (% por checklist e por equipe, 7/30 dias
+  ou tudo).
+- **Integração**: dashboard avisa quando a **abertura de hoje não foi
+  concluída** e quantas pendências aguardam o gerente. Permissões na
+  matriz de cargos: todos executam; criar/editar modelos e ver relatório
+  é do gerente/Renato. Execução, conclusão e resolução de pendência ficam
+  na **auditoria**.
+
+Testado em Node (27 verificações de lógica: modelos padrão, recorrência,
+progresso/obrigatórios, atraso, conformidade, permissões) + fumaça da
+tela (iniciar, responder, concluir com PIN, pendência gerada/resolvida,
+abas, aviso no dashboard e visão do montador).

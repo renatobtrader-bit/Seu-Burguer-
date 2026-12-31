@@ -770,3 +770,9 @@ details.cupom-desconto,details.cupom-mesa{transition:box-shadow var(--dur) var(-
   .montagem-nav{flex:1}
 }
 @media print{#overlay-montagem{display:none!important}}
+.ficha-linha{display:grid;grid-template-columns:1fr 110px 90px 150px 40px;gap:8px;align-items:center;margin:8px 0}
+.ficha-linha input,.ficha-linha select{width:100%}
+.previa-ficha{display:flex;gap:18px;flex-wrap:wrap;background:var(--surface-2);
+  border:1px solid var(--border);border-radius:12px;padding:12px 16px;margin-top:14px}
+@media(max-width:720px){.ficha-linha{grid-template-columns:1fr 90px 76px 40px}
+  .ficha-linha .small{display:none}}

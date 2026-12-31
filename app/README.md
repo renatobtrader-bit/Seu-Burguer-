@@ -564,3 +564,37 @@ do Monstro/Queridinho/Gourmet, edição de ficha refletindo na camada e
 no custo, modal a partir de pedido/comanda com obs. e adicionais,
 navegação, botões no KDS/detalhe/comanda, tela Receituário e fumaça
 das telas principais) + `node --check`.
+
+### Reforço v16 — ficha técnica obrigatória no cadastro do prato
+
+Pedido do Renato em 31/12/2026, na mesma entrega:
+
+- **Cadastro de prato novo** (botão "+ Novo prato" no Receituário e no
+  Estoque): nome, categoria, preço, descrição e **editor de ficha
+  técnica** — adicionar/remover insumo, quantidade e **unidade com
+  conversão** (kg→g, L→ml, dúzia→un). A **embalagem** é linha própria
+  da ficha. Sem pelo menos um insumo com quantidade (e sem embalagem,
+  fora bebida/adicional) **o cadastro é barrado**, porque sem ficha o
+  estoque não baixa na venda. Prévia ao vivo de **custo, margem, CMV**
+  (com semáforo) e **quantas unidades dá pra produzir** com o estoque
+  atual (com o insumo limitante). Prato cadastrado persiste
+  (`produtosNovos`), entra no cardápio/PDV/totem/QR e pode ser editado.
+- **Baixa automática conferida em todos os canais**: PDV/balcão,
+  mesa/QR (ao enviar a rodada), totem, cardápio digital, WhatsApp e
+  apps (iFood/99Food/Keeta) criam o pedido pelo mesmo ponto
+  (`novoPedido`), que baixa a **ficha técnica completa** — insumos +
+  embalagem + **adicionais escolhidos** (itens com ficha própria, sem
+  embalagem duplicada). Trava por pedido (`baixaInsumosFeita`): baixa
+  **uma vez só**, registrada no **histórico de movimentações ligada ao
+  pedido**; **cancelar estorna** uma vez só, e só o que realmente
+  baixou. Insumo que fica **abaixo do mínimo** após a baixa gera alerta
+  no fechamento/rodada e na tela de Insumos.
+- **Aviso de prato sem ficha** no Estoque, no Receituário e no detalhe
+  do pedido ("estoque não baixou"), para corrigir a ficha.
+- Estoque mostra **quantas unidades dá pra produzir** incluindo a
+  embalagem na conta e qual insumo limita.
+
+Testado em Node (82 verificações: cadastro barrado sem ficha/sem
+embalagem, conversão kg→g, prévia custo/CMV, baixa + adicional +
+embalagem nos 8 canais sem duplicar, estorno sem duplicar, alerta de
+mínimo, prato sem ficha) + os 94 da ficha de montagem.

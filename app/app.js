@@ -314,7 +314,8 @@ function seed(){
     if(p.status==='pronto')p.prontoEm=new Date(Date.now()-5*60000).toISOString();
     p.saiuEm=p.status==='saiu'?new Date(Date.now()-15*60000).toISOString():null;
     p.entregueEm=p.status==='entregue'?new Date(new Date(p.criado).getTime()+40*60000).toISOString():null;
-    p.entregaParceira=['iFood','99Food','Keeta'].includes(p.canal)&&p.tipo==='delivery';});
+    p.entregaParceira=['iFood','99Food','Keeta'].includes(p.canal)&&p.tipo==='delivery';
+    p.baixaInsumosFeita=false;p.insumosEstornados=false;});
   const emDias=d=>new Date(Date.now()+d*86400000).toISOString().slice(0,10);
   const motoboys=[
     {id:'moto-1',nome:'Lucas (demo)',telefone:'(55) 99999-0001',veiculo:'Moto própria',taxaPadrao:7,ativo:true},
@@ -357,12 +358,14 @@ function seed(){
     {id:'gar-3',nome:'Diego (demo)',codigo:'G3',pin:'3333',ativo:false,comissaoPct:8}];
   const caixas=[novoCaixaObj({id:'caixa-'+(++seq),nome:'CAIXA 01',responsavel:'Renato (demo)',
     fundo:100,formaFundo:'Dinheiro',data:new Date(Date.now()-5*3600000).toISOString()})];
-  return {insumos,produtosEstoque:{},importacoes:[],pedidos,seq,config,mesas:{total:12},garcons,comandas:[],mesasReservas:{},caixas,rotas:[],monitorTV:monitorTVPadrao(),atrasosCfg:atrasosCfgPadrao(),receituario:{},totem:{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'},mesaQR:{ativo:true,desativadas:{},codigos:{}},
+  return {insumos,produtosEstoque:{},importacoes:[],pedidos,seq,config,mesas:{total:12},garcons,comandas:[],mesasReservas:{},caixas,rotas:[],monitorTV:monitorTVPadrao(),atrasosCfg:atrasosCfgPadrao(),receituario:{},produtosNovos:[],totem:{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'},mesaQR:{ativo:true,desativadas:{},codigos:{}},
     automacao:{aceitarAutomatico:false,imprimirAoAceitar:true,avisarAtraso:true},
     notasLote:{emitirAoEntregar:false,serie:'1'},movimentacoes,precos:{},fichas:{},origens:{},canaisCfg,precosCanal,motoboys,contas,cupons,clientes,fidelidade,ifood:{aplicado:true,data:IFOOD_IMPORT.data,pedidoMinimo:IFOOD_IMPORT.pedidoMinimo}};
 }
 let DB;
 try{DB=JSON.parse(localStorage.getItem('seuburguer-mvp'))||null;}catch(e){DB=null;}
+function aplicarProdutosNovos(){(DB.produtosNovos||[]).forEach(p=>{
+  if(!CARDAPIO.find(x=>x.id===p.id))CARDAPIO.push(p);});}
 if(!DB||!DB.config){DB=seed();aplicarItensIfood();salvar();}else{seq=DB.seq||1000;
   // migração de versões anteriores da demo
   DB.movimentacoes=DB.movimentacoes||[];DB.precos=DB.precos||{};DB.fichas=DB.fichas||{};DB.origens=DB.origens||{};
@@ -373,7 +376,7 @@ if(!DB||!DB.config){DB=seed();aplicarItensIfood();salvar();}else{seq=DB.seq||100
   if(DB.config.taxaServicoPadrao==null)DB.config.taxaServicoPadrao=10;
   DB.totem=DB.totem||{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'};
   DB.mesaQR=DB.mesaQR||{ativo:true,desativadas:{},codigos:{}};
-  DB.rotas=DB.rotas||[];DB.monitorTV=DB.monitorTV||monitorTVPadrao();DB.receituario=DB.receituario||{};
+  DB.rotas=DB.rotas||[];DB.monitorTV=DB.monitorTV||monitorTVPadrao();DB.receituario=DB.receituario||{};DB.produtosNovos=DB.produtosNovos||[];
   DB.atrasosCfg={...atrasosCfgPadrao(),...(DB.atrasosCfg||{})};
   DB.monitorTV.canais=DB.monitorTV.canais||monitorTVPadrao().canais;
   DB.pedidos.forEach(p=>{if(p.endereco===undefined)p.endereco='';
@@ -417,6 +420,14 @@ if(!DB||!DB.config){DB=seed();aplicarItensIfood();salvar();}else{seq=DB.seq||100
   INSUMOS_SEED.forEach(([id,nome,un,qtd,min,custo,fornecedor])=>{
     if(!DB.insumos[id])DB.insumos[id]={id,nome,un,qtd,min,custo,fornecedor:fornecedor||''};
     else if(DB.insumos[id].fornecedor===undefined)DB.insumos[id].fornecedor=fornecedor||'';});
+  // baixa/estorno de pedidos antigos: deduz do histórico de movimentações
+  DB.pedidos.forEach(p=>{if(p.baixaInsumosFeita===undefined)
+    p.baixaInsumosFeita=DB.movimentacoes.some(m=>m.tipo==='saída (venda)'
+      &&String(m.motivo||'').startsWith('Pedido #'+p.id+' '));
+    if(p.insumosEstornados===undefined)
+      p.insumosEstornados=DB.movimentacoes.some(m=>m.tipo==='estorno (cancelamento)'
+        &&String(m.motivo||'').startsWith('Pedido #'+p.id+' '));});
+  aplicarProdutosNovos();
   salvar();}
 function salvar(){DB.seq=seq;localStorage.setItem('seuburguer-mvp',JSON.stringify(DB));}
 function resetDemo(){if(confirm('Apagar os dados desta demonstração e voltar aos exemplos?')){localStorage.removeItem('seuburguer-mvp');DB=seed();salvar();pedidoAberto=null;toast('Demonstração resetada');render();}}
@@ -459,8 +470,24 @@ const comissaoPedido=p=>Math.round(p.total*comissaoCanal(p.canal))/100;
 const liquidoPedido=p=>p.total-comissaoPedido(p);
 const precoItemPedido=(p,i)=>i.precoUnit??precoCanal(prod(i.pid),p.canal);
 const fichaDe=p=>DB.fichas[p.id]||p.ficha||{};
-function custoPrato(p){return Object.entries(fichaDe(p)).reduce((s,[ins,qt])=>s+(DB.insumos[ins]?.custo||0)*qt,0)
-  +(p.cat==='Bebidas'?0:(DB.insumos.embalagem?.custo||0));}
+// Ficha técnica completa: insumos do prato + embalagem. A embalagem entra
+// na ficha (1 un por prato, editável); bebida pronta e adicional (vai dentro
+// do prato) não levam embalagem própria. É esta ficha que baixa o estoque.
+function fichaCompleta(p){
+  const f={...fichaDe(p)};
+  if(!('embalagem' in f)&&!['Bebidas','Adicionais'].includes(p.cat))f.embalagem=1;
+  return f;}
+const temFicha=p=>Object.entries(fichaDe(p)).some(([ins,qt])=>ins!=='embalagem'&&qt>0&&DB.insumos[ins]);
+function custoFicha(ficha){return Object.entries(ficha||{})
+  .reduce((s,[ins,qt])=>s+(DB.insumos[ins]?.custo||0)*qt,0);}
+function custoPrato(p){return custoFicha(fichaCompleta(p));}
+// Quantas unidades dá pra produzir com o estoque atual (inclui embalagem)
+function podeProduzir(p,ficha){
+  const f=ficha||fichaCompleta(p);let pode=Infinity,limitante=null;
+  Object.entries(f).forEach(([ins,qt])=>{if(qt>0&&DB.insumos[ins]){
+    const n=Math.floor(DB.insumos[ins].qtd/qt);
+    if(n<pode){pode=n;limitante=DB.insumos[ins].nome;}}});
+  return {qtd:pode===Infinity?0:pode,limitante};}
 const cmvPrato=(p,canal)=>{const pr=canal?precoCanal(p,canal):precoDe(p);return pr?custoPrato(p)/pr*100:0;};
 // CMV líquido do canal: custo ÷ (preço do canal − comissão do app)
 const cmvLiquidoPrato=(p,canal)=>{const liq=precoCanal(p,canal)*(1-comissaoCanal(canal)/100);
@@ -471,20 +498,36 @@ const pct=v=>v.toFixed(1).replace('.',',')+'%';
 function registrarMov(insumoId,tipo,qtd,motivo){
   DB.movimentacoes.unshift({id:'m'+(++seq),data:agora(),insumoId,tipo,qtd,saldo:(DB.insumos[insumoId]||DB.produtosEstoque?.[insumoId])?.qtd,motivo});
   DB.movimentacoes=DB.movimentacoes.slice(0,400);}
-function baixarInsumos(itens,pedidoId){const faltas=[];
-  itens.forEach(({pid,q})=>{Object.entries(fichaDe(prod(pid))).forEach(([ins,qtd])=>{
-    if(DB.insumos[ins]){DB.insumos[ins].qtd=Math.round((DB.insumos[ins].qtd-qtd*q)*100)/100;
-      registrarMov(ins,'saída (venda)',-qtd*q,`Pedido #${pedidoId||'—'} · ${q}x ${prod(pid).nome}`);
-      if(DB.insumos[ins].qtd<DB.insumos[ins].min)faltas.push(DB.insumos[ins].nome);}});
-    if(prod(pid).cat!=='Bebidas'&&DB.insumos.embalagem){DB.insumos.embalagem.qtd-=q;
-      registrarMov('embalagem','saída (venda)',-q,`Pedido #${pedidoId||'—'} · ${q}x ${prod(pid).nome}`);}});
-  return [...new Set(faltas)];}
+// Baixa automática pela ficha técnica completa (insumos + embalagem +
+// adicionais, que são itens do pedido com ficha própria). Ponto único:
+// novoPedido() — PDV, mesa/QR (na rodada), totem, cardápio digital,
+// WhatsApp e apps passam por ele, então baixa uma vez só por pedido
+// (trava baixaInsumosFeita). Retorna insumos que ficaram abaixo do
+// mínimo; .semFicha lista pratos sem ficha (estoque NÃO baixou).
+function baixarInsumos(itens,pedidoId,pedido){
+  const faltas=[],semFicha=[];
+  if(pedido&&pedido.baixaInsumosFeita){const r=[];r.semFicha=[];return r;}
+  itens.forEach(({pid,q})=>{const prato=prod(pid);if(!prato)return;
+    if(!temFicha(prato))semFicha.push(prato.nome);
+    Object.entries(fichaCompleta(prato)).forEach(([ins,qtd])=>{
+      if(qtd>0&&DB.insumos[ins]){
+        DB.insumos[ins].qtd=Math.round((DB.insumos[ins].qtd-qtd*q)*100)/100;
+        registrarMov(ins,'saída (venda)',-Math.round(qtd*q*100)/100,
+          `Pedido #${pedidoId||'—'} · ${q}x ${prato.nome}`);
+        if(DB.insumos[ins].qtd<DB.insumos[ins].min)faltas.push(DB.insumos[ins].nome);}});});
+  if(pedido){pedido.baixaInsumosFeita=true;
+    if(semFicha.length)pedido.semFicha=[...new Set(semFicha)];}
+  const r=[...new Set(faltas)];r.semFicha=[...new Set(semFicha)];return r;}
+// Estorno ao cancelar: só devolve o que realmente baixou, uma vez só.
 function estornarInsumos(p){
-  p.itens.forEach(({pid,q})=>{Object.entries(fichaDe(prod(pid))).forEach(([ins,qtd])=>{
-    if(DB.insumos[ins]){DB.insumos[ins].qtd=Math.round((DB.insumos[ins].qtd+qtd*q)*100)/100;
-      registrarMov(ins,'estorno (cancelamento)',qtd*q,`Pedido #${p.id} cancelado`);}});
-    if(prod(pid).cat!=='Bebidas'&&DB.insumos.embalagem){DB.insumos.embalagem.qtd+=q;
-      registrarMov('embalagem','estorno (cancelamento)',q,`Pedido #${p.id} cancelado`);}});}
+  if(!p.baixaInsumosFeita||p.insumosEstornados)return false;
+  p.itens.forEach(({pid,q})=>{const prato=prod(pid);if(!prato)return;
+    Object.entries(fichaCompleta(prato)).forEach(([ins,qtd])=>{
+      if(qtd>0&&DB.insumos[ins]){
+        DB.insumos[ins].qtd=Math.round((DB.insumos[ins].qtd+qtd*q)*100)/100;
+        registrarMov(ins,'estorno (cancelamento)',Math.round(qtd*q*100)/100,
+          `Pedido #${p.id} cancelado · ${q}x ${prato.nome}`);}});});
+  p.insumosEstornados=true;return true;}
 
 // ---------- clientes: identificação e contador de compras ----------
 const soDigitos=v=>String(v||'').replace(/\D/g,'');
@@ -560,7 +603,7 @@ function novoPedido(canal,cliente,itens,pagamento,tipo,obs='',opts={}){
     custo:itens.reduce((s,i)=>s+custoPrato(prod(i.pid))*i.q,0),
     endereco:opts.endereco||'',telefone:opts.telefone||'',
     aceitoEm:null,prontoEm:null,saiuEm:null,entregueEm:null,atrasos:[]};
-  DB.pedidos.unshift(p);const faltas=baixarInsumos(itens,p.id);
+  DB.pedidos.unshift(p);const faltas=baixarInsumos(itens,p.id,p);
   // fiado vira conta a receber
   pagamentos.filter(x=>x.forma==='Fiado / a receber').forEach(x=>{
     DB.contas.unshift({id:'conta-'+(++seq),tipo:'receber',descricao:`Fiado — pedido #${p.id} (${cliente})`,
@@ -572,7 +615,7 @@ function novoPedido(canal,cliente,itens,pagamento,tipo,obs='',opts={}){
       p.pontosGanhos=ganhos;cli.pontos+=ganhos-(opts.pontosUsados||0);
       DB.fidelidade.historico.unshift({data:agora(),cliente:cli.nome,pontos:ganhos-(opts.pontosUsados||0),
         motivo:`Pedido #${p.id}${opts.pontosUsados?` (resgate de ${opts.pontosUsados} pontos)`:''}`});}}
-  salvar();return {pedido:p,faltas};}
+  salvar();return {pedido:p,faltas,semFicha:faltas.semFicha||[]};}
 const custoPedido=p=>p.custo??p.itens.reduce((s,i)=>s+custoPrato(prod(i.pid))*i.q,0);
 
 // ---------- UI helpers ----------
@@ -869,6 +912,7 @@ function detalhePedido(id){
       ${cli.telefone?' · Tel. '+esc(cli.telefone):''}${cli.endereco?' · '+esc(cli.endereco):''}
       <button class="btn btn-sm" style="margin-left:8px" onclick="abrirCliente('${cli.id}')">Ver cliente</button></div>`;})()}
   ${p.obs?`<p><strong>Observações:</strong> ${esc(p.obs)}</p>`:''}
+  ${p.semFicha?.length?`<p class="alerta">⚠ Sem ficha técnica: ${p.semFicha.map(esc).join(', ')} — o estoque desses itens NÃO foi baixado. Cadastre a ficha em Receituário.</p>`:''}
   ${p.itens.map((i,idx)=>`<div class="linha"><span>${i.q}x ${esc(prod(i.pid).nome)} <span class="muted small">(${fmt(precoItemPedido(p,i))} no ${p.canal})</span>${i.obs?' <span class="small alerta">Obs.: '+esc(i.obs)+'</span>':''}
     <button class="btn btn-sm btn-montagem" onclick="abrirMontagemPedido(${p.id},${idx})">👁 Ver montagem</button></span><span>${fmt(precoItemPedido(p,i)*i.q)}</span></div>`).join('')}
   <div class="linha"><span>Subtotal</span><span>${fmt(subtotalDe(p))}</span></div>
@@ -1243,6 +1287,136 @@ function buscaReceituarioInput(el){
 function editarReceituario(pid,campo,valor){
   DB.receituario=DB.receituario||{};DB.receituario[pid]={...(DB.receituario[pid]||{}),[campo]:valor};
   salvar();toast('Receituário atualizado: '+prod(pid).nome);}
+// ----- cadastro de prato novo: ficha técnica completa é obrigatória -----
+// Sem ficha o estoque não baixa na venda, então o cadastro exige todos os
+// insumos + quantidades + embalagem antes de salvar.
+let novoPrato=null;
+const CATS_PRATO=['Hambúrgueres','Combos','Tortilhas','Porções','Bebidas','Adicionais'];
+function unidadesDe(insumo){
+  const un=insumo?.un||'un';
+  if(['g','kg','mg'].includes(un))return ['g','kg','mg'];
+  if(['ml','L'].includes(un))return ['ml','L'];
+  if(un==='un')return ['un','dz'];
+  return [un];}
+function abrirNovoPrato(){
+  novoPrato={id:null,nome:'',cat:'Hambúrgueres',preco:'',desc:'',embalagem:1,
+    linhas:[{ins:'carne',qtd:'',un:'g'},{ins:'pao',qtd:1,un:'un'}]};}
+function abrirEditarPrato(pid){
+  const p=prod(pid);if(!p)return;
+  const ficha=fichaDe(p);
+  novoPrato={id:pid,nome:p.nome,cat:p.cat,preco:precoDe(p),desc:p.desc||'',
+    embalagem:ficha.embalagem??(['Bebidas','Adicionais'].includes(p.cat)?0:1),
+    linhas:Object.entries(ficha).filter(([ins])=>ins!=='embalagem')
+      .map(([ins,qtd])=>({ins,qtd,un:DB.insumos[ins]?.un||'un'}))};
+  if(!novoPrato.linhas.length)novoPrato.linhas=[{ins:'carne',qtd:'',un:'g'}];
+  render();window.scrollTo(0,0);}
+// Converte as linhas do formulário para a ficha (unidade do insumo),
+// juntando linhas repetidas do mesmo insumo.
+function fichaDoFormulario(){
+  const ficha={},erros=[];
+  (novoPrato?.linhas||[]).forEach(l=>{
+    const insumo=DB.insumos[l.ins];const qtd=parseFloat(String(l.qtd).replace(',','.'));
+    if(!insumo||!(qtd>0))return;
+    const conv=converterUnidade(qtd,1,l.un||insumo.un,insumo.un);
+    if(!conv){erros.push(`Não sei converter ${l.un} para ${insumo.un} (${insumo.nome})`);return;}
+    ficha[l.ins]=Math.round(((ficha[l.ins]||0)+conv.qtd)*10000)/10000;});
+  const emb=parseFloat(String(novoPrato?.embalagem).replace(',','.'));
+  if(emb>0)ficha.embalagem=emb;else if(emb===0)ficha.embalagem=0;
+  return {ficha,erros};}
+function validarNovoPrato(){
+  const erros=[];const {ficha,erros:errosConv}=fichaDoFormulario();
+  erros.push(...errosConv);
+  if(!novoPrato.nome.trim())erros.push('Informe o nome do prato');
+  if(!(parseFloat(String(novoPrato.preco).replace(',','.'))>0))erros.push('Informe o preço de venda');
+  const insumos=Object.entries(ficha).filter(([ins,qt])=>ins!=='embalagem'&&qt>0);
+  if(!insumos.length)erros.push('Ficha técnica obrigatória: adicione pelo menos um insumo com quantidade — sem ficha, o estoque não baixa na venda');
+  if(!['Bebidas','Adicionais'].includes(novoPrato.cat)&&!(ficha.embalagem>0))
+    erros.push('Informe a embalagem (quantidade por prato) — ela também baixa do estoque');
+  return {erros,ficha};}
+function salvarNovoPrato(){
+  const {erros,ficha}=validarNovoPrato();
+  if(erros.length){toast(erros[0]);render();return;}
+  const preco=Math.round(parseFloat(String(novoPrato.preco).replace(',','.'))*100)/100;
+  let p;
+  if(novoPrato.id){p=prod(novoPrato.id);
+    Object.assign(p,{nome:novoPrato.nome.trim(),cat:novoPrato.cat,preco,desc:novoPrato.desc.trim()});
+    const salvo=DB.produtosNovos.find(x=>x.id===p.id);if(salvo)Object.assign(salvo,p);
+    if(DB.precos[p.id]!=null)DB.precos[p.id]=preco;
+  }else{
+    const slug=novoPrato.nome.trim().toLowerCase().normalize('NFD')
+      .replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'prato';
+    p={id:slug+'-'+(++seq),nome:novoPrato.nome.trim(),preco,cat:novoPrato.cat,
+      desc:novoPrato.desc.trim(),ficha:{...ficha},cadastrado:true};
+    DB.produtosNovos.push(p);CARDAPIO.push(p);}
+  DB.fichas[p.id]={...ficha};p.ficha={...ficha};
+  novoPrato=null;salvar();render();
+  toast(`Prato salvo com ficha técnica completa: ${p.nome} — a cada venda os insumos e a embalagem baixam do estoque`,'sucesso');}
+function novoPratoSet(campo,valor){novoPrato[campo]=valor;
+  if(campo==='cat'&&['Bebidas','Adicionais'].includes(valor)&&+novoPrato.embalagem===1)novoPrato.embalagem=0;
+  render();}
+function novoPratoLinha(i,campo,valor){const l=novoPrato.linhas[i];l[campo]=valor;
+  if(campo==='ins')l.un=DB.insumos[valor]?.un||'un';render();}
+function formNovoPratoHTML(){
+  if(!novoPrato)return '';
+  const {erros,ficha}=validarNovoPrato();
+  const preco=parseFloat(String(novoPrato.preco).replace(',','.'))||0;
+  const custo=custoFicha(ficha),cmv=preco?custo/preco*100:0,[rot,cls]=semaforo(cmv);
+  const pode=podeProduzir({cat:novoPrato.cat},ficha);
+  const cats=[...new Set([...CATS_PRATO,...CARDAPIO.map(p=>p.cat)])];
+  return `<div class="card" style="margin-bottom:16px;border:2px solid var(--gold)">
+    <h3>${novoPrato.id?'Editar prato':'Novo prato'} — ficha técnica completa (obrigatória)</h3>
+    <p class="small muted">Cadastre <strong>todos os insumos e quantidades</strong> que vão em cada unidade,
+      incluindo a <strong>embalagem</strong>. A cada venda (PDV, mesa/QR, totem, cardápio digital,
+      WhatsApp e apps) o sistema baixa esses insumos do estoque automaticamente, registra no
+      histórico ligado ao pedido e estorna se o pedido for cancelado.</p>
+    <div class="form-grid">
+      <label>Nome do prato<input value="${esc(novoPrato.nome)}" placeholder="Ex.: Seu Defumado"
+        onchange="novoPratoSet('nome',this.value)"></label>
+      <label>Categoria<select onchange="novoPratoSet('cat',this.value)">
+        ${cats.map(c=>`<option ${c===novoPrato.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
+      <label>Preço de venda (R$)<input type="number" step="0.5" min="0" value="${esc(novoPrato.preco)}"
+        placeholder="Ex.: 38" onchange="novoPratoSet('preco',this.value)"></label>
+      <label>Descrição<input value="${esc(novoPrato.desc)}" placeholder="Ingredientes resumidos p/ cardápio"
+        onchange="novoPratoSet('desc',this.value)"></label>
+    </div>
+    <h4 style="margin:16px 0 6px">Ficha técnica — insumos por unidade</h4>
+    ${novoPrato.linhas.map((l,i)=>{const insumo=DB.insumos[l.ins];return `
+      <div class="ficha-linha">
+        <select aria-label="Insumo" onchange="novoPratoLinha(${i},'ins',this.value)">
+          ${Object.values(DB.insumos).filter(x=>x.id!=='embalagem').map(x=>
+            `<option value="${x.id}" ${x.id===l.ins?'selected':''}>${esc(x.nome)} (${esc(x.un)})</option>`).join('')}
+        </select>
+        <input type="number" step="any" min="0" value="${esc(l.qtd)}" placeholder="Qtd"
+          aria-label="Quantidade" onchange="novoPratoLinha(${i},'qtd',this.value)">
+        <select aria-label="Unidade" onchange="novoPratoLinha(${i},'un',this.value)">
+          ${unidadesDe(insumo).map(u=>`<option ${u===l.un?'selected':''}>${u}</option>`).join('')}
+        </select>
+        <span class="small muted">${insumo?'estoque: '+insumo.qtd+' '+esc(insumo.un):''}</span>
+        <button class="btn btn-sm" onclick="novoPrato.linhas.splice(${i},1);render()" aria-label="Remover insumo">×</button>
+      </div>`;}).join('')}
+    <p style="margin:8px 0"><button class="btn btn-sm"
+      onclick="novoPrato.linhas.push({ins:'cheddar',qtd:'',un:'un'});render()">+ Adicionar insumo</button>
+      <span class="small muted">Quantidade pode ser em kg/L/dúzia — o sistema converte para a unidade do insumo.</span></p>
+    <div class="ficha-linha">
+      <span><strong>Embalagem</strong> <span class="small muted">(caixa/saco delivery)</span></span>
+      <input type="number" step="any" min="0" value="${esc(novoPrato.embalagem)}" aria-label="Quantidade de embalagem"
+        onchange="novoPratoSet('embalagem',this.value)">
+      <span>un</span>
+      <span class="small muted">estoque: ${DB.insumos.embalagem?.qtd??0} un</span><span></span>
+    </div>
+    <div class="previa-ficha">
+      <span>Custo da ficha: <strong>${fmt(custo)}</strong></span>
+      <span>Preço: <strong>${preco?fmt(preco):'—'}</strong></span>
+      <span>Margem: <strong>${preco?fmt(preco-custo):'—'}</strong></span>
+      <span>CMV: <strong class="${cls}">${preco?pct(cmv)+' · '+rot:'—'}</strong></span>
+      <span>Dá pra produzir agora: <strong>${pode.qtd}</strong>${pode.limitante?' (limitado por '+esc(pode.limitante)+')':''}</span>
+    </div>
+    ${erros.length?`<p class="alerta" style="margin-top:10px">⚠ ${erros.map(esc).join('<br>⚠ ')}</p>`:''}
+    <p style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+      <button class="btn btn-gold" ${erros.length?'disabled':''} onclick="salvarNovoPrato()">
+        ${novoPrato.id?'Salvar prato e ficha':'Cadastrar prato com ficha técnica'}</button>
+      <button class="btn" onclick="novoPrato=null;render()">Cancelar</button>
+    </p></div>`;}
 function telaReceituario(){
   const admin=usuarioAtual().perfil==='Administrador';
   const q=buscaReceituario.trim().toLowerCase();
@@ -1250,7 +1424,9 @@ function telaReceituario(){
   const lista=CARDAPIO.filter(p=>(catReceituario==='Todas'||p.cat===catReceituario)
     &&(!q||p.nome.toLowerCase().includes(q)||(p.desc||'').toLowerCase().includes(q)));
   app().innerHTML=head('Receituário','Ficha de montagem de todos os pratos — a mesma vista explodida que a cozinha abre no KDS e na comanda',
-    `<button class="btn" onclick="ir('kds')">Abrir cozinha · KDS</button>`)
+    `<button class="btn btn-gold" onclick="abrirNovoPrato();render()">+ Novo prato (ficha obrigatória)</button>
+     <button class="btn" onclick="ir('kds')">Abrir cozinha · KDS</button>`)
+  +formNovoPratoHTML()
   +`<div class="toolbar">
       <div class="search" style="max-width:380px"><input id="busca-receituario" placeholder="Buscar prato ou ingrediente…"
         value="${esc(buscaReceituario)}" oninput="buscaReceituarioInput(this)"></div>
@@ -1262,18 +1438,20 @@ function telaReceituario(){
       <article class="card receituario-card">
         ${fotoMontagem(p)?`<img class="receituario-foto" src="${fotoMontagem(p)}" alt="Foto real de ${esc(p.nome)}" loading="lazy">`
           :`<div class="receituario-sem-foto" aria-hidden="true">${p.cat==='Bebidas'?'🥤':'🍔'}</div>`}
-        <h3>${esc(p.nome)}</h3>
+        <h3>${esc(p.nome)}${p.cadastrado?' <span class="badge st-pronto">cadastrado</span>':''}</h3>
+        ${temFicha(p)?'':'<p class="alerta">⚠ Sem ficha técnica — o estoque não baixa na venda. Edite a ficha abaixo.</p>'}
         <p class="small muted">${esc(p.cat)} · ${camadasDe(p).length} camada(s) de montagem</p>
         <p class="small">${esc(p.desc||'')}</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
           <button class="btn btn-sm btn-gold" onclick="abrirMontagemPrato('${p.id}')">👁 Ver montagem</button>
           ${admin?`<button class="btn btn-sm" onclick="receituarioEditando=receituarioEditando==='${p.id}'?null:'${p.id}';render()">${receituarioEditando===p.id?'Fechar edição':'Editar ficha'}</button>`:''}
+          ${admin&&p.cadastrado?`<button class="btn btn-sm" onclick="abrirEditarPrato('${p.id}')">Editar prato</button>`:''}
         </div>
         ${admin&&receituarioEditando===p.id?editorReceituarioHTML(p):''}
       </article>`).join('')}</div>`
     :'<div class="card empty">Nenhum prato encontrado nessa busca.</div>'}`;}
 function editorReceituarioHTML(p){
-  const ficha=fichaDe(p),cfg=DB.receituario?.[p.id]||{};
+  const ficha=fichaCompleta(p),cfg=DB.receituario?.[p.id]||{};
   return `<div class="receituario-editor">
     <h4>Editar ficha — ${esc(p.nome)}</h4>
     <p class="small muted">Quantidades são as da ficha técnica: mudar aqui atualiza a vista explodida,
@@ -1564,7 +1742,7 @@ function fecharPDV(){
   if(!val.ok){toast(val.erro||'Pagamento incompleto');return;}
   const cliente=(document.getElementById('pdv-cliente')?.value||pdvClienteTexto||'').trim()||'Balcão';
   const usaPontos=pdvDesconto.motivo&&pdvDesconto.motivo.includes('Resgate fidelidade')?DB.fidelidade.pontosResgate:0;
-  const {pedido,faltas}=novoPedido('Balcão',cliente,r.itens,'','balcao','',
+  const {pedido,faltas,semFicha}=novoPedido('Balcão',cliente,r.itens,'','balcao','',
     {desconto:pdvDesconto.valor>0?{...pdvDesconto}:null,pagamentos:pdvPagamentos,
      clienteId:pdvClienteId||null,pontosUsados:usaPontos});
   pedido.status='preparando';
@@ -1574,7 +1752,8 @@ function fecharPDV(){
   pdvValorTexto='';pdvRecebidoTexto='';pdvClienteTexto='';pedidoAberto=pedido.id;
   avisoSemCaixa('PDV');
   imprimirComanda(pedido.id);ir('pedidos');
-  toast(faltas.length?'Venda fechada. Insumos abaixo do mínimo: '+faltas.join(', '):'Venda fechada e enviada para a cozinha');
+  toast((semFicha.length?'⚠ Sem ficha técnica (estoque não baixou): '+semFicha.join(', ')+'. ':'')
+    +(faltas.length?'Venda fechada. Insumos abaixo do mínimo: '+faltas.join(', '):'Venda fechada e enviada para a cozinha'));
 }
 
 // ---------- controle de caixa (abrir / suprimento / sangria / fechar) ----------
@@ -1828,15 +2007,15 @@ function finalizarDigital(){
 function telaEstoque(){
   const q=buscaGlobal.trim().toLowerCase();
   const produtos=CARDAPIO.filter(p=>!q||p.nome.toLowerCase().includes(q)).map(p=>{
-    let pode=Infinity;
-    Object.entries(fichaDe(p)).forEach(([ins,qt])=>{if(DB.insumos[ins])pode=Math.min(pode,Math.floor(DB.insumos[ins].qtd/qt));});
-    return {...p,pode:pode===Infinity?0:pode};});
+    const pp=podeProduzir(p);return {...p,pode:pp.qtd,limitante:pp.limitante,semFicha:!temFicha(p)};});
   const produtosEstoque=Object.values(DB.produtosEstoque||{}).filter(p=>!q||p.nome.toLowerCase().includes(q));
   app().innerHTML=head('Estoque de produtos','Quantas unidades de cada item dá para produzir com os insumos atuais (ficha técnica) e produtos de revenda em estoque',
-    `<button class="btn btn-gold" onclick="ir('importacao')">Importar em massa (XML/planilha)</button>`)
+    `<button class="btn btn-gold" onclick="abrirNovoPrato();ir('receituario')">+ Novo prato (com ficha técnica)</button>
+     <button class="btn" onclick="ir('importacao')">Importar em massa (XML/planilha)</button>`)
   +`<div class="table-wrap"><table><thead><tr><th>Produto</th><th>Categoria</th><th>Preço</th><th>Dá para fazer</th><th>Status</th></tr></thead><tbody>
-  ${produtos.map(p=>`<tr><td><strong>${esc(p.nome)}</strong></td><td>${esc(p.cat)}</td><td>${fmt(precoDe(p))}</td><td><strong>${p.pode}</strong></td>
-    <td>${p.pode===0?'<span class="alerta">Esgotado</span>':p.pode<10?'<span class="warn">Acabando</span>':'<span class="ok">OK</span>'}</td></tr>`).join('')}
+  ${produtos.map(p=>`<tr><td><strong>${esc(p.nome)}</strong>${p.semFicha?' <span class="alerta">⚠ sem ficha técnica — estoque não baixa</span>':''}</td><td>${esc(p.cat)}</td><td>${fmt(precoDe(p))}</td>
+    <td><strong>${p.pode}</strong>${p.limitante?'<div class="small muted">limitado por: '+esc(p.limitante)+'</div>':''}</td>
+    <td>${p.semFicha?'<span class="alerta">Cadastrar ficha</span>':p.pode===0?'<span class="alerta">Esgotado</span>':p.pode<10?'<span class="warn">Acabando</span>':'<span class="ok">OK</span>'}</td></tr>`).join('')}
   </tbody></table></div>
   <h2>Produtos de estoque (revenda)</h2>
   ${produtosEstoque.length?`<div class="table-wrap"><table><thead><tr><th>Produto</th><th>Estoque</th><th>Mínimo</th><th>Custo compra</th><th>Preço venda</th><th>Margem</th><th>Valor em estoque</th><th>Fornecedor</th><th>Status</th></tr></thead><tbody>
@@ -2543,19 +2722,18 @@ function telaCustos(){
   }
 }
 function detalheCusto(p){
-  const ficha=fichaDe(p);
+  const ficha=fichaCompleta(p);
   const linhas=Object.entries(ficha).map(([ins,qt])=>{const i=DB.insumos[ins];
     return `<tr><td>${esc(i?.nome||ins)}</td>
       <td><input class="input-mini" type="number" step="any" min="0" value="${qt}" onchange="editarFicha('${p.id}','${ins}',this.value)" aria-label="Quantidade de ${esc(i?.nome||ins)}"> ${i?.un||''}</td>
       <td>${fmt(i?.custo||0)}/${i?.un||''}</td><td><strong>${fmt((i?.custo||0)*qt)}</strong></td>
       <td><button class="btn btn-sm" onclick="removerDaFicha('${p.id}','${ins}')">Remover</button></td></tr>`;}).join('');
-  const emb=p.cat==='Bebidas'?0:(DB.insumos.embalagem?.custo||0);
+  const emb=0; // embalagem já está dentro da ficha completa
   const c=custoPrato(p),preco=precoDe(p),cmv=cmvPrato(p),[rot,cls]=semaforo(cmv);
-  const disponiveis=Object.values(DB.insumos).filter(i=>!(i.id in ficha));
+  const disponiveis=Object.values(DB.insumos).filter(i=>!(i.id in fichaDe(p)));
   return `<h3 style="margin-top:4px">Cálculo aberto — ${esc(p.nome)}</h3>
   <div class="table-wrap"><table><thead><tr><th>Ingrediente</th><th>Quantidade (editável)</th><th>Custo unitário</th><th>Custo no prato</th><th></th></tr></thead>
   <tbody>${linhas}
-  ${emb?`<tr><td>Embalagem</td><td>1 un</td><td>${fmt(emb)}/un</td><td><strong>${fmt(emb)}</strong></td><td></td></tr>`:''}
   </tbody></table></div>
   <div class="linha"><span>Custo total do prato</span><strong>${fmt(c)}</strong></div>
   <div class="linha"><span>Preço de venda</span><strong>${fmt(preco)}</strong></div>
@@ -3527,7 +3705,7 @@ function enviarRodada(id){
   if(!pendentes.length){toast('Nenhum item pendente para enviar');return;}
   const g=garcomPorId(c.garcomId);
   const obsItens=pendentes.filter(i=>i.obs).map(i=>i.q+'x '+prod(i.pid).nome+': '+i.obs).join(' · ');
-  const {pedido,faltas}=novoPedido('Balcão','Mesa '+(c.mesas||[c.mesa]).join('+')+(c.cliente?' · '+c.cliente:''),
+  const {pedido,faltas,semFicha}=novoPedido('Balcão','Mesa '+(c.mesas||[c.mesa]).join('+')+(c.cliente?' · '+c.cliente:''),
     pendentes.map(i=>({pid:i.pid,q:i.q,obs:i.obs||''})),'','balcao',
     ['Comanda digital · rodada '+c.rodadaAtual,g?'Garçom: '+g.nome:'',obsItens].filter(Boolean).join(' · '),{});
   pedido.comandaId=c.id;pedido.mesa=(c.mesas||[c.mesa])[0];pedido.mesas=c.mesas;
@@ -3539,7 +3717,8 @@ function enviarRodada(id){
   pendentes.forEach(i=>{i.pedidoId=pedido.id;i.enviadoEm=agora();});
   c.rodadaAtual=(c.rodadaAtual||1)+1;salvar();render();
   toast('Rodada enviada p/ cozinha — pedido #'+pedido.id+' no Gestor e no KDS'
-    +(faltas.length?' · insumos abaixo do mínimo: '+faltas.join(', '):''));}
+    +(faltas.length?' · insumos abaixo do mínimo: '+faltas.join(', '):'')
+    +(semFicha.length?' · ⚠ sem ficha técnica (estoque não baixou): '+semFicha.join(', '):''));}
 function entregarNaMesa(pedidoId){const p=DB.pedidos.find(x=>x.id===pedidoId);
   if(p){p.status='entregue';salvar();render();toast('Pedido #'+pedidoId+' entregue na Mesa '+(p.mesa||''));}}
 function transferirItensComanda(id){

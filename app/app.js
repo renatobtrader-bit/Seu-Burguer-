@@ -277,7 +277,8 @@ const PERMISSOES=[
    ['ver.rotas','Ver rotas de entrega'],['rotas.editar','Montar/editar rotas'],
    ['ver.monitor','Ver monitor TV'],['ver.checklists','Ver checklists'],
    ['checklists.executar','Executar checklists'],['checklists.modelos','Criar/editar modelos de checklist'],
-   ['checklists.relatorios','Ver relatório de conformidade dos checklists']]],
+   ['checklists.relatorios','Ver relatório de conformidade dos checklists'],
+   ['ver.assinatura','Ver assinatura/plano da empresa'],['plataforma.ver','Painel do dono do SaaS (todas as empresas)']]],
  ['Vendas',[['ver.cardapio','Ver cardápio digital'],['ver.clientes','Ver clientes'],
    ['clientes.editar','Editar clientes'],['ver.promocoes','Ver promoções e cupons'],
    ['promocoes.editar','Editar promoções/cupons'],['ver.fidelidade','Ver fidelidade'],
@@ -302,7 +303,7 @@ const PERMISSAO_TELA={dashboard:'ver.dashboard',pedidos:'ver.pedidos',kds:'ver.k
   fidelidade:'ver.fidelidade',bot:'ver.bot',estoque:'ver.estoque',insumos:'ver.insumos',
   inventario:'ver.inventario',baixas:'ver.baixas',dre:'ver.dre',importacao:'ver.importacao',
   precos:'ver.precos',custos:'ver.custos',contas:'ver.contas',financeiro:'ver.financeiro',
-  config:'ver.config',usuarios:'usuarios.ver',checklists:'ver.checklists'};
+  config:'ver.config',usuarios:'usuarios.ver',checklists:'ver.checklists',assinatura:'ver.assinatura',plataforma:'plataforma.ver'};
 const permsDe=lista=>Object.fromEntries(TODAS_PERMISSOES.map(id=>[id,lista.includes(id)]));
 function cargosPadrao(){return [
  {id:'super-admin',nome:'Super Admin',nivel:100,sistema:true,limiteDescontoPct:100,
@@ -310,19 +311,19 @@ function cargosPadrao(){return [
   perms:permsDe(TODAS_PERMISSOES)},
  {id:'gerente',nome:'Gerente',nivel:80,sistema:true,limiteDescontoPct:20,
   descricao:'Quase tudo: operação, equipe abaixo dele e DRE. Não altera o Super Admin nem cargos acima dele.',
-  perms:permsDe(TODAS_PERMISSOES.filter(id=>id!=='config.editar'))},
+  perms:permsDe(TODAS_PERMISSOES.filter(id=>id!=='config.editar'&&id!=='plataforma.ver'))},
  {id:'caixa',nome:'Caixa',nivel:60,sistema:true,limiteDescontoPct:10,
   descricao:'PDV, caixa, pedidos, clientes e ajuste de estoque. Sem DRE/financeiro completo.',
   perms:permsDe(['ver.dashboard','ver.pedidos','pedidos.criar','ver.salao','ver.garcom',
    'ver.pdv','caixa.operar','ver.entregas','ver.rotas','ver.monitor','ver.cardapio',
    'ver.clientes','clientes.editar','ver.promocoes','ver.fidelidade','ver.estoque',
    'estoque.ajustar','ver.insumos','ver.inventario','ver.baixas','baixas.lancar',
-   'ver.contas','ver.receituario','ver.checklists','checklists.executar'])},
+   'ver.contas','ver.receituario','ver.checklists','checklists.executar','ver.assinatura'])},
  {id:'atendimento',nome:'Atendimento',nivel:50,sistema:true,limiteDescontoPct:5,
   descricao:'Pedidos, cardápio digital, clientes, bot e salão.',
   perms:permsDe(['ver.dashboard','ver.pedidos','pedidos.criar','ver.salao','ver.garcom',
    'ver.monitor','ver.cardapio','ver.clientes','clientes.editar','ver.promocoes',
-   'ver.fidelidade','ver.bot','ver.receituario','ver.entregas','ver.rotas','ver.checklists','checklists.executar'])},
+   'ver.fidelidade','ver.bot','ver.receituario','ver.entregas','ver.rotas','ver.checklists','checklists.executar','ver.assinatura'])},
  {id:'montador',nome:'Cozinha / Montador',nivel:40,sistema:true,limiteDescontoPct:0,
   descricao:'KDS, receituário, estoque e baixas da cozinha.',
   perms:permsDe(['ver.kds','ver.receituario','ver.pedidos','ver.monitor','ver.estoque',
@@ -479,6 +480,55 @@ function conformidadeExecucoes(execucoes){
     porChecklist:porChave(e=>e.nome),porEquipe:porChave(e=>e.executor||'—')};}
 // === fim lógica pura checklists ===
 
+// === lógica pura: SaaS multi-empresas (testada em Node) ===
+// DEMONSTRAÇÃO: isolamento aqui é por chave separada no navegador.
+// Vender de verdade exige backend com empresa_id em todas as tabelas,
+// autenticação real e cobrança recorrente — ver PLANO-SAAS.md.
+const PLANOS_SAAS=[
+ {id:'essencial',nome:'Essencial',preco:79.90,limiteUsuarios:3,limiteMesas:10,
+  canais:['Balcão','Cardápio Digital','WhatsApp'],
+  telasBloqueadas:['dre','rotas','monitor','importacao','fidelidade','bot'],
+  descricao:'Para começar: pedidos, PDV, mesas, estoque, checklists e cardápio digital.'},
+ {id:'profissional',nome:'Profissional',preco:149.90,limiteUsuarios:10,limiteMesas:30,
+  canais:['Balcão','Cardápio Digital','WhatsApp','iFood','99Food','Keeta','Totem','Mesa QR'],
+  telasBloqueadas:['dre'],
+  descricao:'Operação completa: apps, totem, QR na mesa, rotas, monitor TV e equipe.'},
+ {id:'premium',nome:'Premium',preco:249.90,limiteUsuarios:0,limiteMesas:0,
+  canais:['Todos os canais'],telasBloqueadas:[],
+  descricao:'Tudo liberado, usuários e mesas ilimitados, DRE e suporte prioritário.'}];
+const planoPorId=id=>PLANOS_SAAS.find(p=>p.id===id)||PLANOS_SAAS[0];
+// status: ativa | teste | inadimplente (vencida) | bloqueada (manual)
+function statusAssinatura(empresa,hoje){
+  if(!empresa)return 'bloqueada';
+  if(empresa.bloqueada)return 'bloqueada';
+  if(empresa.testeAte&&empresa.testeAte>=hoje)return 'teste';
+  if(empresa.vencimento&&empresa.vencimento<hoje)return 'inadimplente';
+  return 'ativa';}
+const assinaturaBloqueia=(empresa,hoje)=>
+  ['bloqueada','inadimplente'].includes(statusAssinatura(empresa,hoje));
+function planoBloqueiaTela(empresa,tela){
+  if(!empresa||['dashboard','assinatura','plataforma','config'].includes(tela))return false;
+  return planoPorId(empresa.plano).telasBloqueadas.includes(tela);}
+function dentroDoLimite(plano,uso,limite){ // limite 0 = ilimitado
+  return !limite||uso<limite;}
+function mrrPlataforma(empresas,hoje){
+  return (empresas||[]).filter(e=>statusAssinatura(e,hoje)==='ativa')
+    .reduce((s,e)=>s+planoPorId(e.plano).preco,0);}
+const chaveDadosEmpresa=id=>id==='seu-burguer'?'seuburguer-mvp':'seuburguer-mvp-'+id;
+function empresasPadrao(hoje){
+  const emDias=d=>new Date(new Date(hoje+'T12:00:00').getTime()+d*86400000)
+    .toISOString().slice(0,10);
+  return [
+   {id:'seu-burguer',nome:'Seu Burguer',cnpj:'',cidade:'Santa Maria - RS',
+    plano:'premium',vencimento:emDias(25),testeAte:'',bloqueada:false,
+    corPrimaria:'#0b3d2e',corDestaque:'#c9a227',slogan:'Você merece o extraordinário',
+    criadoEm:'2026-12-27'},
+   {id:'demo-pizzaria',nome:'Pizzaria Demo (exemplo)',cnpj:'00.000.000/0001-00',
+    cidade:'Santa Maria - RS',plano:'profissional',vencimento:'',testeAte:emDias(9),
+    bloqueada:false,corPrimaria:'#7a1f1f',corDestaque:'#e8a13a',
+    slogan:'Pizza de verdade, todo dia',criadoEm:hoje}];}
+// === fim lógica pura SaaS ===
+
 let seq = 1000;
 
 // ---------- estado / persistência ----------
@@ -582,8 +632,61 @@ function seed(){
     automacao:{aceitarAutomatico:false,imprimirAoAceitar:true,avisarAtraso:true},
     notasLote:{emitirAoEntregar:false,serie:'1'},movimentacoes,precos:{},fichas:{},origens:{},canaisCfg,precosCanal,motoboys,contas,cupons,clientes,fidelidade,ifood:{aplicado:true,data:IFOOD_IMPORT.data,pedidoMinimo:IFOOD_IMPORT.pedidoMinimo}};
 }
+// ---------- plataforma SaaS multi-empresas (demonstração) ----------
+// Cada empresa tem sua chave de dados separada no navegador (isolamento da
+// demo). No backend de verdade: empresa_id em todas as tabelas + RLS.
+let SAAS;
+try{SAAS=JSON.parse(localStorage.getItem('seuburguer-saas'))||null;}catch(e){SAAS=null;}
+if(!SAAS||!SAAS.empresas){
+  SAAS={empresas:empresasPadrao(new Date().toISOString().slice(0,10)),
+    empresaAtivaId:'seu-burguer',auditoriaPlataforma:[]};
+  localStorage.setItem('seuburguer-saas',JSON.stringify(SAAS));}
+const salvarSaas=()=>localStorage.setItem('seuburguer-saas',JSON.stringify(SAAS));
+const empresaAtiva=()=>SAAS.empresas.find(e=>e.id===SAAS.empresaAtivaId)||SAAS.empresas[0];
+const marcaNome=()=>empresaAtiva()?.nome||'Seu Burguer';
+const marcaSlogan=()=>empresaAtiva()?.slogan||'Você merece o extraordinário';
+function registrarAuditoriaPlataforma(acao,detalhe){
+  SAAS.auditoriaPlataforma=SAAS.auditoriaPlataforma||[];
+  SAAS.auditoriaPlataforma.unshift({data:new Date().toISOString(),acao,detalhe});
+  if(SAAS.auditoriaPlataforma.length>200)SAAS.auditoriaPlataforma.length=200;
+  salvarSaas();}
+function aplicarMarcaEmpresa(){
+  const e=empresaAtiva();if(!e)return;
+  const raiz=document.documentElement.style;
+  if(e.corPrimaria){raiz.setProperty('--green-900',e.corPrimaria);
+    raiz.setProperty('--green-950',e.corPrimaria);raiz.setProperty('--green-800',e.corPrimaria);}
+  if(e.corDestaque){raiz.setProperty('--gold',e.corDestaque);}
+  document.title=e.nome+' — Gestão';
+  const bt=document.querySelector('.brand-text');
+  if(bt)bt.innerHTML='<strong></strong><small></small>',
+    bt.querySelector('strong').textContent=e.nome,
+    bt.querySelector('small').textContent='Gestão · '+(e.cidade||'');
+  const h1=document.querySelector('#login h1');if(h1)h1.textContent=e.nome;
+  const sub=document.querySelector('.login-sub');if(sub)sub.textContent=e.slogan||'';
+  const foot=document.querySelector('.foot');
+  if(foot)foot.textContent=e.nome+' · '+(e.cidade||'')+' · Plano '
+    +planoPorId(e.plano).nome+' · Dados de demonstração, sem integrações reais.';}
+function trocarEmpresa(id,suporte){
+  const alvo=SAAS.empresas.find(e=>e.id===id);if(!alvo)return;
+  salvar(); // grava a empresa atual na chave dela antes de trocar
+  SAAS.empresaAtivaId=id;salvarSaas();
+  if(suporte){sessionStorage.setItem('sb-suporte',alvo.nome);
+    registrarAuditoriaPlataforma('Suporte: entrou como empresa',alvo.nome);}
+  else sessionStorage.removeItem('sb-suporte');
+  location.reload();}
+function seedEmpresaNova(empresa,donoNome,donoLogin,donoPin){
+  const novo=seed();
+  novo.pedidos=[];novo.clientes=[];novo.contas=[];novo.comandas=[];novo.rotas=[];
+  novo.caixas=[];novo.movimentacoes=[];novo.auditoria=[];novo.baixas=[];
+  novo.inventarios=[];novo.checklistExecucoes=[];novo.checklistPendencias=[];
+  novo.importacoes=[];novo.mesasReservas={};
+  novo.usuarios=[{id:'user-dono-'+empresa.id,nome:donoNome,login:donoLogin,pin:donoPin,
+    cargoId:'super-admin',ativo:true,telefone:'',admissao:new Date().toISOString().slice(0,10),
+    expiraEm:'',garcomId:null,motoboyId:null}];
+  novo.empresaId=empresa.id;
+  return novo;}
 let DB;
-try{DB=JSON.parse(localStorage.getItem('seuburguer-mvp'))||null;}catch(e){DB=null;}
+try{DB=JSON.parse(localStorage.getItem(chaveDadosEmpresa(SAAS.empresaAtivaId)))||null;}catch(e){DB=null;}
 function aplicarProdutosNovos(){(DB.produtosNovos||[]).forEach(p=>{
   if(!CARDAPIO.find(x=>x.id===p.id))CARDAPIO.push(p);});}
 if(!DB||!DB.config){DB=seed();aplicarItensIfood();salvar();}else{seq=DB.seq||1000;
@@ -652,8 +755,8 @@ if(!DB||!DB.config){DB=seed();aplicarItensIfood();salvar();}else{seq=DB.seq||100
         &&String(m.motivo||'').startsWith('Pedido #'+p.id+' '));});
   aplicarProdutosNovos();
   salvar();}
-function salvar(){DB.seq=seq;localStorage.setItem('seuburguer-mvp',JSON.stringify(DB));}
-function resetDemo(){if(confirm('Apagar os dados desta demonstração e voltar aos exemplos?')){localStorage.removeItem('seuburguer-mvp');DB=seed();salvar();pedidoAberto=null;toast('Demonstração resetada');render();}}
+function salvar(){DB.seq=seq;DB.empresaId=SAAS.empresaAtivaId;localStorage.setItem(chaveDadosEmpresa(SAAS.empresaAtivaId),JSON.stringify(DB));}
+function resetDemo(){if(confirm('Apagar os dados desta demonstração e voltar aos exemplos?')){localStorage.removeItem(chaveDadosEmpresa(SAAS.empresaAtivaId));DB=seed();DB.empresaId=SAAS.empresaAtivaId;salvar();pedidoAberto=null;toast('Demonstração resetada');render();}}
 // ---------- controle de caixa (runtime) ----------
 const caixaAberto=()=>caixaAbertoDe(DB.caixas);
 // Lança pagamentos no caixa aberto (uma vez por pagamento: marca caixaLancado).
@@ -866,6 +969,8 @@ const ICONS={
   fidelidade:'<path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6C19 16.4 12 21 12 21Z"/>',
   clientes:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 15.2c2.6.2 4.7 1.7 5.5 4.8"/>',
   contas:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 14h4M7 17h7"/>',
+  assinatura:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+  plataforma:'<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18M7 21h10"/>',
   checklists:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="m9 12 2 2 4-4M9 7h6"/>',
   usuarios:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M16 11l2 2 4-4"/>',
   config:'<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/>',
@@ -874,7 +979,7 @@ const ico=(n,s=18)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="n
 const NAV=[
   ['Operação',[['dashboard','Dashboard'],['pedidos','Pedidos'],['kds','Cozinha · KDS'],['receituario','Receituário'],['salao','Salão · Mesas'],['garcom','Garçom'],['garcons','Garçons'],['pdv','Caixa / PDV'],['entregas','Entregas · Motoboys'],['rotas','Rotas de entrega'],['monitor','Monitor TV'],['checklists','Checklists']]],
   ['Vendas',[['cardapio','Cardápio Digital'],['clientes','Clientes'],['promocoes','Promoções e cupons'],['fidelidade','Fidelidade'],['bot','Bot WhatsApp']]],
-  ['Gestão',[['estoque','Estoque'],['insumos','Insumos'],['inventario','Inventário'],['baixas','Baixas e perdas'],['dre','DRE — resultado'],['importacao','Importação em massa'],['precos','Preços por canal'],['custos','Custos & CMV'],['contas','Contas a pagar/receber'],['financeiro','Financeiro'],['usuarios','Usuários e acessos'],['config','Configurações']]],
+  ['Gestão',[['estoque','Estoque'],['insumos','Insumos'],['inventario','Inventário'],['baixas','Baixas e perdas'],['dre','DRE — resultado'],['importacao','Importação em massa'],['precos','Preços por canal'],['custos','Custos & CMV'],['contas','Contas a pagar/receber'],['financeiro','Financeiro'],['usuarios','Usuários e acessos'],['assinatura','Assinatura / plano'],['plataforma','Painel SaaS'],['config','Configurações']]],
 ];
 const canalClass=c=>({'iFood':'ch-ifood','99Food':'ch-99food','Keeta':'ch-keeta','WhatsApp':'ch-whatsapp','Balcão':'ch-balcao','Cardápio Digital':'ch-cardapio','Totem':'ch-totem','Mesa QR':'ch-mesaqr'}[c]||'ch-balcao');
 const canalBadge=c=>`<span class="ch ${canalClass(c)}">${c}</span>`;
@@ -909,7 +1014,7 @@ function usuarioAtual(){
     cargoId:cargo?.id,garcomId:sess.garcomId||null,motoboyId:sess.motoboyId||null,cargo};}
 const cargoAtual=()=>usuarioAtual().cargo||null;
 const pode=perm=>podeCom(cargoAtual(),perm);
-const podeVerTela=t=>!PERMISSAO_TELA[t]||pode(PERMISSAO_TELA[t]);
+const podeVerTela=t=>(!PERMISSAO_TELA[t]||pode(PERMISSAO_TELA[t]))&&!planoBloqueiaTela(empresaAtiva(),t);
 function primeiraTelaPermitida(){
   for(const [,itens] of NAV)for(const [id] of itens)if(podeVerTela(id))return id;
   return 'dashboard';}
@@ -942,6 +1047,7 @@ function montarMenu(){
   ).join('');
 }
 function ir(t){
+  if(planoBloqueiaTela(empresaAtiva(),t)){toast('Módulo fora do plano '+planoPorId(empresaAtiva().plano).nome+' — veja em Assinatura / plano');return;}
   if(!podeVerTela(t)){toast('Seu cargo ('+(usuarioAtual().perfil||'—')
     +') não tem acesso a essa tela');return;}
   tela=t;document.getElementById('sidebar').classList.remove('open');montarMenu();render();window.scrollTo(0,0);}
@@ -969,6 +1075,7 @@ document.getElementById('login-form').addEventListener('submit',e=>{
   entrar();
 });
 function entrar(){
+  aplicarMarcaEmpresa();
   const u=usuarioAtual();
   document.getElementById('login').hidden=true;
   document.getElementById('shell').hidden=false;
@@ -989,7 +1096,7 @@ function render(){
   if(!podeVerTela(tela))tela=primeiraTelaPermitida();
   ({dashboard:telaDashboard,pedidos:telaPedidos,kds:telaKDS,pdv:telaPDV,entregas:telaEntregas,rotas:telaRotas,monitor:telaMonitor,cardapio:telaCardapio,
     receituario:telaReceituario,salao:telaSalao,garcom:telaGarcom,garcons:telaGarcons,clientes:telaClientes,promocoes:telaPromocoes,fidelidade:telaFidelidade,estoque:telaEstoque,insumos:telaInsumos,inventario:telaInventario,baixas:telaBaixas,dre:telaDRE,importacao:telaImportacao,precos:telaPrecos,
-    custos:telaCustos,contas:telaContas,financeiro:telaFinanceiro,bot:telaBot,config:telaConfig,usuarios:telaUsuarios,checklists:telaChecklists}[tela])();
+    custos:telaCustos,contas:telaContas,financeiro:telaFinanceiro,bot:telaBot,config:telaConfig,usuarios:telaUsuarios,checklists:telaChecklists,assinatura:telaAssinatura,plataforma:telaPlataforma}[tela])();
   // transição só ao trocar de tela (re-render na mesma tela não pisca)
   if(tela!==telaAnterior){telaAnterior=tela;const el=app();
     el.classList.remove('tela-entrando');void el.offsetWidth;el.classList.add('tela-entrando');
@@ -1009,6 +1116,7 @@ function telaDashboard(){
   const abertos=DB.pedidos.filter(p=>['novo','preparando'].includes(p.status)).length;
   app().innerHTML=head('Dashboard','Visão do dia em todos os canais · dados de demonstração',
     `<button class="btn" onclick="simularPedido()">Simular pedido chegando</button><button class="btn btn-gold" onclick="ir('pedidos')">Ver pedidos</button>`)
+  +avisoAssinaturaDashboard()
   +avisoChecklistsDashboard()
   +`<div class="grid">
     ${kpiCard(fmt(fat),'Faturamento de hoje')}
@@ -1269,7 +1377,7 @@ function simularPedido(){
 function imprimirComanda(id){
   const p=DB.pedidos.find(x=>x.id===id);
   document.getElementById('comanda-print').innerHTML=`
-   <h2>SEU BURGUER</h2><div style="text-align:center">Você merece o extraordinário<br>Rua Tuiuti, 2083 — Santa Maria/RS<br>(55) 99170-1028</div><hr>
+   <h2>${esc(marcaNome().toUpperCase())}</h2><div style="text-align:center">${esc(marcaSlogan())}<br>${esc(empresaAtiva().cidade||'')}</div><hr>
    <div><strong>PEDIDO #${p.id}</strong> — ${p.canal}<br>${new Date(p.criado).toLocaleString('pt-BR')}<br>
    Cliente: ${esc(p.cliente)}${numeroDaCompra(p)?' — '+rotuloCompra(numeroDaCompra(p)).toUpperCase():''}<br>Tipo: ${p.tipo}</div><hr>
    ${p.itens.map(i=>`<div>${i.q}x ${prod(i.pid).nome} (${fmt(precoItemPedido(p,i))}) .... ${fmt(precoItemPedido(p,i)*i.q)}</div>`).join('')}
@@ -1552,7 +1660,7 @@ function renderMontagem(){
       <div class="montagem-vista-col">
         <h3 class="montagem-vista-titulo">Vista explodida — montagem de baixo pra cima</h3>
         ${vistaExplodidaHTML(p)}
-        <p class="montagem-slogan">Você merece o extraordinário</p>
+        <p class="montagem-slogan">${esc(marcaSlogan())}</p>
       </div>
     </div>
     <footer class="montagem-rodape">
@@ -2226,7 +2334,7 @@ function imprimirCaixa(id){
   if(!cx){toast('Nenhum caixa para imprimir');return;}
   const s=saldoCaixa(cx);const conf=cx.conferencia;
   document.getElementById('comanda-print').innerHTML=`
-   <h2>SEU BURGUER</h2><div style="text-align:center">Você merece o extraordinário<br>
+   <h2>${esc(marcaNome().toUpperCase())}</h2><div style="text-align:center">${esc(marcaSlogan())}<br>
    Rua Tuiuti, 2083 — Santa Maria/RS<br>(55) 99170-1028</div><hr>
    <div><strong>RELATÓRIO DE CAIXA — ${esc(cx.nome)}</strong><br>
    Responsável: ${esc(cx.responsavel)}<br>
@@ -2295,12 +2403,12 @@ function finalizarDigital(){
   const {pedido}=novoPedido('Cardápio Digital',nome,r.itens,pag,tipo,obs,
     {desconto,clienteId:cli?cli.id:null,telefone:tel,endereco:end});
   carrinhoDigital={};pedidoAberto=pedido.id;
-  const texto=encodeURIComponent(`Olá, Seu Burguer! Fiz o pedido #${pedido.id} pelo cardápio digital (${fmt(pedido.total)}). Pode confirmar?`);
+  const texto=encodeURIComponent(`Olá, ${marcaNome()}! Fiz o pedido #${pedido.id} pelo cardápio digital (${fmt(pedido.total)}). Pode confirmar?`);
   app().innerHTML=`<div class="card empty" style="padding:48px">
     <h1>Pedido #${pedido.id} recebido</h1>
     ${pedido.descontoValor?`<p>Subtotal ${fmt(pedido.subtotal)} · desconto do cupom ${esc(codigo)}: <span class="ok">− ${fmt(pedido.descontoValor)}</span></p>`:''}
     <p>Total: <strong>${fmt(pedido.total)}</strong> · Pagamento: ${esc(pag)} · ${tipo}</p>
-    ${pedido.numeroCompra?`<p>${pedido.numeroCompra===1?'Seja bem-vindo(a) ao Seu Burguer — é a sua <strong>1ª compra</strong> com a gente!':`É a sua <strong>${pedido.numeroCompra}ª compra</strong> com a gente. Obrigado pela preferência!`}</p>`:''}
+    ${pedido.numeroCompra?`<p>${pedido.numeroCompra===1?'Seja bem-vindo(a) ao '+esc(marcaNome())+' — é a sua <strong>1ª compra</strong> com a gente!':`É a sua <strong>${pedido.numeroCompra}ª compra</strong> com a gente. Obrigado pela preferência!`}</p>`:''}
     ${cli?`<p class="small muted">Fidelidade: +${pedido.pontosGanhos} pontos · saldo ${cli.pontos} pontos</p>`:''}
     <p style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px">
       <a class="btn btn-gold" target="_blank" rel="noopener" href="https://wa.me/5555991701028?text=${texto}">Confirmar no WhatsApp</a>
@@ -3804,7 +3912,7 @@ function telaConfig(){
       <button class="btn btn-gold" onclick="entrarMonitorTV()">Abrir monitor TV</button></p>
   </div>
   <div class="card" style="margin-top:16px"><h3>Dados da loja</h3>
-    <div class="linha"><span>Nome</span><strong>Seu Burguer</strong></div>
+    <div class="linha"><span>Nome</span><strong>${esc(marcaNome())}</strong></div>
     <div class="linha"><span>Endereço</span><strong>Rua Tuiuti, 2083 — Centro, Santa Maria/RS · 97050-421</strong></div>
     <div class="linha"><span>Horário</span><strong>Todos os dias, das 11h às 23h</strong></div>
     <div class="linha"><span>WhatsApp</span><strong>(55) 99170-1028</strong></div>
@@ -4355,6 +4463,9 @@ function mesaBuscar(v){mesaBusca=v;render();
   if(el){el.focus();try{el.setSelectionRange(v.length,v.length);}catch(e){}}}
 function criarMesa(){
   const total=DB.mesas.total||12;
+  const planoEmp=planoPorId(empresaAtiva().plano);
+  if(!dentroDoLimite(planoEmp,total,planoEmp.limiteMesas)){
+    toast('Limite de mesas do plano '+planoEmp.nome+' atingido — upgrade em Assinatura / plano');return;}
   if(total>=60){toast('Limite de 60 mesas na demonstração');return;}
   DB.mesas.total=total+1;salvar();render();toast('Mesa '+(total+1)+' criada');}
 function aplicarQtdMesas(){
@@ -4747,7 +4858,7 @@ function imprimirContaMesa(id){
   const c=comandaPorId(id);const t=totaisComanda(c);const g=garcomPorId(c.garcomId);
   const divP=dividirPorPessoa(t.total,c.pessoas);
   document.getElementById('comanda-print').innerHTML=`
-   <h2>SEU BURGUER</h2><div style="text-align:center">Você merece o extraordinário<br>Rua Tuiuti, 2083 — Santa Maria/RS<br>(55) 99170-1028</div><hr>
+   <h2>${esc(marcaNome().toUpperCase())}</h2><div style="text-align:center">${esc(marcaSlogan())}<br>${esc(empresaAtiva().cidade||'')}</div><hr>
    <div><strong>CONTA — MESA ${(c.mesas||[c.mesa]).join(' + ')}</strong><br>${new Date().toLocaleString('pt-BR')}
    <br>Garçom: ${esc(g?.nome||'—')} · ${c.pessoas} pessoa(s)${c.cliente?'<br>Cliente: '+esc(c.cliente):''}</div><hr>
    ${c.itens.filter(i=>!i.cancelado).map(i=>`<div>${i.q}x ${esc(prod(i.pid)?.nome||i.pid)} .... ${fmt(i.precoUnit*i.q)}${i.obs?'<br>&nbsp;&nbsp;Obs.: '+esc(i.obs):''}</div>`).join('')}<hr>
@@ -4952,7 +5063,7 @@ function rotacionarTodosCodigos(){
 function imprimirQRMesas(){
   const total=DB.mesas.total||12;
   document.getElementById('comanda-print').innerHTML=
-    '<h2>SEU BURGUER</h2><div style="text-align:center">Você merece o extraordinário<br>Escaneie o QR da sua mesa e peça pelo celular</div>'
+    '<h2>'+esc(marcaNome().toUpperCase())+'</h2><div style="text-align:center">'+esc(marcaSlogan())+'<br>Escaneie o QR da sua mesa e peça pelo celular</div>'
     +Array.from({length:total},(_,i)=>i+1).filter(n=>!DB.mesaQR.desativadas[n]).map(n=>
       `<div style="text-align:center;page-break-inside:avoid;margin:18px 0"><strong style="font-size:20px">MESA ${n}</strong>
        <div style="width:180px;height:180px;margin:8px auto">${qrSVG(linkMesaQR(n),5)}</div>
@@ -5087,7 +5198,7 @@ function renderModoMesa(){
       </div>`;
   }
   overlayCliente(`<div class="cliente-wrap">
-    <header class="cliente-head"><div><strong>Seu Burguer</strong><small>Você merece o extraordinário</small></div>
+    <header class="cliente-head"><div><strong>${esc(marcaNome())}</strong><small>${esc(marcaSlogan())}</small></div>
       <span class="cliente-mesa">Mesa ${n}</span>
       <button class="icon-btn" onclick="fecharModoMesa()" aria-label="Sair">×</button></header>
     <nav class="cliente-abas" aria-label="Mesa ${n}">
@@ -5155,7 +5266,7 @@ function mesaConfirmarPagamento(forma,valor){
     fecharComanda(c.id);
     overlayCliente(`<div class="cliente-wrap" style="text-align:center;padding-top:60px">
       ${sucessoCheckHTML()}<h1>Obrigado! 🎩</h1><p>Conta da Mesa ${modoMesa.mesa} paga (${fmt(t.total)}).</p>
-      <p class="muted">Você merece o extraordinário.</p>
+      <p class="muted">${esc(marcaSlogan())}.</p>
       <button class="btn btn-gold btn-lg" onclick="fecharModoMesa()">Fechar</button></div>`,'mesa-sucesso');
     return;}
   modoMesa.etapa='comanda';renderModoMesa();
@@ -5239,8 +5350,8 @@ function renderTotem(){
   let corpo='';
   if(totem.etapa==='inicio'){
     corpo=`<div class="totem-inicio" onclick="totem.etapa='local';renderTotem()">
-      <div class="totem-logo">🎩🍔</div><h1>Seu Burguer</h1>
-      <p class="totem-slogan">Você merece o extraordinário</p>
+      <div class="totem-logo">🎩🍔</div><h1>${esc(marcaNome())}</h1>
+      <p class="totem-slogan">${esc(marcaSlogan())}</p>
       <div class="totem-toque">👆 Toque para pedir</div>
       <p class="small" style="opacity:.8">${esc(DB.totem.nome||'Totem')} · Rua Tuiuti, 2083 · 11h às 23h</p></div>`;
   }else if(totem.etapa==='local'){
@@ -5895,7 +6006,7 @@ function renderMonitorTV(){
       :'<div class="tv-vazio">—</div>'}</div></section>`;
   el.innerHTML=`<div class="tv-wrap">
     <header class="tv-topo">
-      <div class="tv-marca">🎩🍔 <strong>Seu Burguer</strong>
+      <div class="tv-marca">🎩🍔 <strong>${esc(marcaNome())}</strong>
         <small>Você merece o extraordinário</small></div>
       <div class="tv-relogio">${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
         <small>${new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'})}</small></div>
@@ -5996,7 +6107,7 @@ function salvarUsuario(){
   if(DB.usuarios.some(x=>x.login===login&&x.id!==f.id)){toast('Já existe usuário com esse login');return;}
   const cargoNovo=cargoPorIdEm(DB.cargos,f.cargoId);
   if(!cargoNovo){toast('Escolha um cargo');return;}
-  if(ehSuperAdmin(cargoNovo)&&f.id!=='user-renato'){
+  if(ehSuperAdmin(cargoNovo)&&!f.id){
     toast('O cargo Super Admin é só do Renato');return;}
   if(!podeGerenciarNivel(ator,cargoNovo.nivel)
     &&!(f.id&&cargoNovo.id===DB.usuarios.find(x=>x.id===f.id)?.cargoId)){
@@ -6014,6 +6125,9 @@ function salvarUsuario(){
     registrarAuditoria('Usuário editado',nome+' ('+login+') · cargo '+cargoNovo.nome);
     toast('Usuário atualizado: '+nome,'sucesso');
   }else{
+    const planoEmp=planoPorId(empresaAtiva().plano);
+    if(!dentroDoLimite(planoEmp,DB.usuarios.filter(x=>x.ativo).length,planoEmp.limiteUsuarios)){
+      toast('Limite de usuários do plano '+planoEmp.nome+' atingido — faça upgrade em Assinatura / plano');return;}
     if(!f.pin||String(f.pin).length<4){toast('Defina um PIN de pelo menos 4 dígitos');return;}
     DB.usuarios.push({id:'user-'+(++seq),nome,login,pin:String(f.pin),cargoId:f.cargoId,
       telefone:f.telefone.trim(),admissao:f.admissao||hojeISO(),expiraEm:f.expiraEm||'',
@@ -6549,10 +6663,183 @@ function telaChecklists(){
     :abaChecklists==='relatorio'?abaRelatorioChecklistHTML()
     :abaChecklistsHojeHTML());}
 
+// ---------- SaaS: assinatura da empresa + painel do dono da plataforma ----------
+const ROTULO_ASSINATURA={ativa:'✅ Ativa',teste:'🧪 Em teste',
+  inadimplente:'🔴 Inadimplente (vencida)',bloqueada:'⛔ Bloqueada'};
+function avisoAssinaturaDashboard(){
+  const e=empresaAtiva();const st=statusAssinatura(e,hojeISOCheck());
+  const suporte=sessionStorage.getItem('sb-suporte');
+  let html='';
+  if(suporte)html+=`<div class="card" style="border-color:#bcd3f2;background:#eef4fd;margin-bottom:14px">
+    🛟 <strong>Modo suporte:</strong> você está dentro da empresa <strong>${esc(suporte)}</strong> como dono da plataforma.
+    <button class="btn btn-sm" style="margin-left:8px" onclick="trocarEmpresa('seu-burguer')">Voltar ao Seu Burguer</button></div>`;
+  if(assinaturaBloqueia(e,hojeISOCheck()))
+    html+=`<div class="card" style="border-color:#f0c4c0;background:#fdf0ef;margin-bottom:14px">
+      <strong>Assinatura ${st==='bloqueada'?'bloqueada':'vencida'}.</strong>
+      Modo somente leitura/aviso nesta demonstração — regularize em
+      <button class="btn btn-sm" onclick="ir('assinatura')">Assinatura / plano</button></div>`;
+  else if(st==='teste')
+    html+=`<div class="card" style="border-color:#ead9a0;background:var(--gold-soft);margin-bottom:14px">
+      🧪 Período de teste até <strong>${(e.testeAte||'').split('-').reverse().join('/')}</strong>
+      no plano ${planoPorId(e.plano).nome}.</div>`;
+  return html;}
+function cartoesPlanosHTML(empresa,acao){
+  return `<div class="grid">${PLANOS_SAAS.map(p=>`<div class="card"
+    style="${empresa.plano===p.id?'outline:2px solid var(--gold)':''}">
+    <h3>${p.nome} ${empresa.plano===p.id?'· plano atual':''}</h3>
+    <div class="kpi">${fmt(p.preco)}<span class="small muted">/mês</span></div>
+    <p class="small muted">${p.descricao}</p>
+    <p class="small">Usuários: <strong>${p.limiteUsuarios||'ilimitados'}</strong> ·
+      Mesas: <strong>${p.limiteMesas||'ilimitadas'}</strong><br>
+      Canais: ${p.canais.join(', ')}</p>
+    ${acao&&empresa.plano!==p.id?`<button class="btn btn-gold btn-sm"
+      onclick="${acao}('${empresa.id}','${p.id}')">Mudar para ${p.nome}</button>`:''}
+  </div>`).join('')}</div>`;}
+function trocarPlanoEmpresa(empresaId,planoId){
+  const e=SAAS.empresas.find(x=>x.id===empresaId);if(!e)return;
+  const de=planoPorId(e.plano).nome;e.plano=planoId;
+  if(e.testeAte&&e.testeAte<hojeISOCheck())e.testeAte='';
+  e.vencimento=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
+  e.bloqueada=false;salvarSaas();
+  registrarAuditoriaPlataforma('Plano alterado',e.nome+': '+de+' → '+planoPorId(planoId).nome);
+  registrarAuditoria('Assinatura: plano alterado',de+' → '+planoPorId(planoId).nome);
+  toast(e.nome+' agora está no plano '+planoPorId(planoId).nome,'sucesso');render();}
+function telaAssinatura(){
+  const e=empresaAtiva();const plano=planoPorId(e.plano);
+  const st=statusAssinatura(e,hojeISOCheck());
+  const usuariosAtivos=DB.usuarios.filter(u=>u.ativo).length;
+  app().innerHTML=head('Assinatura / plano',
+    esc(e.nome)+' · '+(e.cidade||'')+(e.cnpj?' · CNPJ '+esc(e.cnpj):''))
+  +`<div class="grid">
+    ${kpiCard(plano.nome,'Plano atual · '+fmt(plano.preco)+'/mês')}
+    ${kpiCard(ROTULO_ASSINATURA[st],'Status da assinatura')}
+    ${kpiCard(st==='teste'?(e.testeAte||'').split('-').reverse().join('/')
+      :(e.vencimento||'—').split('-').reverse().join('/'),
+      st==='teste'?'Teste termina em':'Próximo vencimento')}
+    ${kpiCard(usuariosAtivos+' / '+(plano.limiteUsuarios||'∞'),'Usuários ativos')}
+    ${kpiCard((DB.mesas.total||12)+' / '+(plano.limiteMesas||'∞'),'Mesas')}
+  </div>
+  <h2>Planos</h2>${cartoesPlanosHTML(e,'trocarPlanoEmpresa')}
+  <div class="card" style="margin-top:16px"><h3>Marca da empresa (white-label)</h3>
+    <div class="form-grid">
+      <div><label>Nome</label><input id="emp-nome" value="${esc(e.nome)}"></div>
+      <div><label>Cidade</label><input id="emp-cidade" value="${esc(e.cidade||'')}"></div>
+      <div><label>CNPJ</label><input id="emp-cnpj" value="${esc(e.cnpj||'')}" placeholder="00.000.000/0001-00"></div>
+      <div><label>Slogan</label><input id="emp-slogan" value="${esc(e.slogan||'')}"></div>
+      <div><label>Cor primária</label><input id="emp-cor1" type="color" value="${esc(e.corPrimaria||'#0b3d2e')}"></div>
+      <div><label>Cor de destaque</label><input id="emp-cor2" type="color" value="${esc(e.corDestaque||'#c9a227')}"></div>
+    </div>
+    <p style="margin-top:12px"><button class="btn btn-gold" onclick="salvarMarcaEmpresa()">Salvar marca</button>
+    <span class="small muted">Reflete no login, menu, totem, QR da mesa, cardápio digital e monitor TV.</span></p></div>
+  <p class="small muted" style="margin-top:12px">Demonstração: troca de plano e cobrança aqui são simuladas.
+    Cobrança recorrente de verdade (Pix/cartão/boleto com gateway), bloqueio automático e
+    isolamento no servidor exigem backend — ver PLANO-SAAS.md.</p>`;}
+function salvarMarcaEmpresa(){
+  const e=empresaAtiva();
+  e.nome=document.getElementById('emp-nome').value.trim()||e.nome;
+  e.cidade=document.getElementById('emp-cidade').value.trim();
+  e.cnpj=document.getElementById('emp-cnpj').value.trim();
+  e.slogan=document.getElementById('emp-slogan').value.trim();
+  e.corPrimaria=document.getElementById('emp-cor1').value;
+  e.corDestaque=document.getElementById('emp-cor2').value;
+  salvarSaas();aplicarMarcaEmpresa();
+  registrarAuditoria('Marca da empresa atualizada',e.nome);
+  toast('Marca atualizada','sucesso');render();}
+let formEmpresaNova=null;
+function abrirFormEmpresaNova(){
+  formEmpresaNova={nome:'',cnpj:'',cidade:'',plano:'profissional',
+    donoNome:'',donoLogin:'',donoPin:'1234',corPrimaria:'#0b3d2e',
+    corDestaque:'#c9a227',slogan:''};render();}
+function criarEmpresaSaas(){
+  const v=id=>document.getElementById(id).value.trim();
+  const nome=v('ne-nome'),donoNome=v('ne-dono'),donoLogin=v('ne-login').toLowerCase(),
+    donoPin=v('ne-pin');
+  if(!nome||!donoNome||!donoLogin){toast('Informe empresa, dono e login do dono');return;}
+  if(!/^[a-z0-9._-]+$/.test(donoLogin)){toast('Login só com letras, números, ponto, hífen ou _');return;}
+  if(donoPin.length<4){toast('PIN do dono com pelo menos 4 dígitos');return;}
+  const id='emp-'+(++seq);
+  const empresa={id,nome,cnpj:v('ne-cnpj'),cidade:v('ne-cidade'),
+    plano:document.getElementById('ne-plano').value,vencimento:'',
+    testeAte:new Date(Date.now()+14*86400000).toISOString().slice(0,10),
+    bloqueada:false,corPrimaria:document.getElementById('ne-cor1').value,
+    corDestaque:document.getElementById('ne-cor2').value,
+    slogan:v('ne-slogan'),criadoEm:hojeISOCheck()};
+  SAAS.empresas.push(empresa);salvarSaas();
+  const dados=seedEmpresaNova(empresa,donoNome,donoLogin,donoPin);
+  localStorage.setItem(chaveDadosEmpresa(id),JSON.stringify(dados));
+  registrarAuditoriaPlataforma('Empresa criada',nome+' · plano '
+    +planoPorId(empresa.plano).nome+' · teste de 14 dias · dono '+donoLogin);
+  formEmpresaNova=null;toast('Empresa "'+nome+'" criada em teste de 14 dias','sucesso');
+  render();}
+function alternarBloqueioEmpresa(id){
+  const e=SAAS.empresas.find(x=>x.id===id);if(!e)return;
+  if(id==='seu-burguer'){toast('O Seu Burguer é a sua empresa — não bloqueia');return;}
+  e.bloqueada=!e.bloqueada;salvarSaas();
+  registrarAuditoriaPlataforma(e.bloqueada?'Empresa bloqueada':'Empresa desbloqueada',e.nome);
+  toast(e.nome+(e.bloqueada?' bloqueada':' desbloqueada'));render();}
+function telaPlataforma(){
+  const hoje=hojeISOCheck();
+  const ativas=SAAS.empresas.filter(e=>statusAssinatura(e,hoje)==='ativa').length;
+  const teste=SAAS.empresas.filter(e=>statusAssinatura(e,hoje)==='teste').length;
+  const vencendo=SAAS.empresas.filter(e=>statusAssinatura(e,hoje)==='ativa'
+    &&e.vencimento&&e.vencimento<=new Date(Date.now()+7*86400000).toISOString().slice(0,10)).length;
+  const form=formEmpresaNova?`<div class="card" style="margin-bottom:16px">
+    <h3>Nova empresa cliente (teste de 14 dias)</h3>
+    <div class="form-grid">
+      <div><label>Nome do restaurante</label><input id="ne-nome" placeholder="Ex.: Pizzaria do Zé"></div>
+      <div><label>CNPJ</label><input id="ne-cnpj" placeholder="00.000.000/0001-00"></div>
+      <div><label>Cidade</label><input id="ne-cidade" placeholder="Santa Maria - RS"></div>
+      <div><label>Plano</label><select id="ne-plano">${PLANOS_SAAS.map(p=>
+        `<option value="${p.id}" ${p.id==='profissional'?'selected':''}>${p.nome} · ${fmt(p.preco)}/mês</option>`).join('')}</select></div>
+      <div><label>Nome do dono</label><input id="ne-dono"></div>
+      <div><label>Login do dono</label><input id="ne-login" placeholder="ex.: ze.pizzaria"></div>
+      <div><label>PIN do dono</label><input id="ne-pin" value="1234"></div>
+      <div><label>Slogan</label><input id="ne-slogan"></div>
+      <div><label>Cor primária</label><input id="ne-cor1" type="color" value="#0b3d2e"></div>
+      <div><label>Cor de destaque</label><input id="ne-cor2" type="color" value="#c9a227"></div>
+    </div>
+    <p style="margin-top:12px"><button class="btn btn-gold" onclick="criarEmpresaSaas()">Criar empresa</button>
+    <button class="btn" onclick="formEmpresaNova=null;render()">Cancelar</button></p></div>`:'';
+  app().innerHTML=head('Painel SaaS — dono da plataforma',
+    'Você, Renato, acima de todas as empresas clientes · demonstração sem backend',
+    '<button class="btn btn-gold" onclick="abrirFormEmpresaNova()">+ Nova empresa</button>')
+  +`<div class="grid">
+    ${kpiCard(fmt(mrrPlataforma(SAAS.empresas,hoje)),'MRR (assinaturas ativas)')}
+    ${kpiCard(SAAS.empresas.length,'Empresas clientes')}
+    ${kpiCard(ativas,'Assinaturas ativas')}
+    ${kpiCard(teste,'Em teste')}
+    ${kpiCard(vencendo,'Vencendo em até 7 dias')}
+  </div>`+form
+  +`<h2>Restaurantes clientes</h2>
+  <div class="table-wrap"><table><thead><tr><th>Empresa</th><th>Plano</th><th>Status</th>
+    <th>Vencimento/teste</th><th>Ações</th></tr></thead><tbody>
+  ${SAAS.empresas.map(e=>{const st=statusAssinatura(e,hoje);return `<tr>
+    <td><strong>${esc(e.nome)}</strong>${e.id===SAAS.empresaAtivaId?' <span class="badge">você está aqui</span>':''}
+      <div class="small muted">${esc(e.cidade||'')}${e.cnpj?' · '+esc(e.cnpj):''}</div></td>
+    <td>${planoPorId(e.plano).nome}<div class="small muted">${fmt(planoPorId(e.plano).preco)}/mês</div></td>
+    <td>${ROTULO_ASSINATURA[st]}</td>
+    <td>${(st==='teste'?e.testeAte:e.vencimento||'—').split('-').reverse().join('/')}</td>
+    <td style="white-space:nowrap">
+      <select onchange="trocarPlanoEmpresa('${e.id}',this.value)" aria-label="Trocar plano">
+        ${PLANOS_SAAS.map(p=>`<option value="${p.id}" ${e.plano===p.id?'selected':''}>${p.nome}</option>`).join('')}</select>
+      ${e.id!==SAAS.empresaAtivaId?`<button class="btn btn-sm" onclick="trocarEmpresa('${e.id}',true)">Entrar (suporte)</button>`:''}
+      ${e.id!=='seu-burguer'?`<button class="btn btn-sm" onclick="alternarBloqueioEmpresa('${e.id}')">${e.bloqueada?'Desbloquear':'Bloquear'}</button>`:''}
+    </td></tr>`;}).join('')}
+  </tbody></table></div>
+  <h2>Auditoria da plataforma</h2>
+  <div class="card">${(SAAS.auditoriaPlataforma||[]).slice(0,30).map(a=>
+    `<div class="linha"><span><strong>${esc(a.acao)}</strong> · ${esc(a.detalhe)}</span>
+     <span class="small muted">${new Date(a.data).toLocaleString('pt-BR')}</span></div>`).join('')
+    ||'<p class="muted">Nenhum registro ainda.</p>'}</div>
+  <p class="small muted" style="margin-top:12px">Nesta demonstração cada empresa guarda os dados numa chave
+    separada deste navegador e a troca recarrega o app. Para vender de verdade: backend multi-tenant
+    com <strong>empresa_id</strong> em tudo, login real, cobrança recorrente e LGPD — plano completo em PLANO-SAAS.md.</p>`;}
+
 // ---------- início ----------
 (function(){
   if(abrirMesaPorHash())return;
   try{const u=JSON.parse(sessionStorage.getItem('sb-user'));
     if(u&&(u.id||u.perfil)){entrar();return;}}catch(e){}
+  aplicarMarcaEmpresa();
   document.getElementById('login').hidden=false;
 })();

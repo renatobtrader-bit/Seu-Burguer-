@@ -767,3 +767,42 @@ Testado em Node (27 verificações de lógica: modelos padrão, recorrência,
 progresso/obrigatórios, atraso, conformidade, permissões) + fumaça da
 tela (iniciar, responder, concluir com PIN, pendência gerada/resolvida,
 abas, aviso no dashboard e visão do montador).
+
+### SaaS multi-empresas (vender o sistema para outros restaurantes)
+
+Pedido do Renato em 31/12/2026 — **demonstração** da estrutura, sem
+backend ainda (plano completo em `PLANO-SAAS.md`):
+
+- **Empresas isoladas**: Seu Burguer é a empresa 1, com os dados
+  preservados na chave original; cada outra empresa guarda cardápio,
+  pedidos, estoque, usuários, caixa e financeiro numa chave separada do
+  navegador. Trocar de empresa salva a atual e recarrega na outra.
+  Pizzaria Demo vem como exemplo em período de teste.
+- **White-label básico**: nome, cidade, CNPJ, slogan e cores por empresa,
+  refletindo em login, menu, totem, QR da mesa, cardápio digital,
+  comandas e monitor TV (editável em Assinatura / plano).
+- **Planos e limites**: Essencial R$ 79,90/mês (3 usuários, 10 mesas, sem
+  DRE/rotas/monitor/importação), Profissional R$ 149,90 (10 usuários, 30
+  mesas, apps + totem + QR, sem DRE) e Premium R$ 249,90 (tudo ilimitado).
+  Limite de usuários/mesas e módulo fora do plano bloqueiam com aviso de
+  upgrade.
+- **Assinatura da empresa**: plano atual, status (ativa, teste,
+  inadimplente, bloqueada), vencimento, uso x limites e troca de plano
+  simulada. Vencida/bloqueada mostra aviso e modo somente leitura;
+  teste mostra a data final no dashboard.
+- **Painel SaaS do Renato** (só ele, acima das empresas): MRR das
+  assinaturas ativas, empresas/ativas/teste/vencendo, **criar empresa**
+  com teste de 14 dias e dono próprio, trocar plano, bloquear/
+  desbloquear e **entrar como empresa para suporte** (faixa "modo
+  suporte" + auditoria da plataforma). Gerente não vê esse painel.
+- **Para vender de verdade** (backend): `empresa_id` em todas as tabelas
+  com isolamento no banco (RLS), login real com hash/2FA, cobrança
+  recorrente por gateway com webhook e régua de inadimplência, limites
+  conferidos na API, LGPD e onboarding — detalhado em `PLANO-SAAS.md`,
+  incluindo custos estimados e ordem sugerida (Fase 1 live já nasce com
+  `empresa_id`).
+
+Testado em Node (22 verificações: planos, status/vencimento, bloqueio de
+módulo por plano, limites, MRR, chaves isoladas, permissões) + fumaça de
+isolamento (criar empresa, trocar, dados do Seu Burguer intactos ao
+voltar, modo suporte, DRE bloqueado no Essencial, gerente sem painel).

@@ -524,3 +524,43 @@ Pedido do Renato em 30/12/2026 ("dá pra melhorar a transição de telas").
 Testado com fumaça em Node (29 verificações: entrada animada só na
 troca de tela, destaque do kanban, etapas do totem, check de sucesso,
 TV renderizando e todas as telas principais) + `node --check`.
+
+## Ficha de montagem da cozinha / Receituário (v16)
+
+Pedido do Renato em 31/12/2026: na tela da cozinha e na comanda, clicar
+num prato mostra como ele é feito, no mesmo estilo das imagens do
+receituário dele (foto real + ficha + vista explodida numerada).
+
+- **KDS**: cada item da comanda é clicável, com selo **👁 Ver montagem**.
+  Abre painel em **tela cheia** amigável pra cozinha: nome do prato bem
+  grande, **foto real** (recorte otimizado das páginas do receituário;
+  porções usam fotos do banco de mídia), **vista explodida numerada de
+  baixo pra cima** desenhada no app (camada colorida + número +
+  ingrediente + quantidade/padrão), ficha do item, ponto/preparo,
+  tempo (editável) e tempo-alvo do pedido.
+- **Observações em destaque**: obs. do item e obs. do pedido em faixa
+  dourada, e **adicionais pedidos** listados no topo do painel.
+- **Navegação entre itens** da mesma comanda (botões anterior/próximo,
+  chips com os itens, setas do teclado; Esc ou botão grande fecha).
+- Mesmo acesso no **detalhe do pedido** (kanban) e na **comanda de
+  mesa**, item a item.
+- **Tela Receituário** no menu (Operação): consulta rápida de todos os
+  pratos com busca e filtro por categoria. Perfil **Administrador**
+  edita quantidades da ficha, tempo, ponto e observação da casa —
+  quantidade editada reflete na vista explodida, no **custo/CMV** e na
+  baixa de estoque, porque a camada lê a ficha técnica (`fichaDe`).
+- Padrões do receituário respeitados: 1 fatia de queijo e 2 de bacon;
+  **Seu Monstro exatamente como está** (2 fatias de cheddar em cada
+  carne de 150 g e 3 fatias de bacon); molho 3 voltas de bisnaga;
+  pepperoni 4 fatias; Doritos e cebola caramelizada 20 g; onion ring
+  do Crocante 3 anéis; salada das tortilhas 20–25 g de cada item.
+  Adicionais, bebidas e itens importados geram a vista a partir da
+  ficha técnica/descrição, sem inventar ingrediente.
+- Fotos embutidas em miniatura (320 px, JPEG otimizado, duplicadas
+  compartilhadas) para o arquivo único continuar leve no celular.
+
+Testado em Node (94 verificações: camadas de todos os itens, padrões
+do Monstro/Queridinho/Gourmet, edição de ficha refletindo na camada e
+no custo, modal a partir de pedido/comanda com obs. e adicionais,
+navegação, botões no KDS/detalhe/comanda, tela Receituário e fumaça
+das telas principais) + `node --check`.

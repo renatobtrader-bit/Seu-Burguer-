@@ -841,3 +841,40 @@ Testado em Node com DOM simulado carregando o `app.js` real (24
 verificações: abrir, tick de 5s, pedido pronto + bip, PIN
 certo/errado/cancelar, fullscreen undefined/rejeitando, dados
 antigos, rotas e kanban sem regressão) + `node --check`.
+
+### Painel de senhas / chamada + entregar na mesa (31/12/2026)
+
+Pedido do Renato: faltava a tela de senhas dos pedidos do totem; os do
+QR da mesa já saem com a mesa certa para entregar quando prontos.
+
+- **Painel de senhas** (Operação → Painel de senhas, botão na tela de
+  login e nas Configurações): tela cheia estilo praça de alimentação,
+  com **PREPARANDO** e **PRONTO — RETIRE AQUI**, senhas bem grandes,
+  primeiro nome do cliente, **última chamada em destaque gigante**
+  (destaque animado + bip ao ficar pronto ou chamar de novo) e
+  histórico das chamadas recentes. Atualiza a cada 5s, preserva a
+  rolagem e sai com PIN em teclado numérico dentro da própria tela
+  (mesma proteção do Monitor TV no celular).
+- **Entregar na mesa**: pedidos do QR da mesa e do garçom não entram
+  na fila de senha — aparecem separados na faixa **ENTREGAR NA
+  MESA N** (com garçom e canal) assim que ficam prontos, e as mesas
+  ainda preparando são listadas abaixo. Delivery/apps continuam só
+  no **Monitor TV** dos teles (a fila dele agora é só delivery, sem
+  misturar senha/mesa).
+- **Senha sequencial do dia**: totem (T001…), balcão (B…) e retirada
+  (R…) seguem a mesma sequência diária, gerada ao criar o pedido,
+  mostrada ao cliente no fim do pedido do totem e impressa grande na
+  comanda (mesa imprime **ENTREGAR NA MESA N**). Rodada de mesa não
+  ganha senha.
+- **Chamar de novo**: botão no kanban, no detalhe do pedido, na faixa
+  "Prontos — chamar/entregar" do KDS e na prévia do painel; registra
+  a chamada no histórico e bipa no painel. Ficar pronto já registra a
+  primeira chamada automaticamente.
+- **Configurações do painel**: mostrar nome, som, faixa de mesas,
+  tempo que a senha pronta fica na tela e PIN de saída.
+- Demo já abre com exemplos: T001 preparando, T002 pronta, Mesa 5
+  (QR) pronta para entregar e Mesa 7 (garçom) preparando.
+  Testado em Node com DOM simulado carregando o `app.js` real
+  (36 verificações: filas, sequência, chamada/chamar de novo, painel,
+  PIN, monitor TV sem regressão, KDS, kanban e comanda) +
+  `node --check`.

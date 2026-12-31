@@ -135,6 +135,7 @@ function canaisCfgPadrao(){return {
   'Balcão':{acrescimo:0,comissao:0},'Cardápio Digital':{acrescimo:0,comissao:0},
   'WhatsApp':{acrescimo:0,comissao:0},'Totem':{acrescimo:0,comissao:0},'Mesa QR':{acrescimo:0,comissao:0},'iFood':{acrescimo:25,comissao:25},
   '99Food':{acrescimo:25,comissao:25},'Keeta':{acrescimo:25,comissao:25}};}
+function painelSenhasPadrao(){return {mostrarNome:true,som:true,pin:'1234',minutosNaTela:15,mostrarMesas:true};}
 function monitorTVPadrao(){return {canais:{'Balcão':true,'Cardápio Digital':true,'WhatsApp':true,'Totem':true,'Mesa QR':true,'iFood':true,'99Food':true,'Keeta':true},
   mostrarNome:true,som:true,pin:'1234',minutosEntregue:10,alertaMin:15};}
 function precosCanalPadrao(){
@@ -298,7 +299,7 @@ const TODAS_PERMISSOES=PERMISSOES.flatMap(([,itens])=>itens.map(([id])=>id));
 // tela -> permissão de visualização (menu e bloqueio de tela)
 const PERMISSAO_TELA={dashboard:'ver.dashboard',pedidos:'ver.pedidos',kds:'ver.kds',
   receituario:'ver.receituario',salao:'ver.salao',garcom:'ver.garcom',garcons:'ver.garcons',
-  pdv:'ver.pdv',entregas:'ver.entregas',rotas:'ver.rotas',monitor:'ver.monitor',
+  pdv:'ver.pdv',entregas:'ver.entregas',rotas:'ver.rotas',monitor:'ver.monitor',senhas:'ver.monitor',
   cardapio:'ver.cardapio',clientes:'ver.clientes',promocoes:'ver.promocoes',
   fidelidade:'ver.fidelidade',bot:'ver.bot',estoque:'ver.estoque',insumos:'ver.insumos',
   inventario:'ver.inventario',baixas:'ver.baixas',dre:'ver.dre',importacao:'ver.importacao',
@@ -580,6 +581,10 @@ function seed(){
     mk('Cardápio Digital','Juliana T. (demo)',[['queridinho',1],['batata150',1]],'Pix','pronto','delivery',22),
     mk('WhatsApp','Maria S. (demo)',[['combo-barato',1]],'Dinheiro na entrega','pronto','delivery',16),
     mk('99Food','Rafael D. (demo)',[['crocante',1],['refri-lata',1]],'Pago online (99Food)','pronto','delivery',11),
+    mk('Totem','Lucas T. (demo)',[['brabo',1],['batata150',1]],'Pix','preparando','balcao',6),
+    mk('Totem','Maria T. (demo)',[['classico',1],['refri-lata',1]],'Cartão','pronto','retirada',14),
+    mk('Mesa QR','Mesa 5 · QR',[['queridinho',1],['onion150',1]],'A receber (mesa)','pronto','balcao',9),
+    mk('Balcão','Mesa 7',[['crocante',1],['chopp300',1]],'A receber (mesa)','preparando','balcao',5),
     mk('iFood','Maria S. (demo)',[['leve',1],['refri-lata',1]],'Pago online (iFood)','entregue','delivery',1500),
   ];
   const config={lojaAberta:true,delivery:true,retirada:true,balcao:true,taxaEntrega:0,tempoPreparo:25,
@@ -608,7 +613,11 @@ function seed(){
     p.saiuEm=p.status==='saiu'?new Date(Date.now()-15*60000).toISOString():null;
     p.entregueEm=p.status==='entregue'?new Date(new Date(p.criado).getTime()+40*60000).toISOString():null;
     p.entregaParceira=['iFood','99Food','Keeta'].includes(p.canal)&&p.tipo==='delivery';
-    p.baixaInsumosFeita=false;p.insumosEstornados=false;});
+    p.baixaInsumosFeita=false;p.insumosEstornados=false;
+    if(p.cliente==='Lucas T. (demo)')p.senha='T001';
+    if(p.cliente==='Maria T. (demo)')p.senha='T002';
+    if(p.canal==='Mesa QR'){p.mesa=5;p.mesas=[5];p.comandaId='comanda-demo-5';p.garcomNome='Rafael (demo)';}
+    if(p.cliente==='Mesa 7'){p.mesa=7;p.mesas=[7];p.comandaId='comanda-demo-7';p.garcomNome='Camila (demo)';}});
   const emDias=d=>new Date(Date.now()+d*86400000).toISOString().slice(0,10);
   const motoboys=[
     {id:'moto-1',nome:'Lucas (demo)',telefone:'(55) 99999-0001',veiculo:'Moto própria',taxaPadrao:7,ativo:true},
@@ -651,7 +660,7 @@ function seed(){
     {id:'gar-3',nome:'Diego (demo)',codigo:'G3',pin:'3333',ativo:false,comissaoPct:8}];
   const caixas=[novoCaixaObj({id:'caixa-'+(++seq),nome:'CAIXA 01',responsavel:'Renato (demo)',
     fundo:100,formaFundo:'Dinheiro',data:new Date(Date.now()-5*3600000).toISOString()})];
-  return {insumos,produtosEstoque:{},importacoes:[],pedidos,seq,config,mesas:{total:12},garcons,comandas:[],mesasReservas:{},caixas,rotas:[],cargos:cargosPadrao(),usuarios:usuariosPadrao(new Date().toISOString().slice(0,10)),auditoria:[],monitorTV:monitorTVPadrao(),atrasosCfg:atrasosCfgPadrao(),receituario:{},produtosNovos:[],inventarios:[],baixas:[],checklistModelos:checklistModelosPadrao(),checklistExecucoes:[],checklistPendencias:[],totem:{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'},mesaQR:{ativo:true,desativadas:{},codigos:{}},
+  return {insumos,produtosEstoque:{},importacoes:[],pedidos,seq,config,mesas:{total:12},garcons,comandas:[],mesasReservas:{},caixas,rotas:[],cargos:cargosPadrao(),usuarios:usuariosPadrao(new Date().toISOString().slice(0,10)),auditoria:[],monitorTV:monitorTVPadrao(),painelSenhas:painelSenhasPadrao(),chamadasSenhas:[],atrasosCfg:atrasosCfgPadrao(),receituario:{},produtosNovos:[],inventarios:[],baixas:[],checklistModelos:checklistModelosPadrao(),checklistExecucoes:[],checklistPendencias:[],totem:{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'},mesaQR:{ativo:true,desativadas:{},codigos:{}},
     automacao:{aceitarAutomatico:false,imprimirAoAceitar:true,avisarAtraso:true},
     notasLote:{emitirAoEntregar:false,serie:'1'},movimentacoes,precos:{},fichas:{},origens:{},canaisCfg,precosCanal,motoboys,contas,cupons,clientes,fidelidade,ifood:{aplicado:true,data:IFOOD_IMPORT.data,pedidoMinimo:IFOOD_IMPORT.pedidoMinimo}};
 }
@@ -701,7 +710,7 @@ function seedEmpresaNova(empresa,donoNome,donoLogin,donoPin){
   const novo=seed();
   novo.pedidos=[];novo.clientes=[];novo.contas=[];novo.comandas=[];novo.rotas=[];
   novo.caixas=[];novo.movimentacoes=[];novo.auditoria=[];novo.baixas=[];
-  novo.inventarios=[];novo.checklistExecucoes=[];novo.checklistPendencias=[];
+  novo.inventarios=[];novo.chamadasSenhas=[];novo.checklistExecucoes=[];novo.checklistPendencias=[];
   novo.importacoes=[];novo.mesasReservas={};
   novo.usuarios=[{id:'user-dono-'+empresa.id,nome:donoNome,login:donoLogin,pin:donoPin,
     cargoId:'super-admin',ativo:true,telefone:'',admissao:new Date().toISOString().slice(0,10),
@@ -728,6 +737,7 @@ if(!DB||!DB.config){DB=seed();aplicarItensIfood();salvar();}else{seq=DB.seq||100
   DB.rotas=DB.rotas||[];DB.monitorTV=DB.monitorTV||monitorTVPadrao();DB.receituario=DB.receituario||{};DB.produtosNovos=DB.produtosNovos||[];DB.inventarios=DB.inventarios||[];DB.baixas=DB.baixas||[];
   DB.atrasosCfg={...atrasosCfgPadrao(),...(DB.atrasosCfg||{})};
   DB.monitorTV.canais=DB.monitorTV.canais||monitorTVPadrao().canais;
+  DB.painelSenhas={...painelSenhasPadrao(),...(DB.painelSenhas||{})};DB.chamadasSenhas=DB.chamadasSenhas||[];
   DB.pedidos.forEach(p=>{if(p.endereco===undefined)p.endereco='';
     if(p.telefone===undefined)p.telefone='';
     if(p.aceitoEm===undefined)p.aceitoEm=['preparando','pronto','saiu','entregue'].includes(p.status)?p.criado:null;
@@ -952,6 +962,7 @@ function novoPedido(canal,cliente,itens,pagamento,tipo,obs='',opts={}){
     custo:itens.reduce((s,i)=>s+custoPrato(prod(i.pid))*i.q,0),
     endereco:opts.endereco||'',telefone:opts.telefone||'',
     aceitoEm:null,prontoEm:null,saiuEm:null,entregueEm:null,atrasos:[]};
+  if(!opts.semSenha&&ehPedidoSenha(p))p.senha=proximaSenhaDia(DB.pedidos,canal,tipo,Date.now());
   DB.pedidos.unshift(p);const faltas=baixarInsumos(itens,p.id,p);
   // fiado vira conta a receber
   pagamentos.filter(x=>x.forma==='Fiado / a receber').forEach(x=>{
@@ -987,6 +998,7 @@ const ICONS={
   rotas:'<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M6 16.5v-4a3 3 0 0 1 3-3h6a3 3 0 0 0 3-3"/>',
   receituario:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4a2 2 0 0 0-2-2H6.5A2.5 2.5 0 0 0 4 4.5Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M9 7h7"/>',
   monitor:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  senhas:'<path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   entregas:'<circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M5.5 17.5 9 9h4l2.5 8.5M9 9H6.5M13 9l3-4h3"/>',
   promocoes:'<path d="M3 9V4a1 1 0 0 1 1-1h5l11 11-6 6L3 9Z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
   fidelidade:'<path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6C19 16.4 12 21 12 21Z"/>',
@@ -1000,7 +1012,7 @@ const ICONS={
 };
 const ico=(n,s=18)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||''}</svg>`;
 const NAV=[
-  ['Operação',[['dashboard','Dashboard'],['pedidos','Pedidos'],['kds','Cozinha · KDS'],['receituario','Receituário'],['salao','Salão · Mesas'],['garcom','Garçom'],['garcons','Garçons'],['pdv','Caixa / PDV'],['entregas','Entregas · Motoboys'],['rotas','Rotas de entrega'],['monitor','Monitor TV'],['checklists','Checklists']]],
+  ['Operação',[['dashboard','Dashboard'],['pedidos','Pedidos'],['kds','Cozinha · KDS'],['receituario','Receituário'],['salao','Salão · Mesas'],['garcom','Garçom'],['garcons','Garçons'],['pdv','Caixa / PDV'],['entregas','Entregas · Motoboys'],['rotas','Rotas de entrega'],['monitor','Monitor TV'],['senhas','Painel de senhas'],['checklists','Checklists']]],
   ['Vendas',[['cardapio','Cardápio Digital'],['clientes','Clientes'],['promocoes','Promoções e cupons'],['fidelidade','Fidelidade'],['bot','Bot WhatsApp']]],
   ['Gestão',[['estoque','Estoque'],['insumos','Insumos'],['inventario','Inventário'],['baixas','Baixas e perdas'],['dre','DRE — resultado'],['importacao','Importação em massa'],['precos','Preços por canal'],['custos','Custos & CMV'],['contas','Contas a pagar/receber'],['financeiro','Financeiro'],['usuarios','Usuários e acessos'],['assinatura','Assinatura / plano'],['plataforma','Painel SaaS'],['config','Configurações']]],
 ];
@@ -1138,7 +1150,7 @@ function render(){
   const b=document.getElementById('badge-novos');if(b){b.textContent=novos;b.style.display=novos?'grid':'none';}
   document.getElementById('store-status-text').textContent=DB.config.lojaAberta?'Loja aberta · delivery':'Loja fechada';
   if(!podeVerTela(tela))tela=primeiraTelaPermitida();
-  ({dashboard:telaDashboard,pedidos:telaPedidos,kds:telaKDS,pdv:telaPDV,entregas:telaEntregas,rotas:telaRotas,monitor:telaMonitor,cardapio:telaCardapio,
+  ({dashboard:telaDashboard,pedidos:telaPedidos,kds:telaKDS,pdv:telaPDV,entregas:telaEntregas,rotas:telaRotas,monitor:telaMonitor,senhas:telaSenhas,cardapio:telaCardapio,
     receituario:telaReceituario,salao:telaSalao,garcom:telaGarcom,garcons:telaGarcons,clientes:telaClientes,promocoes:telaPromocoes,fidelidade:telaFidelidade,estoque:telaEstoque,insumos:telaInsumos,inventario:telaInventario,baixas:telaBaixas,dre:telaDRE,importacao:telaImportacao,precos:telaPrecos,
     custos:telaCustos,contas:telaContas,financeiro:telaFinanceiro,bot:telaBot,config:telaConfig,usuarios:telaUsuarios,checklists:telaChecklists,assinatura:telaAssinatura,plataforma:telaPlataforma}[tela])();
   // transição só ao trocar de tela (re-render na mesma tela não pisca)
@@ -1227,6 +1239,8 @@ function cardPedido(p){
     <div class="ped-topo">${canalBadge(p.canal)}<span class="ped-data">${dataHoraCurta(p.criado)}</span></div>
     <div class="ped-num">${p.numeroCanal?'#'+p.numeroCanal+' <span class="muted">Interno #'+p.id+'</span>':'#'+p.id}</div>
     <div class="ped-cliente">${esc(p.cliente)} ${tipoSelo(p)} ${seloAtraso(p)}</div>
+    ${ehPedidoMesa(p)?'<div class="ped-destino">🍽️ ENTREGAR NA MESA '+esc(mesaDoPedido(p)||'?')+'</div>'
+      :p.senha?'<div class="ped-destino">🔔 SENHA '+esc(p.senha)+'</div>':''}
     <div class="ped-itens">${p.itens.map(i=>i.q+'x '+esc(prod(i.pid).nome)).join(' · ')}</div>
     ${cli&&cli.telefone?'<div class="small muted">'+esc(cli.telefone)+'</div>':''}
     ${p.garcomNome?'<div class="small muted">Garçom: '+esc(p.garcomNome)+(p.mesa?' · Mesa '+p.mesa:'')+'</div>':''}
@@ -1236,6 +1250,7 @@ function cardPedido(p){
         onclick="event.stopPropagation();imprimirComanda(${p.id})">🖨</button>
       <strong class="ped-total">${fmt(p.total)}</strong>
     </div>
+    ${p.status==='pronto'&&(ehPedidoSenha(p)||ehPedidoMesa(p))?`<button class="btn btn-sm ped-chamar" onclick="event.stopPropagation();chamarNovamente(${p.id})">🔔 Chamar de novo</button>`:''}
     ${prox?`<button class="btn btn-sm btn-gold ped-avancar" onclick="event.stopPropagation();mudarStatus(${p.id},'${prox}')">${rotulo} →</button>`:''}
   </article>`;}
 function arrastarPedido(ev,id){ev.dataTransfer.setData('text/plain',String(id));ev.dataTransfer.effectAllowed='move';ev.currentTarget.classList.add('arrastando');}
@@ -1373,10 +1388,30 @@ function detalhePedido(id){
   ${comissaoCanal(p.canal)?`<div class="linha"><span>Comissão ${p.canal} (${pct(comissaoCanal(p.canal))})</span><span>− ${fmt(comissaoPedido(p))}</span></div><div class="linha"><span>Receita líquida</span><strong>${fmt(liquidoPedido(p))}</strong></div>`:''}
   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
     ${prox?`<button class="btn btn-gold" onclick="mudarStatus(${p.id},'${prox}')">Avançar para ${prox}</button>`:''}
+    ${p.status==='pronto'&&(ehPedidoSenha(p)||ehPedidoMesa(p))?`<button class="btn" onclick="chamarNovamente(${p.id})">🔔 Chamar de novo (${esc(rotuloChamadaPedido(p))})</button>`:''}
     <button class="btn" onclick="imprimirComanda(${p.id})">Imprimir comanda</button>
     ${!['cancelado','entregue'].includes(p.status)?`<button class="btn btn-danger" onclick="mudarStatus(${p.id},'cancelado')">Cancelar pedido</button>`:''}
   </div></div>`;
 }
+function registrarChamadaPedido(p){
+  if(!p||(p.status!=='pronto'&&!p.prontoEm))return null;
+  if(!ehPedidoSenha(p)&&!ehPedidoMesa(p))return null;
+  DB.chamadasSenhas=DB.chamadasSenhas||[];
+  const chamada={pedidoId:p.id,senha:p.senha||null,mesa:mesaDoPedido(p),
+    cliente:p.cliente,rotulo:rotuloChamadaPedido(p),data:agora()};
+  DB.chamadasSenhas.unshift(chamada);
+  if(DB.chamadasSenhas.length>30)DB.chamadasSenhas.length=30;
+  p.ultimaChamadaEm=chamada.data;
+  return chamada;}
+function chamarNovamente(id){
+  const p=DB.pedidos.find(x=>x.id===id);if(!p)return;
+  if(p.status!=='pronto'){toast('Só chama de novo quando o pedido está pronto');return;}
+  const chamada=registrarChamadaPedido(p);
+  if(!chamada){toast('Este pedido não entra no painel de senhas/mesas');return;}
+  salvar();
+  if(cfgSenhas().som)bipTV();
+  toast('Chamando: '+chamada.rotulo,'sucesso');
+  if(senhasAberto)renderPainelSenhas();else render();}
 function mudarStatus(id,st){const p=DB.pedidos.find(x=>x.id===id);
   if(st==='cancelado'&&p.status!=='cancelado'){
     if(!autorizarComPIN('pedidos.cancelar','Cancelar o pedido #'+id))return;
@@ -1385,7 +1420,7 @@ function mudarStatus(id,st){const p=DB.pedidos.find(x=>x.id===id);
     estornarPagamentosNoCaixa(p.pagamentos,'Cancelamento',{pedidoId:p.id,motivo:'Estorno cancelamento pedido #'+p.id});}
   p.status=st;
   if(st==='preparando'&&!p.aceitoEm)p.aceitoEm=agora();
-  if(st==='pronto')p.prontoEm=agora();
+  if(st==='pronto'){p.prontoEm=agora();registrarChamadaPedido(p);}
   registrarAtrasosPedido(p);
   if(st==='saiu')p.saiuEm=agora();
   if(st==='entregue'){p.entregueEm=agora();
@@ -1424,7 +1459,9 @@ function imprimirComanda(id){
   document.getElementById('comanda-print').innerHTML=`
    <h2>${esc(marcaNome().toUpperCase())}</h2><div style="text-align:center">${esc(marcaSlogan())}<br>${esc(empresaAtiva().cidade||'')}</div><hr>
    <div><strong>PEDIDO #${p.id}</strong> — ${p.canal}<br>${new Date(p.criado).toLocaleString('pt-BR')}<br>
-   Cliente: ${esc(p.cliente)}${numeroDaCompra(p)?' — '+rotuloCompra(numeroDaCompra(p)).toUpperCase():''}<br>Tipo: ${p.tipo}</div><hr>
+   Cliente: ${esc(p.cliente)}${numeroDaCompra(p)?' — '+rotuloCompra(numeroDaCompra(p)).toUpperCase():''}<br>Tipo: ${p.tipo}
+   ${ehPedidoMesa(p)?'<div style="text-align:center;font-size:22px;font-weight:800">ENTREGAR NA MESA '+esc(mesaDoPedido(p)||'?')+'</div>'
+     :p.senha?'<div style="text-align:center;font-size:26px;font-weight:800">SENHA '+esc(p.senha)+'</div>':''}</div><hr>
    ${p.itens.map(i=>`<div>${i.q}x ${esc(prod(i.pid).nome)} (${fmt(precoItemPedido(p,i))}) .... ${fmt(precoItemPedido(p,i)*i.q)}</div>`).join('')}
    ${p.obs?`<hr><div>OBS: ${esc(p.obs)}</div>`:''}<hr>
    <div>Subtotal: ${fmt(subtotalDe(p))}${descontoDe(p)?`<br>Desconto${p.desconto?.cupom?' ('+esc(p.desconto.cupom)+')':''}${p.desconto?.motivo?' — '+esc(p.desconto.motivo):''}: -${fmt(descontoDe(p))}`:''}
@@ -1441,8 +1478,18 @@ function imprimirRelatorio(){document.body.className='print-relatorio';window.pr
 function telaKDS(){
   const fila=DB.pedidos.filter(p=>['novo','preparando'].includes(p.status))
     .sort((a,b)=>new Date(a.criado)-new Date(b.criado));
+  const prontosChamar=DB.pedidos.filter(p=>p.status==='pronto'&&(ehPedidoSenha(p)||ehPedidoMesa(p)))
+    .sort((a,b)=>new Date(a.prontoEm||a.criado)-new Date(b.prontoEm||b.criado));
   app().innerHTML=head('Cozinha · KDS','Tela de produção — pedidos novos e em preparo, do mais antigo ao mais novo',
-    `<button class="btn" onclick="render()">Atualizar</button>`)
+    `<button class="btn" onclick="ir('senhas')">🔔 Painel de senhas</button>
+     <button class="btn" onclick="render()">Atualizar</button>`)
+  +(prontosChamar.length?`<div class="card kds-prontos"><h3>✅ Prontos — chamar / entregar</h3>
+    ${prontosChamar.map(p=>`<div class="linha"><span><strong>${esc(rotuloChamadaPedido(p))}</strong>
+      · ${esc(p.cliente)} · pedido #${p.id}${p.garcomNome?' · garçom '+esc(p.garcomNome):''}</span>
+      <span style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-sm" onclick="chamarNovamente(${p.id})">🔔 Chamar de novo</button>
+      <button class="btn btn-sm btn-gold" onclick="mudarStatus(${p.id},'entregue')">${ehPedidoMesa(p)?'Entregue na mesa':'Cliente retirou'}</button>
+      </span></div>`).join('')}</div>`:'')
   +(fila.length?`<div class="kds">${fila.map(p=>{
       const min=minutosDesde(p.criado),atrasado=!!avaliarAtraso(p,DB.atrasosCfg,Date.now());
       const prox=p.status==='novo'?'preparando':'pronto';
@@ -1450,6 +1497,8 @@ function telaKDS(){
         <div style="display:flex;justify-content:space-between;align-items:center">
           <h3>#${p.id}</h3><span class="timer">${min} min</span></div>
         <p style="margin:2px 0 10px">${canalBadge(p.canal)} ${statusBadge(p.status)} <span class="small">${esc(p.cliente)} · ${p.tipo}</span> ${seloCompra(p)} ${seloAtraso(p)}</p>
+        ${ehPedidoMesa(p)?'<div class="ped-destino">🍽️ ENTREGAR NA MESA '+esc(mesaDoPedido(p)||'?')+'</div>'
+          :p.senha?'<div class="ped-destino">🔔 SENHA '+esc(p.senha)+'</div>':''}
         ${p.itens.map((i,idx)=>`<button type="button" class="kds-item kds-item-btn" onclick="abrirMontagemPedido(${p.id},${idx})"
           title="Ver como monta: ${esc(prod(i.pid).nome)}"><span>${i.q}x ${esc(prod(i.pid).nome)}${i.obs?' <span class="kds-obs">'+esc(i.obs)+'</span>':''}</span>
           <span class="ver-montagem">👁 Ver montagem</span></button>`).join('')}
@@ -3956,7 +4005,8 @@ function telaConfig(){
     monitor para a sala de espera dos motoboys, com os pedidos saindo em ordem.</p>
     <p style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="btn" onclick="ir('rotas')">Rotas de entrega</button>
-      <button class="btn btn-gold" onclick="entrarMonitorTV()">Abrir monitor TV</button></p>
+      <button class="btn btn-gold" onclick="entrarMonitorTV()">Abrir monitor TV</button>
+       <button class="btn btn-gold" onclick="entrarPainelSenhas()">Abrir painel de senhas</button></p>
   </div>
   <div class="card" style="margin-top:16px"><h3>Dados da loja</h3>
     <div class="linha"><span>Nome</span><strong>${esc(marcaNome())}</strong></div>
@@ -4767,7 +4817,7 @@ function enviarRodada(id){
   const obsItens=pendentes.filter(i=>i.obs).map(i=>i.q+'x '+prod(i.pid).nome+': '+i.obs).join(' · ');
   const {pedido,faltas,semFicha}=novoPedido('Balcão','Mesa '+(c.mesas||[c.mesa]).join('+')+(c.cliente?' · '+c.cliente:''),
     pendentes.map(i=>({pid:i.pid,q:i.q,obs:i.obs||''})),'','balcao',
-    ['Comanda digital · rodada '+c.rodadaAtual,g?'Garçom: '+g.nome:'',obsItens].filter(Boolean).join(' · '),{});
+    ['Comanda digital · rodada '+c.rodadaAtual,g?'Garçom: '+g.nome:'',obsItens].filter(Boolean).join(' · '),{semSenha:true});
   pedido.comandaId=c.id;pedido.mesa=(c.mesas||[c.mesa])[0];pedido.mesas=c.mesas;
   pedido.garcomId=c.garcomId;pedido.garcomNome=g?g.nome:'';
   // preço da comanda manda (pode ter sido transferido de outra mesa)
@@ -5531,7 +5581,7 @@ function totemFinalizar(forma){
     'Totem de autoatendimento · '+(totem.tipo==='local'?'comer no local':'para levar'),
     {pagamentos,telefone:totem.telefone||''});
   lancarPagamentosNoCaixa(pedido.pagamentos,'Totem',{pedidoId:pedido.id,motivo:'Venda totem · pedido #'+pedido.id});
-  pedido.senha='T'+String(pedido.id).slice(-3);
+  if(!pedido.senha)pedido.senha=proximaSenhaDia(DB.pedidos.filter(x=>x.id!==pedido.id),'Totem',pedido.tipo,Date.now());
   pedido.totemNome=DB.totem.nome||'Totem';
   salvar();
   totem.senha=pedido.senha;totem.pedidoId=pedido.id;totem.pagamento=forma;
@@ -5722,7 +5772,7 @@ function filaMonitorTV(pedidos,cfg,agoraMs){
   cfg=cfg||{};const canais=cfg.canais||{};
   const visivel=p=>canais[p.canal]!==false;
   const fifo=(a,b)=>new Date(a.criado)-new Date(b.criado);
-  const lista=(pedidos||[]).filter(visivel);
+  const lista=(pedidos||[]).filter(p=>visivel(p)&&p.tipo==='delivery'); // teles: só delivery/apps; senha e mesa têm painel próprio
   const preparando=lista.filter(p=>['novo','preparando'].includes(p.status)).sort(fifo);
   const pronto=lista.filter(p=>p.status==='pronto')
     .sort((a,b)=>new Date(a.prontoEm||a.criado)-new Date(b.prontoEm||b.criado));
@@ -5733,6 +5783,48 @@ function filaMonitorTV(pedidos,cfg,agoraMs){
     &&agoraMs-new Date(p.entregueEm).getTime()<=limite)
     .sort((a,b)=>new Date(b.entregueEm)-new Date(a.entregueEm));
   return {preparando,pronto,saiu,entregues};}
+
+// === lógica pura: painel de senhas + entregar na mesa (testada em Node) ===
+function mesaDoPedido(p){
+  if(!p)return null;
+  if(Array.isArray(p.mesas)&&p.mesas.length)return p.mesas.join('+');
+  if(p.mesa)return String(p.mesa);
+  if(p.canal==='Mesa QR'||p.comandaId){
+    const m=String(p.cliente||'').match(/mesa\s*(\d+(?:\+\d+)*)/i);if(m)return m[1];}
+  return null;}
+function ehPedidoMesa(p){return !!(p&&(p.comandaId||mesaDoPedido(p)||p.canal==='Mesa QR'));}
+function ehPedidoSenha(p){
+  if(!p||ehPedidoMesa(p)||p.tipo==='delivery')return false;
+  return !!(p.senha||p.canal==='Totem'||p.canal==='Balcão'||p.tipo==='retirada');}
+function prefixoSenha(canal,tipo){return canal==='Totem'?'T':canal==='Balcão'?'B':'R';}
+// senha sequencial do dia: maior número já emitido hoje + 1 (T001, B002, R003...)
+function proximaSenhaDia(pedidos,canal,tipo,agoraMs){
+  const dia=new Date(agoraMs||Date.now()).toDateString();
+  let maior=0;
+  (pedidos||[]).forEach(p=>{
+    if(!p.senha||new Date(p.criado).toDateString()!==dia)return;
+    const n=parseInt(String(p.senha).replace(/\D/g,''),10);
+    if(!isNaN(n)&&n>maior)maior=n;});
+  return prefixoSenha(canal,tipo)+String(maior+1).padStart(3,'0');}
+function filaPainelSenhas(pedidos,cfg,agoraMs){
+  cfg={...painelSenhasPadrao(),...(cfg||{})};
+  const fifo=(a,b)=>new Date(a.criado)-new Date(b.criado);
+  const lista=pedidos||[];
+  const preparando=lista.filter(p=>ehPedidoSenha(p)&&['novo','preparando'].includes(p.status)).sort(fifo);
+  const limite=(cfg.minutosNaTela??15)*60000;
+  const pronto=lista.filter(p=>ehPedidoSenha(p)&&p.status==='pronto'
+    &&(!p.prontoEm||agoraMs-new Date(p.prontoEm).getTime()<=limite))
+    .sort((a,b)=>new Date(a.prontoEm||a.criado)-new Date(b.prontoEm||b.criado));
+  const mesasProntas=cfg.mostrarMesas===false?[]:lista
+    .filter(p=>ehPedidoMesa(p)&&p.status==='pronto')
+    .sort((a,b)=>new Date(a.prontoEm||a.criado)-new Date(b.prontoEm||b.criado));
+  const mesasPreparando=cfg.mostrarMesas===false?[]:lista
+    .filter(p=>ehPedidoMesa(p)&&['novo','preparando'].includes(p.status)).sort(fifo);
+  return {preparando,pronto,mesasProntas,mesasPreparando};}
+function rotuloChamadaPedido(p){
+  if(ehPedidoMesa(p))return 'ENTREGAR NA MESA '+(mesaDoPedido(p)||'?');
+  return 'SENHA '+(p.senha||('#'+p.id));}
+// === fim lógica pura painel de senhas ===
 // === fim lógica pura rotas e TV ===
 
 const ROTULO_ROTA={montando:'MONTANDO',saiu:'SAIU',entregando:'ENTREGANDO',
@@ -6185,6 +6277,191 @@ function telaMonitor(){
           <span class="small muted">há ${minutosDesde(p.criado)} min · ${p.tipo}</span></div>`).join('')
           :'<p class="muted small">Nenhum pedido.</p>')).join('')}
   </div>`;}
+
+// ---------- painel de senhas / chamada (totem, balcão e mesas) ----------
+// Pedido do Renato (31/12/2026): totem/balcão chamam por senha no painel
+// estilo praça de alimentação; QR/garçom sai como ENTREGAR NA MESA N.
+// Delivery/apps continuam só no Monitor TV dos teles.
+let senhasAberto=false,senhasTimer=null,senhasUltimaConhecida=null;
+let senhasPinAberto=false,senhasPinDigitado='',senhasPinErro=false;
+function cfgSenhas(){DB.painelSenhas={...painelSenhasPadrao(),...(DB.painelSenhas||{})};
+  return DB.painelSenhas;}
+function entrarPainelSenhas(){
+  if(senhasAberto){renderPainelSenhas();return;}
+  senhasAberto=true;senhasUltimaConhecida=null;
+  senhasPinAberto=false;senhasPinDigitado='';senhasPinErro=false;
+  renderPainelSenhas();
+  clearInterval(senhasTimer);
+  senhasTimer=setInterval(()=>{if(senhasAberto)renderPainelSenhas();},5000);
+  document.addEventListener('keydown',senhasTecla);
+  tvPedirTelaCheia(document.getElementById('overlay-senhas'));}
+function sairPainelSenhas(){senhasPinAberto=true;senhasPinDigitado='';
+  senhasPinErro=false;renderPainelSenhas();}
+function senhasPinCancelar(){senhasPinAberto=false;senhasPinDigitado='';
+  senhasPinErro=false;renderPainelSenhas();}
+function senhasPinTecla(d){if(senhasPinDigitado.length>=12)return;
+  senhasPinDigitado+=d;senhasPinErro=false;renderPainelSenhas();}
+function senhasPinApagar(){senhasPinDigitado=senhasPinDigitado.slice(0,-1);
+  senhasPinErro=false;renderPainelSenhas();}
+function senhasPinConfirmar(){
+  if(senhasPinDigitado===String(cfgSenhas().pin||'1234')){fecharPainelSenhas();return;}
+  senhasPinDigitado='';senhasPinErro=true;renderPainelSenhas();}
+function senhasPinHTML(){
+  if(!senhasPinAberto)return '';
+  const teclas=['1','2','3','4','5','6','7','8','9','⌫','0','OK'];
+  return `<div class="tv-pin-fundo" role="dialog" aria-label="PIN para sair do painel de senhas">
+    <div class="tv-pin"><h2>🔒 PIN para sair do painel</h2>
+      <div class="tv-pin-dots" aria-live="polite">${'●'.repeat(senhasPinDigitado.length)||'○ ○ ○ ○'}</div>
+      ${senhasPinErro?'<p class="tv-pin-erro">PIN incorreto — tenta de novo.</p>':''}
+      <div class="tv-pin-teclado">${teclas.map(t=>t==='⌫'
+        ?`<button type="button" onclick="senhasPinApagar()" aria-label="Apagar">⌫</button>`
+        :t==='OK'?`<button type="button" class="tv-pin-ok" onclick="senhasPinConfirmar()">OK</button>`
+        :`<button type="button" onclick="senhasPinTecla('${t}')">${t}</button>`).join('')}</div>
+      <button type="button" class="tv-pin-cancelar" onclick="senhasPinCancelar()">Cancelar e voltar ao painel</button>
+    </div></div>`;}
+function fecharPainelSenhas(){
+  senhasAberto=false;senhasPinAberto=false;senhasPinDigitado='';
+  clearInterval(senhasTimer);senhasTimer=null;
+  document.removeEventListener('keydown',senhasTecla);
+  tvSairTelaCheia();
+  document.getElementById('overlay-senhas')?.remove();
+  const shell=document.getElementById('shell');
+  if(shell&&!shell.hidden)render();}
+function senhasTecla(e){
+  if(!senhasAberto)return;
+  if(senhasPinAberto){
+    if(e.key==='Escape')senhasPinCancelar();
+    else if(/^[0-9]$/.test(e.key))senhasPinTecla(e.key);
+    else if(e.key==='Backspace')senhasPinApagar();
+    else if(e.key==='Enter')senhasPinConfirmar();
+    return;}
+  if(e.key==='Escape')sairPainelSenhas();}
+function senhaCardHTML(p,classe,nova){
+  const cfg=cfgSenhas();
+  return `<article class="senha-card ${classe}${nova?' senha-nova':''}">
+    <div class="senha-numero">${esc(p.senha||('#'+p.id))}</div>
+    ${cfg.mostrarNome?'<div class="senha-nome">'+esc(primeiroNome(p.cliente))+'</div>':''}
+    <div class="senha-meta">${esc(p.canal)} · pedido #${p.id} · ⏱ ${minutosDesde(p.criado)} min</div>
+  </article>`;}
+function renderPainelSenhas(){
+  if(!senhasAberto)return;
+  let el=document.getElementById('overlay-senhas');
+  if(!el){el=document.createElement('div');el.id='overlay-senhas';document.body.appendChild(el);}
+  const cfg=cfgSenhas();
+  const fila=filaPainelSenhas(DB.pedidos,cfg,Date.now());
+  const chamadas=DB.chamadasSenhas||[];
+  const ultima=chamadas[0]||null;
+  const chaveUltima=ultima?ultima.data+'|'+ultima.pedidoId:null;
+  const chamadaNova=!!(senhasUltimaConhecida&&chaveUltima&&chaveUltima!==senhasUltimaConhecida);
+  if(chamadaNova&&cfg.som)bipTV();
+  senhasUltimaConhecida=chaveUltima;
+  const rolagem=el.scrollTop||0;
+  el.innerHTML=`<div class="tv-wrap senhas-wrap">
+    <header class="tv-topo">
+      <div class="tv-marca">🎩🍔 <strong>${esc(marcaNome())}</strong>
+        <small>Painel de senhas · retire no balcão</small></div>
+      <div class="tv-relogio">${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
+        <small>${new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'})}</small></div>
+      <button class="tv-sair" onclick="sairPainelSenhas()" aria-label="Sair do painel (PIN)">⚙</button>
+    </header>
+    ${ultima?`<section class="ultima-chamada${chamadaNova?' ultima-nova':''}" aria-live="polite">
+      <small>🔔 ÚLTIMA CHAMADA · ${hora(ultima.data)}</small>
+      <strong>${esc(ultima.rotulo)}</strong>
+      ${cfg.mostrarNome&&ultima.cliente?'<span>'+esc(primeiroNome(ultima.cliente))+'</span>':''}
+    </section>`:`<section class="ultima-chamada ultima-vazia">
+      <small>🔔 ÚLTIMA CHAMADA</small><strong>Aguardando pedidos…</strong></section>`}
+    <div class="senhas-colunas">
+      <section class="tv-col preparando"><header>🍳 PREPARANDO<span>${fila.preparando.length}</span></header>
+        <div class="tv-lista">${fila.preparando.length
+          ?fila.preparando.map(p=>senhaCardHTML(p,'preparando',false)).join('')
+          :'<div class="tv-vazio">—</div>'}</div></section>
+      <section class="tv-col pronto"><header>✅ PRONTO — RETIRE AQUI<span>${fila.pronto.length}</span></header>
+        <div class="tv-lista">${fila.pronto.length
+          ?fila.pronto.map(p=>senhaCardHTML(p,'pronto',
+              !!(ultima&&ultima.pedidoId===p.id))).join('')
+          :'<div class="tv-vazio">—</div>'}</div></section>
+    </div>
+    ${cfg.mostrarMesas!==false?`<section class="mesas-prontas">
+      <h2>🍽️ ENTREGAR NA MESA</h2>
+      ${fila.mesasProntas.length?`<div class="mesas-prontas-lista">
+        ${fila.mesasProntas.map(p=>`<article class="mesa-pronta-card${ultima&&ultima.pedidoId===p.id?' senha-nova':''}">
+          <strong>MESA ${esc(mesaDoPedido(p)||'?')}</strong>
+          <span>pedido #${p.id}${p.garcomNome?' · garçom '+esc(primeiroNome(p.garcomNome)):''}
+          · ${esc(p.canal)}</span></article>`).join('')}</div>`
+        :'<p class="senhas-vazio">Nenhuma mesa aguardando entrega agora.</p>'}
+      ${fila.mesasPreparando.length?'<p class="mesas-preparando">Preparando para as mesas: '
+        +fila.mesasPreparando.map(p=>'Mesa '+esc(mesaDoPedido(p)||'?')).join(' · ')+'</p>':''}
+    </section>`:''}
+    ${chamadas.length>1?`<footer class="tv-entregues senhas-historico">
+      <strong>Chamadas recentes:</strong>
+      ${chamadas.slice(1,9).map(c=>'<span class="tv-entregue-item">'+esc(c.rotulo)
+        +' · '+hora(c.data)+'</span>').join('')}
+    </footer>`:''}
+  </div>`+senhasPinHTML();
+  if(rolagem)el.scrollTop=rolagem;}
+function telaSenhas(){
+  const cfg=cfgSenhas();
+  const fila=filaPainelSenhas(DB.pedidos,cfg,Date.now());
+  const chamadas=DB.chamadasSenhas||[];
+  app().innerHTML=head('Painel de senhas',
+    'TV de chamada do totem/balcão e entrega nas mesas — delivery e apps ficam no Monitor TV dos teles',
+    `<button class="btn btn-gold btn-lg" onclick="entrarPainelSenhas()">▶ Abrir painel em tela cheia</button>
+     <button class="btn" onclick="ir('monitor')">Monitor TV (teles)</button>`)
+  +`<div class="grid">
+    ${kpiCard(fila.preparando.length,'Senhas preparando')}
+    ${kpiCard(fila.pronto.length,'Prontas — retire aqui')}
+    ${kpiCard(fila.mesasProntas.length,'Mesas p/ entregar')}
+    ${kpiCard(chamadas[0]?esc(chamadas[0].rotulo):'—','Última chamada')}
+  </div>
+  <div class="card" style="margin-top:16px"><h3>Configurações do painel</h3>
+    <div class="switch-row"><div><strong>Mostrar primeiro nome do cliente</strong>
+      <div class="small muted">Desligado mostra só a senha/mesa</div></div>
+      <label class="switch"><input type="checkbox" ${cfg.mostrarNome?'checked':''}
+        onchange="cfgSenhas().mostrarNome=this.checked;salvar();render()"><span></span></label></div>
+    <div class="switch-row"><div><strong>Aviso sonoro ao chamar</strong>
+      <div class="small muted">Bip quando uma senha/mesa fica pronta ou é chamada de novo</div></div>
+      <label class="switch"><input type="checkbox" ${cfg.som?'checked':''}
+        onchange="cfgSenhas().som=this.checked;salvar();render()"><span></span></label></div>
+    <div class="switch-row"><div><strong>Mostrar faixa ENTREGAR NA MESA</strong>
+      <div class="small muted">Pedidos do QR da mesa e do garçom, separados das senhas</div></div>
+      <label class="switch"><input type="checkbox" ${cfg.mostrarMesas!==false?'checked':''}
+        onchange="cfgSenhas().mostrarMesas=this.checked;salvar();render()"><span></span></label></div>
+    <div class="form-grid">
+      <label>Manter senha pronta na tela por (min)
+        <input type="number" min="1" max="120" value="${cfg.minutosNaTela}"
+          onchange="cfgSenhas().minutosNaTela=Math.max(1,+this.value||15);salvar();render()"></label>
+      <label>PIN para sair do painel (demo)
+        <input value="${esc(cfg.pin)}" onchange="cfgSenhas().pin=this.value;salvar();toast('PIN do painel salvo')"></label>
+    </div>
+    <p class="small muted">Senha sequencial do dia (T = totem, B = balcão, R = retirada),
+    mostrada ao cliente no fim do pedido do totem e impressa na comanda.
+    Para sair do painel, tecla Esc ou botão ⚙ + PIN. A tela atualiza a cada 5 segundos.</p>
+  </div>
+  <h2>Prévia da fila</h2>
+  <div class="card">
+    <h3>🍳 Preparando (${fila.preparando.length})</h3>
+    ${fila.preparando.length?fila.preparando.map(p=>`<div class="linha">
+      <span><strong>SENHA ${esc(p.senha||('#'+p.id))}</strong> · ${esc(p.cliente)} ${canalBadge(p.canal)}</span>
+      <span class="small muted">há ${minutosDesde(p.criado)} min</span></div>`).join('')
+      :'<p class="muted small">Nenhuma senha preparando.</p>'}
+    <h3 style="margin-top:14px">✅ Pronto — retire aqui (${fila.pronto.length})</h3>
+    ${fila.pronto.length?fila.pronto.map(p=>`<div class="linha">
+      <span><strong>SENHA ${esc(p.senha||('#'+p.id))}</strong> · ${esc(p.cliente)} ${canalBadge(p.canal)}</span>
+      <span style="display:flex;gap:8px"><button class="btn btn-sm" onclick="chamarNovamente(${p.id})">🔔 Chamar de novo</button>
+      <button class="btn btn-sm btn-gold" onclick="mudarStatus(${p.id},'entregue')">Cliente retirou</button></span></div>`).join('')
+      :'<p class="muted small">Nenhuma senha pronta.</p>'}
+    <h3 style="margin-top:14px">🍽️ Entregar na mesa (${fila.mesasProntas.length})</h3>
+    ${fila.mesasProntas.length?fila.mesasProntas.map(p=>`<div class="linha">
+      <span><strong>MESA ${esc(mesaDoPedido(p)||'?')}</strong> · pedido #${p.id} ${canalBadge(p.canal)}
+      ${p.garcomNome?'· garçom '+esc(p.garcomNome):''}</span>
+      <span style="display:flex;gap:8px"><button class="btn btn-sm" onclick="chamarNovamente(${p.id})">🔔 Chamar de novo</button>
+      <button class="btn btn-sm btn-gold" onclick="mudarStatus(${p.id},'entregue')">Entregue na mesa</button></span></div>`).join('')
+      :'<p class="muted small">Nenhuma mesa aguardando entrega.</p>'}
+    ${chamadas.length?`<h3 style="margin-top:14px">Histórico de chamadas</h3>
+      ${chamadas.slice(0,10).map(c=>`<div class="linha"><span><strong>${esc(c.rotulo)}</strong>
+        ${c.cliente?'· '+esc(c.cliente):''}</span><span class="small muted">${hora(c.data)}</span></div>`).join('')}`:''}
+  </div>`;}
+
 
 
 // ---------- usuários, cargos, permissões e auditoria ----------

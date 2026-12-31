@@ -627,3 +627,59 @@ Testado em Node (21 verificações: divergência sobra/falta em qtd e R$,
 resumo, contagem e confirmação com motivo/responsável, produto de
 revenda, ajuste rápido, permissão admin/caixa x cozinha) + regressão
 da ficha técnica (82) e da ficha de montagem (94).
+
+### Baixas e perdas (quebras, brindes, consumo próprio)
+
+Pedido do Renato em 31/12/2026:
+
+- **Tela Baixas e perdas** (Gestão, e botão no Estoque): lançar saída
+  sem venda por tipo — **quebra/perda, vencimento, brinde/cortesia,
+  consumo próprio/equipe, doação** — de **insumo, produto de estoque ou
+  prato do cardápio** (prato baixa todos os insumos pela ficha técnica,
+  incluindo embalagem), com quantidade, **motivo/observação** (ex.:
+  "cebola roxa murchou"), **responsável** e, no brinde/consumo/doação,
+  **para quem foi**.
+- Baixa do estoque **na hora**, registrada no histórico de
+  movimentações; prévia do custo e **alerta se baixar mais que o
+  estoque** (estoque fica negativo para sinalizar a contagem).
+- Custo entra no financeiro **separado** (perdas × brindes ×
+  consumo/doações, com margem após baixas), **sem contar como venda**.
+  Relatório por tipo/período (7/30 dias/tudo) com valor em R$, CSV e
+  impressão. Lançar: Administrador, Caixa ou Cozinha.
+- Sem duplicar conceito com o inventário: **inventário corrige a
+  contagem; a baixa registra o motivo da saída**.
+
+Testado em Node (18 verificações) + regressões anteriores.
+
+### DRE — faturamento × gastos × lucro
+
+Pedido do Renato em 31/12/2026:
+
+- **Tela DRE — resultado** (Gestão, e botão no Financeiro) cruzando
+  todos os módulos: **receita bruta por canal** (balcão, cardápio
+  digital, WhatsApp, totem, mesa/QR, iFood, 99Food, Keeta) →
+  **deduções** (descontos/cupons, comissões dos apps, taxa de
+  cartão/gateway em % configurável sobre vendas no cartão) →
+  **receita líquida** → **CMV** (ficha técnica) → **lucro bruto** →
+  **despesas operacionais por categoria** vindas de contas a pagar
+  (aluguel, energia, água, internet, salários/equipe, entrega/motoboy
+  — incluindo a taxa de entrega dos pedidos —, marketing, manutenção,
+  impostos/taxas, outros) + **perdas/quebras/vencimentos** e
+  **brindes/consumo** separados → **resultado operacional** → outras
+  receitas/despesas → **lucro líquido**, com **% da receita bruta** em
+  cada linha.
+- **Períodos**: hoje, últimos 7 dias, este mês, personalizado, com
+  **comparativo vs. período anterior** nas linhas principais, gráfico
+  simples, **CSV e impressão**.
+- **Lançamento manual** de despesa/receita avulsa com categoria,
+  integrado a contas a pagar/receber; a tela marca o que é
+  **automático do app** (vendas, CMV, comissões, baixas) e o que é
+  **manual** (despesas de contas).
+- **Sem duplicar**: compra de insumo não entra como despesa (custo já
+  entra pelo CMV), fiado não entra como receita (venda já entrou pelo
+  pedido), cancelado fica só como memo. Despesas por vencimento
+  (competência).
+
+Testado em Node (18 verificações: canais, comissão 25%, taxa de
+cartão, CMV sem cancelado, anti-duplicação, baixas separadas,
+lançamento manual) + regressões anteriores.

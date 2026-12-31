@@ -358,7 +358,7 @@ function seed(){
     {id:'gar-3',nome:'Diego (demo)',codigo:'G3',pin:'3333',ativo:false,comissaoPct:8}];
   const caixas=[novoCaixaObj({id:'caixa-'+(++seq),nome:'CAIXA 01',responsavel:'Renato (demo)',
     fundo:100,formaFundo:'Dinheiro',data:new Date(Date.now()-5*3600000).toISOString()})];
-  return {insumos,produtosEstoque:{},importacoes:[],pedidos,seq,config,mesas:{total:12},garcons,comandas:[],mesasReservas:{},caixas,rotas:[],monitorTV:monitorTVPadrao(),atrasosCfg:atrasosCfgPadrao(),receituario:{},produtosNovos:[],inventarios:[],totem:{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'},mesaQR:{ativo:true,desativadas:{},codigos:{}},
+  return {insumos,produtosEstoque:{},importacoes:[],pedidos,seq,config,mesas:{total:12},garcons,comandas:[],mesasReservas:{},caixas,rotas:[],monitorTV:monitorTVPadrao(),atrasosCfg:atrasosCfgPadrao(),receituario:{},produtosNovos:[],inventarios:[],baixas:[],totem:{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'},mesaQR:{ativo:true,desativadas:{},codigos:{}},
     automacao:{aceitarAutomatico:false,imprimirAoAceitar:true,avisarAtraso:true},
     notasLote:{emitirAoEntregar:false,serie:'1'},movimentacoes,precos:{},fichas:{},origens:{},canaisCfg,precosCanal,motoboys,contas,cupons,clientes,fidelidade,ifood:{aplicado:true,data:IFOOD_IMPORT.data,pedidoMinimo:IFOOD_IMPORT.pedidoMinimo}};
 }
@@ -376,7 +376,7 @@ if(!DB||!DB.config){DB=seed();aplicarItensIfood();salvar();}else{seq=DB.seq||100
   if(DB.config.taxaServicoPadrao==null)DB.config.taxaServicoPadrao=10;
   DB.totem=DB.totem||{ativo:true,nome:'Totem 1',inatividadeSeg:60,pinAdmin:'1234'};
   DB.mesaQR=DB.mesaQR||{ativo:true,desativadas:{},codigos:{}};
-  DB.rotas=DB.rotas||[];DB.monitorTV=DB.monitorTV||monitorTVPadrao();DB.receituario=DB.receituario||{};DB.produtosNovos=DB.produtosNovos||[];DB.inventarios=DB.inventarios||[];
+  DB.rotas=DB.rotas||[];DB.monitorTV=DB.monitorTV||monitorTVPadrao();DB.receituario=DB.receituario||{};DB.produtosNovos=DB.produtosNovos||[];DB.inventarios=DB.inventarios||[];DB.baixas=DB.baixas||[];
   DB.atrasosCfg={...atrasosCfgPadrao(),...(DB.atrasosCfg||{})};
   DB.monitorTV.canais=DB.monitorTV.canais||monitorTVPadrao().canais;
   DB.pedidos.forEach(p=>{if(p.endereco===undefined)p.endereco='';
@@ -649,7 +649,7 @@ const ico=(n,s=18)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="n
 const NAV=[
   ['Operação',[['dashboard','Dashboard'],['pedidos','Pedidos'],['kds','Cozinha · KDS'],['receituario','Receituário'],['salao','Salão · Mesas'],['garcom','Garçom'],['garcons','Garçons'],['pdv','Caixa / PDV'],['entregas','Entregas · Motoboys'],['rotas','Rotas de entrega'],['monitor','Monitor TV']]],
   ['Vendas',[['cardapio','Cardápio Digital'],['clientes','Clientes'],['promocoes','Promoções e cupons'],['fidelidade','Fidelidade'],['bot','Bot WhatsApp']]],
-  ['Gestão',[['estoque','Estoque'],['insumos','Insumos'],['inventario','Inventário'],['importacao','Importação em massa'],['precos','Preços por canal'],['custos','Custos & CMV'],['contas','Contas a pagar/receber'],['financeiro','Financeiro'],['config','Configurações']]],
+  ['Gestão',[['estoque','Estoque'],['insumos','Insumos'],['inventario','Inventário'],['baixas','Baixas e perdas'],['dre','DRE — resultado'],['importacao','Importação em massa'],['precos','Preços por canal'],['custos','Custos & CMV'],['contas','Contas a pagar/receber'],['financeiro','Financeiro'],['config','Configurações']]],
 ];
 const canalClass=c=>({'iFood':'ch-ifood','99Food':'ch-99food','Keeta':'ch-keeta','WhatsApp':'ch-whatsapp','Balcão':'ch-balcao','Cardápio Digital':'ch-cardapio','Totem':'ch-totem','Mesa QR':'ch-mesaqr'}[c]||'ch-balcao');
 const canalBadge=c=>`<span class="ch ${canalClass(c)}">${c}</span>`;
@@ -703,7 +703,7 @@ function render(){
   const b=document.getElementById('badge-novos');if(b){b.textContent=novos;b.style.display=novos?'grid':'none';}
   document.getElementById('store-status-text').textContent=DB.config.lojaAberta?'Loja aberta · delivery':'Loja fechada';
   ({dashboard:telaDashboard,pedidos:telaPedidos,kds:telaKDS,pdv:telaPDV,entregas:telaEntregas,rotas:telaRotas,monitor:telaMonitor,cardapio:telaCardapio,
-    receituario:telaReceituario,salao:telaSalao,garcom:telaGarcom,garcons:telaGarcons,clientes:telaClientes,promocoes:telaPromocoes,fidelidade:telaFidelidade,estoque:telaEstoque,insumos:telaInsumos,inventario:telaInventario,importacao:telaImportacao,precos:telaPrecos,
+    receituario:telaReceituario,salao:telaSalao,garcom:telaGarcom,garcons:telaGarcons,clientes:telaClientes,promocoes:telaPromocoes,fidelidade:telaFidelidade,estoque:telaEstoque,insumos:telaInsumos,inventario:telaInventario,baixas:telaBaixas,dre:telaDRE,importacao:telaImportacao,precos:telaPrecos,
     custos:telaCustos,contas:telaContas,financeiro:telaFinanceiro,bot:telaBot,config:telaConfig}[tela])();
   // transição só ao trocar de tela (re-render na mesma tela não pisca)
   if(tela!==telaAnterior){telaAnterior=tela;const el=app();
@@ -2013,6 +2013,7 @@ function telaEstoque(){
   app().innerHTML=head('Estoque de produtos','Quantas unidades de cada item dá para produzir com os insumos atuais (ficha técnica) e produtos de revenda em estoque',
     `<button class="btn btn-gold" onclick="abrirNovoPrato();ir('receituario')">+ Novo prato (com ficha técnica)</button>
      <button class="btn" onclick="ir('inventario')">Inventário / contagem</button>
+     <button class="btn" onclick="ir('baixas')">Baixas e perdas</button>
      <button class="btn" onclick="ir('importacao')">Importar em massa (XML/planilha)</button>`)
   +ajusteRapidoHTML()
   +`<div class="table-wrap"><table><thead><tr><th>Produto</th><th>Categoria</th><th>Preço</th><th>Dá para fazer</th><th>Status</th></tr></thead><tbody>
@@ -2341,6 +2342,370 @@ function ajusteRapidoHTML(){
       <button class="btn" onclick="ir('inventario')">Inventário completo</button>
     </p></div>`;}
 
+
+// ---------- baixas: quebras, perdas, brindes e consumo próprio ----------
+// Saída sem venda, com motivo. Não confundir com inventário: o inventário
+// corrige a contagem (sistema x contado); a baixa registra por que algo saiu.
+const TIPOS_BAIXA=[
+  ['quebra','Quebra/perda'],['vencimento','Vencimento'],
+  ['brinde','Brinde/cortesia'],['consumo','Consumo próprio/equipe'],['doacao','Doação']];
+const rotuloBaixa=t=>(TIPOS_BAIXA.find(x=>x[0]===t)||[t,t])[1];
+const grupoBaixa=t=>['quebra','vencimento'].includes(t)?'perdas':t==='brinde'?'brindes':'consumo';
+let baixaForm={tipo:'quebra',itemSel:'',qtd:'',motivo:'',responsavel:'',paraQuem:''};
+let filtroBaixaTipo='todos',filtroBaixaDias=30;
+function podeLancarBaixa(){return ['Administrador','Caixa','Cozinha'].includes(perfilAtual);}
+// Monta a baixa (custo, detalhe de insumos, se excede o estoque) sem aplicar.
+function montarBaixa(tipo,itemTipo,itemId,qtd){
+  qtd=+qtd||0;
+  if(itemTipo==='prato'){
+    const pr=prod(itemId);if(!pr||!temFicha(pr))return null;
+    const detalhe=Object.entries(fichaCompleta(pr)).map(([ins,q])=>({insumoId:ins,
+      nome:DB.insumos[ins]?.nome||ins,qtd:Math.round(q*qtd*100)/100,un:DB.insumos[ins]?.un||'un',
+      estoque:DB.insumos[ins]?.qtd??0}));
+    return {tipo,itemTipo,itemId,nome:pr.nome,qtd,un:'un',custoUnit:custoPrato(pr),
+      custoTotal:custoPrato(pr)*qtd,detalhe,
+      excede:detalhe.filter(d=>d.qtd>d.estoque).map(d=>d.nome)};
+  }
+  const it=itemTipo==='produto'?DB.produtosEstoque?.[itemId]:DB.insumos[itemId];
+  if(!it)return null;
+  return {tipo,itemTipo,itemId,nome:it.nome,qtd,un:it.un,custoUnit:it.custo||0,
+    custoTotal:(it.custo||0)*qtd,detalhe:[{insumoId:itemId,nome:it.nome,qtd,un:it.un,estoque:it.qtd}],
+    excede:qtd>it.qtd?[it.nome]:[]};
+}
+function aplicarBaixa(b,motivo,responsavel,paraQuem){
+  const registro={id:'bx'+(++seq),data:agora(),tipo:b.tipo,itemTipo:b.itemTipo,itemId:b.itemId,
+    nome:b.nome,qtd:b.qtd,un:b.un,custoUnit:b.custoUnit,custoTotal:b.custoTotal,
+    motivo:motivo||'',responsavel:responsavel||'',paraQuem:paraQuem||'',detalhe:b.detalhe};
+  b.detalhe.forEach(d=>{
+    const alvo=DB.insumos[d.insumoId]||DB.produtosEstoque?.[d.insumoId];if(!alvo)return;
+    alvo.qtd=Math.round((alvo.qtd-d.qtd)*100)/100;
+    registrarMov(d.insumoId,'baixa — '+rotuloBaixa(b.tipo).toLowerCase(),-d.qtd,
+      `${rotuloBaixa(b.tipo)}: ${b.qtd}× ${b.nome}${b.itemTipo==='prato'?' (ficha técnica)':''}`+
+      `${motivo?' · '+motivo:''}${paraQuem?' · para: '+paraQuem:''} · resp.: ${responsavel}`);
+  });
+  DB.baixas.unshift(registro);
+  return registro;
+}
+function resumoBaixas(lista){
+  const r={total:0,perdas:0,brindes:0,consumo:0,qtd:lista.length,porTipo:{}};
+  lista.forEach(b=>{r.total+=b.custoTotal;r[grupoBaixa(b.tipo)]+=b.custoTotal;
+    r.porTipo[b.tipo]=(r.porTipo[b.tipo]||0)+b.custoTotal;});
+  return r;
+}
+function baixasPeriodo(dias){
+  const limite=dias?Date.now()-dias*864e5:0;
+  return (DB.baixas||[]).filter(b=>new Date(b.data).getTime()>=limite);
+}
+function confirmarBaixa(){
+  if(!podeLancarBaixa()){toast('Seu perfil não lança baixa — peça ao caixa, à cozinha ou ao admin');return;}
+  const [itemTipo,itemId]=(baixaForm.itemSel||'').split(':');
+  const qtd=parseFloat(String(baixaForm.qtd).replace(',','.'));
+  if(!itemId||!(qtd>0)){toast('Escolha o item e a quantidade da baixa');return;}
+  if(!baixaForm.motivo.trim()){toast('Escreva o motivo/observação (ex.: cebola roxa murchou)');return;}
+  if(!baixaForm.responsavel.trim()){toast('Informe o responsável pela baixa');return;}
+  if(['brinde','consumo','doacao'].includes(baixaForm.tipo)&&!baixaForm.paraQuem.trim()){
+    toast('Informe para quem foi o brinde/consumo/doação');return;}
+  const b=montarBaixa(baixaForm.tipo,itemTipo,itemId,qtd);
+  if(!b){toast('Prato sem ficha técnica — não dá para baixar os insumos. Complete a ficha no Receituário.');return;}
+  const aviso=b.excede.length?`\n\n⚠ ATENÇÃO: baixa maior que o estoque atual de: ${b.excede.join(', ')}. O estoque vai ficar negativo — confira a contagem (inventário) depois.`:'';
+  if(!confirm(`Lançar baixa de ${rotuloBaixa(b.tipo)}?\n${qtd} ${b.un} de ${b.nome} · custo ${fmt(b.custoTotal)}\nMotivo: ${baixaForm.motivo}${aviso}`))return;
+  aplicarBaixa(b,baixaForm.motivo.trim(),baixaForm.responsavel.trim(),baixaForm.paraQuem.trim());
+  salvar();
+  toast(`Baixa registrada: ${rotuloBaixa(b.tipo)} de ${b.nome} (${fmt(b.custoTotal)} de custo)`);
+  baixaForm={tipo:baixaForm.tipo,itemSel:'',qtd:'',motivo:'',responsavel:baixaForm.responsavel,paraQuem:''};
+  render();
+}
+function exportarBaixasCSV(){
+  const lista=baixasPeriodo(filtroBaixaDias).filter(b=>filtroBaixaTipo==='todos'||b.tipo===filtroBaixaTipo);
+  const n=v=>v.toFixed(2).replace('.',',');
+  baixarCSV('baixas-e-perdas-seu-burguer.csv',[['Data','Tipo','Item','Origem','Quantidade','Unidade','Custo unitário','Custo total','Motivo/observação','Responsável','Para quem'],
+    ...lista.map(b=>[new Date(b.data).toLocaleString('pt-BR'),rotuloBaixa(b.tipo),b.nome,
+      b.itemTipo==='prato'?'prato (ficha técnica)':b.itemTipo,b.qtd,b.un,n(b.custoUnit),n(b.custoTotal),
+      b.motivo,b.responsavel,b.paraQuem])]);
+}
+function telaBaixas(){
+  const pode=podeLancarBaixa();
+  const lista=baixasPeriodo(filtroBaixaDias).filter(b=>filtroBaixaTipo==='todos'||b.tipo===filtroBaixaTipo);
+  const r=resumoBaixas(lista);
+  const opcoesInsumos=Object.values(DB.insumos).sort((a,b)=>a.nome.localeCompare(b.nome))
+    .map(i=>`<option value="insumo:${i.id}" ${baixaForm.itemSel==='insumo:'+i.id?'selected':''}>${esc(i.nome)} — estoque ${i.qtd} ${i.un}</option>`).join('');
+  const opcoesProdutos=Object.values(DB.produtosEstoque||{}).sort((a,b)=>a.nome.localeCompare(b.nome))
+    .map(i=>`<option value="produto:${i.id}" ${baixaForm.itemSel==='produto:'+i.id?'selected':''}>${esc(i.nome)} — estoque ${i.qtd} ${i.un}</option>`).join('');
+  const opcoesPratos=CARDAPIO.filter(p=>temFicha(p))
+    .map(p=>`<option value="prato:${p.id}" ${baixaForm.itemSel==='prato:'+p.id?'selected':''}>${esc(p.nome)} — baixa os insumos pela ficha técnica</option>`).join('');
+  const [selTipo,selId]=(baixaForm.itemSel||'').split(':');
+  const previa=selId&&+String(baixaForm.qtd).replace(',','.')>0
+    ?montarBaixa(baixaForm.tipo,selTipo,selId,parseFloat(String(baixaForm.qtd).replace(',','.'))):null;
+  const precisaParaQuem=['brinde','consumo','doacao'].includes(baixaForm.tipo);
+  app().innerHTML=head('Baixas e perdas','Quebras, perdas, vencimento, brindes, consumo da equipe e doações — saída sem venda, com motivo e custo. Inventário corrige a contagem; a baixa registra por que algo saiu.',
+    `<button class="btn" onclick="exportarBaixasCSV()">Relatório CSV</button>
+     <button class="btn" onclick="window.print()">Imprimir</button>
+     <button class="btn" onclick="ir('inventario')">Inventário / contagem</button>`)
+  +`<div class="grid">
+    ${kpiCard(fmt(r.total),'Custo total das baixas no período')}
+    ${kpiCard(fmt(r.perdas),'Perdas (quebra + vencimento)')}
+    ${kpiCard(fmt(r.brindes),'Brindes/cortesias')}
+    ${kpiCard(fmt(r.consumo),'Consumo próprio/equipe + doações')}
+    ${kpiCard(r.qtd,'Lançamentos no período')}
+  </div>
+  <div class="two-col" style="margin-top:16px">
+    <div class="card"><h3>Lançar baixa (saída sem venda)</h3>
+      ${pode?'':'<p class="alerta">👁 Somente leitura: lançar baixa é do Administrador, Caixa ou Cozinha.</p>'}
+      <label>Tipo de baixa
+        <select ${pode?'':'disabled'} onchange="baixaForm.tipo=this.value;render()">
+          ${TIPOS_BAIXA.map(([v,l])=>`<option value="${v}" ${baixaForm.tipo===v?'selected':''}>${l}</option>`).join('')}
+        </select></label>
+      <label>Item
+        <select ${pode?'':'disabled'} onchange="baixaForm.itemSel=this.value;render()">
+          <option value="">Escolha insumo, produto ou prato…</option>
+          <optgroup label="Insumos">${opcoesInsumos}</optgroup>
+          ${opcoesProdutos?`<optgroup label="Produtos de estoque">${opcoesProdutos}</optgroup>`:''}
+          <optgroup label="Pratos do cardápio (baixa pela ficha técnica)">${opcoesPratos}</optgroup>
+        </select></label>
+      <label>Quantidade ${selTipo==='prato'?'(unidades do prato)':'(na unidade do item)'}
+        <input type="number" min="0" step="any" value="${esc(baixaForm.qtd)}" ${pode?'':'disabled'}
+          onchange="baixaForm.qtd=this.value;render()"></label>
+      ${previa?`<div class="linha"><span>Custo desta baixa</span><strong>${fmt(previa.custoTotal)}</strong></div>
+        ${previa.excede.length?`<p class="alerta">⚠ Baixa maior que o estoque atual de: ${previa.excede.map(esc).join(', ')} — o estoque ficará negativo.</p>`:''}
+        ${previa.detalhe.length>1?`<p class="small muted">Baixa da ficha: ${previa.detalhe.map(d=>esc(d.nome)+' '+d.qtd+' '+d.un).join(' · ')}</p>`:''}`:''}
+      <label>Motivo/observação
+        <input value="${esc(baixaForm.motivo)}" placeholder="Ex.: cebola roxa murchou" ${pode?'':'disabled'}
+          onchange="baixaForm.motivo=this.value"></label>
+      ${precisaParaQuem?`<label>Para quem foi
+        <input value="${esc(baixaForm.paraQuem)}" placeholder="Ex.: cliente da mesa 4 / equipe do turno" ${pode?'':'disabled'}
+          onchange="baixaForm.paraQuem=this.value"></label>`:''}
+      <label>Responsável
+        <input value="${esc(baixaForm.responsavel)}" placeholder="Quem lançou" ${pode?'':'disabled'}
+          onchange="baixaForm.responsavel=this.value"></label>
+      <button class="btn btn-gold btn-lg" style="margin-top:12px" ${pode?'':'disabled'} onclick="confirmarBaixa()">Baixar do estoque agora</button>
+      <p class="small muted" style="margin-top:10px">A baixa sai do estoque na hora, entra no histórico de movimentações e no custo (perdas e brindes separados no Financeiro), sem contar como venda. Prato do cardápio baixa todos os insumos da ficha técnica, incluindo embalagem.</p>
+    </div>
+    <div class="card"><h3>Relatório por tipo e período</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        ${[[7,'7 dias'],[30,'30 dias'],[0,'Tudo']].map(([d,l])=>`<button class="btn ${filtroBaixaDias===d?'btn-gold':''}" onclick="filtroBaixaDias=${d};render()">${l}</button>`).join('')}
+        <select onchange="filtroBaixaTipo=this.value;render()">
+          <option value="todos" ${filtroBaixaTipo==='todos'?'selected':''}>Todos os tipos</option>
+          ${TIPOS_BAIXA.map(([v,l])=>`<option value="${v}" ${filtroBaixaTipo===v?'selected':''}>${l}</option>`).join('')}
+        </select>
+      </div>
+      ${TIPOS_BAIXA.map(([v,l])=>`<div class="linha"><span>${l}</span><strong>${fmt(r.porTipo[v]||0)}</strong></div>`).join('')}
+      <div class="linha"><span><strong>Total do período</strong></span><strong>${fmt(r.total)}</strong></div>
+      <h3 style="margin-top:18px">Lançamentos</h3>
+      ${lista.length?lista.map(b=>`<div class="linha"><span><strong>${rotuloBaixa(b.tipo)}</strong> · ${b.qtd} ${b.un} de ${esc(b.nome)}
+        <div class="small muted">${new Date(b.data).toLocaleString('pt-BR')} · ${esc(b.motivo)}${b.paraQuem?' · para: '+esc(b.paraQuem):''} · resp.: ${esc(b.responsavel)}</div></span>
+        <strong>${fmt(b.custoTotal)}</strong></div>`).join('')
+        :'<p class="muted">Nenhuma baixa lançada neste período.</p>'}
+    </div>
+  </div>`;
+}
+function baixasFinanceiroHTML(totalVendas,custoVendido){
+  const r=resumoBaixas(DB.baixas||[]);
+  if(!r.qtd)return `<div class="card" style="margin-top:16px"><h3>Baixas sem venda (perdas, brindes e consumo)</h3>
+    <p class="muted small">Nenhuma baixa lançada ainda. Quebras, vencimento, brindes, consumo da equipe e doações se lançam em <strong>Baixas e perdas</strong> — entram no custo, separados das vendas.</p></div>`;
+  return `<div class="card" style="margin-top:16px"><h3>Baixas sem venda (perdas, brindes e consumo)</h3>
+    <div class="linha"><span>Perdas (quebra + vencimento)</span><strong>${fmt(r.perdas)}</strong></div>
+    <div class="linha"><span>Brindes/cortesias</span><strong>${fmt(r.brindes)}</strong></div>
+    <div class="linha"><span>Consumo próprio/equipe + doações</span><strong>${fmt(r.consumo)}</strong></div>
+    <div class="linha"><span><strong>Total de baixas</strong> (${r.qtd} lançamento${r.qtd>1?'s':''})</span><strong>${fmt(r.total)}</strong></div>
+    <div class="linha"><span>Margem bruta após baixas (vendas − custo vendido − baixas)</span><strong>${fmt(totalVendas-custoVendido-r.total)}</strong></div>
+    <p class="small muted">Baixa não é venda: não entra no faturamento nem no CMV dos pratos vendidos, mas o custo dela sai da margem. Detalhe por tipo/período em Baixas e perdas.</p></div>`;
+}
+
+// ---------- DRE: faturamento x gastos x lucro ----------
+// Cruza vendas, comissões, CMV (ficha técnica), contas a pagar, baixas
+// (perdas/brindes/consumo) e lançamentos manuais, sem duplicar:
+// - compra de insumo (contas categoria Insumos) NÃO entra como despesa,
+//   porque o custo já entra pelo CMV quando o prato é vendido;
+// - fiado (contas receber categoria Vendas) NÃO entra como receita,
+//   porque a venda já entrou pelo pedido;
+// - pedido cancelado não entra na receita (aparece só como memo).
+const CATEGORIAS_DESPESA=['Aluguel','Energia','Água','Internet','Salários/equipe',
+  'Entrega/motoboy','Marketing','Manutenção','Impostos/taxas','Outros'];
+function categoriaDespesa(c){
+  const cat=(c.categoria||'').trim(),desc=(c.descricao||'').toLowerCase();
+  if(CATEGORIAS_DESPESA.includes(cat))return cat;
+  if(/aluguel|loca/.test(desc))return 'Aluguel';
+  if(/energia|elétr|eletr|luz/.test(desc))return 'Energia';
+  if(/água|agua|saneamento/.test(desc))return 'Água';
+  if(/internet|telefone|celular/.test(desc))return 'Internet';
+  if(/salário|salario|equipe|funcion|folha/.test(desc))return 'Salários/equipe';
+  if(/motoboy|entrega|tele/.test(desc))return 'Entrega/motoboy';
+  if(/marketing|anúncio|anuncio|tráfego|trafego/.test(desc))return 'Marketing';
+  if(/manuten|conserto|reparo/.test(desc))return 'Manutenção';
+  if(/imposto|taxa|simples|das\b/.test(desc))return 'Impostos/taxas';
+  return 'Outros';
+}
+const noPeriodoDRE=(data,ini,fim)=>{const t=new Date(data).getTime();return t>=ini&&t<fim;};
+function calcularDRE(ini,fim){
+  const pedidos=DB.pedidos.filter(p=>noPeriodoDRE(p.criado,ini,fim));
+  const validosP=pedidos.filter(p=>p.status!=='cancelado');
+  const cancelados=pedidos.filter(p=>p.status==='cancelado');
+  const porCanal={};CANAIS.forEach(c=>porCanal[c]=0);
+  validosP.forEach(p=>{porCanal[p.canal]=(porCanal[p.canal]||0)+subtotalDe(p);});
+  const receitaBruta=validosP.reduce((s,p)=>s+subtotalDe(p),0);
+  const descontos=validosP.reduce((s,p)=>s+descontoDe(p),0);
+  const comissoes=validosP.reduce((s,p)=>s+comissaoPedido(p),0);
+  const taxaCartaoPct=DB.config.taxaCartaoPct||0;
+  const vendasCartao=validosP.reduce((s,p)=>s+pagamentosDe(p)
+    .filter(x=>/cart/i.test(x.forma)).reduce((a,x)=>a+x.valor,0),0);
+  const taxasCartao=Math.round(vendasCartao*taxaCartaoPct)/100;
+  const receitaLiquida=receitaBruta-descontos-comissoes-taxasCartao;
+  const cmv=validosP.reduce((s,p)=>s+custoPedido(p),0);
+  const lucroBruto=receitaLiquida-cmv;
+  const despesas={};CATEGORIAS_DESPESA.forEach(c=>despesas[c]=0);
+  (DB.contas||[]).filter(c=>c.tipo==='pagar'&&noPeriodoDRE(c.vencimento,ini,fim)
+      &&!['Insumos','Vendas','Outra despesa'].includes((c.categoria||'').trim()))
+    .forEach(c=>{despesas[categoriaDespesa(c)]+=c.valor;});
+  // taxa de entrega/motoboy registrada nos pedidos (dado real do app)
+  despesas['Entrega/motoboy']+=validosP.reduce((s,p)=>s+(p.taxaEntrega||0),0);
+  const totalDespesas=Object.values(despesas).reduce((s,v)=>s+v,0);
+  const baixasP=(DB.baixas||[]).filter(b=>noPeriodoDRE(b.data,ini,fim));
+  const rb=resumoBaixas(baixasP);
+  const resultadoOperacional=lucroBruto-totalDespesas-rb.total;
+  const outrasReceitas=(DB.contas||[]).filter(c=>c.tipo==='receber'
+    &&(c.categoria||'').trim()==='Outra receita'&&noPeriodoDRE(c.vencimento,ini,fim))
+    .reduce((s,c)=>s+c.valor,0);
+  const outrasDespesas=(DB.contas||[]).filter(c=>c.tipo==='pagar'
+    &&(c.categoria||'').trim()==='Outra despesa'&&noPeriodoDRE(c.vencimento,ini,fim))
+    .reduce((s,c)=>s+c.valor,0);
+  const lucroLiquido=resultadoOperacional+outrasReceitas-outrasDespesas;
+  return {ini,fim,pedidos:validosP.length,porCanal,receitaBruta,descontos,comissoes,
+    taxaCartaoPct,vendasCartao,taxasCartao,receitaLiquida,cmv,lucroBruto,despesas,
+    totalDespesas,perdas:rb.perdas,brindes:rb.brindes,consumo:rb.consumo,
+    totalBaixas:rb.total,resultadoOperacional,outrasReceitas,outrasDespesas,lucroLiquido,
+    canceladosQtd:cancelados.length,canceladosValor:cancelados.reduce((s,p)=>s+p.total,0)};
+}
+let drePeriodo='mes',dreIni='',dreFim='';
+let dreForm={tipo:'pagar',categoria:'Aluguel',descricao:'',valor:'',data:''};
+function dreIntervalo(){
+  const agoraD=new Date(),iniDia=new Date(agoraD.getFullYear(),agoraD.getMonth(),agoraD.getDate());
+  if(drePeriodo==='dia')return [iniDia.getTime(),iniDia.getTime()+864e5];
+  if(drePeriodo==='semana')return [iniDia.getTime()-6*864e5,iniDia.getTime()+864e5];
+  if(drePeriodo==='personalizado'&&dreIni&&dreFim)
+    return [new Date(dreIni+'T00:00:00').getTime(),new Date(dreFim+'T00:00:00').getTime()+864e5];
+  return [new Date(agoraD.getFullYear(),agoraD.getMonth(),1).getTime(),
+          new Date(agoraD.getFullYear(),agoraD.getMonth()+1,1).getTime()];
+}
+function lancarDREManual(){
+  const valor=parseFloat(String(dreForm.valor).replace(',','.'));
+  if(!dreForm.descricao.trim()||!(valor>0)||!dreForm.data){
+    toast('Preencha descrição, valor e data do lançamento');return;}
+  const categoria=dreForm.tipo==='receber'?'Outra receita':dreForm.categoria;
+  DB.contas.unshift({id:'conta-'+(++seq),tipo:dreForm.tipo,descricao:dreForm.descricao.trim(),
+    categoria,valor,vencimento:dreForm.data,status:'aberta',baixaEm:null,manualDRE:true});
+  salvar();
+  toast(dreForm.tipo==='receber'?'Receita avulsa lançada (contas a receber)':'Despesa lançada (contas a pagar)');
+  dreForm={tipo:dreForm.tipo,categoria:dreForm.categoria,descricao:'',valor:'',data:dreForm.data};
+  render();
+}
+function exportarDRECSV(){
+  const [ini,fim]=dreIntervalo(),d=calcularDRE(ini,fim);
+  const n=v=>v.toFixed(2).replace('.',','),pc=v=>d.receitaBruta?(v/d.receitaBruta*100).toFixed(1).replace('.',','):'0';
+  const linhas=[['DRE Seu Burguer',new Date(ini).toLocaleDateString('pt-BR')+' a '+new Date(fim-864e5).toLocaleDateString('pt-BR'),''],
+    ['Linha','Valor (R$)','% da receita bruta']];
+  const add=(l,v)=>linhas.push([l,n(v),pc(v)]);
+  CANAIS.forEach(c=>{if(d.porCanal[c])add('Receita bruta — '+c,d.porCanal[c]);});
+  add('RECEITA BRUTA DE VENDAS',d.receitaBruta);
+  add('(-) Descontos e cupons',-d.descontos);
+  add('(-) Comissões dos apps de delivery',-d.comissoes);
+  add('(-) Taxas de cartão/gateway ('+d.taxaCartaoPct+'%)',-d.taxasCartao);
+  add('RECEITA LÍQUIDA',d.receitaLiquida);
+  add('(-) CMV — custo dos insumos vendidos (ficha técnica)',-d.cmv);
+  add('LUCRO BRUTO',d.lucroBruto);
+  CATEGORIAS_DESPESA.forEach(c=>{if(d.despesas[c])add('(-) Despesa — '+c,-d.despesas[c]);});
+  add('(-) Perdas, quebras e vencimentos',-d.perdas);
+  add('(-) Brindes/cortesias',-d.brindes);
+  add('(-) Consumo próprio/equipe e doações',-d.consumo);
+  add('RESULTADO OPERACIONAL',d.resultadoOperacional);
+  add('(+) Outras receitas',d.outrasReceitas);
+  add('(-) Outras despesas',-d.outrasDespesas);
+  add('LUCRO LÍQUIDO DO PERÍODO',d.lucroLiquido);
+  baixarCSV('dre-seu-burguer.csv',linhas);
+}
+function telaDRE(){
+  const [ini,fim]=dreIntervalo(),d=calcularDRE(ini,fim);
+  const dur=fim-ini,ant=calcularDRE(ini-dur,ini);
+  const pc=v=>d.receitaBruta?pct(v/d.receitaBruta*100):'—';
+  const delta=(v,a)=>a?` <span class="small muted">(${v>=a?'▲':'▼'} ${pct(Math.abs((v-a)/a*100))} vs. anterior)</span>`:'';
+  const linha=(rotulo,v,opts={})=>`<div class="linha" ${opts.forte?'style="font-weight:700;border-top:2px solid var(--border,#ddd);padding-top:8px"':''}>
+    <span>${opts.rec?'&nbsp;&nbsp;&nbsp;':''}${rotulo}${opts.fonte?` <span class="small muted">${opts.fonte}</span>`:''}</span>
+    <span>${v<0?'− ':''}${fmt(Math.abs(v))} <span class="small muted">${pc(Math.abs(v))}</span>${opts.delta||''}</span></div>`;
+  app().innerHTML=head('DRE — faturamento × gastos × lucro',
+    'Demonstrativo de resultados do período: quanto entrou de venda, quanto saiu de custo e despesa, e quanto sobrou. % = parte da receita bruta.',
+    `<button class="btn" onclick="exportarDRECSV()">Exportar CSV</button>
+     <button class="btn" onclick="window.print()">Imprimir</button>`)
+  +`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center">
+    ${[['dia','Hoje'],['semana','Últimos 7 dias'],['mes','Este mês'],['personalizado','Personalizado']]
+      .map(([v,l])=>`<button class="btn ${drePeriodo===v?'btn-gold':''}" onclick="drePeriodo='${v}';render()">${l}</button>`).join('')}
+    ${drePeriodo==='personalizado'?`<input type="date" value="${dreIni}" onchange="dreIni=this.value;render()">
+      <span>até</span><input type="date" value="${dreFim}" onchange="dreFim=this.value;render()">`:''}
+    <span class="small muted">${new Date(ini).toLocaleDateString('pt-BR')} a ${new Date(fim-864e5).toLocaleDateString('pt-BR')} · ${d.pedidos} pedidos</span>
+  </div>
+  <div class="grid">
+    ${kpiCard(fmt(d.receitaBruta),'Faturamento (receita bruta de vendas)')}
+    ${kpiCard(fmt(d.receitaLiquida),'Receita líquida (após comissões, descontos e taxas)')}
+    ${kpiCard(fmt(d.cmv+d.totalDespesas+d.totalBaixas),'Gastos do período (CMV + despesas + baixas)')}
+    ${kpiCard(fmt(d.lucroLiquido),'Lucro líquido do período')}
+  </div>
+  <div class="two-col" style="margin-top:16px">
+    <div class="card"><h3>Demonstrativo</h3>
+      ${CANAIS.filter(c=>d.porCanal[c]).map(c=>linha('Receita bruta — '+c,d.porCanal[c],{rec:1,fonte:'automático (pedidos)'})).join('')||'<p class="muted">Sem vendas no período.</p>'}
+      ${linha('RECEITA BRUTA DE VENDAS',d.receitaBruta,{forte:1,delta:delta(d.receitaBruta,ant.receitaBruta)})}
+      ${linha('(−) Descontos e cupons',-d.descontos,{rec:1,fonte:'automático'})}
+      ${linha('(−) Comissões dos apps de delivery',-d.comissoes,{rec:1,fonte:'automático · taxa por canal'})}
+      ${linha(`(−) Taxas de cartão/gateway (${d.taxaCartaoPct}% sobre ${fmt(d.vendasCartao)} em cartão)`,-d.taxasCartao,{rec:1,fonte:'% configurada abaixo'})}
+      ${linha('RECEITA LÍQUIDA',d.receitaLiquida,{forte:1,delta:delta(d.receitaLiquida,ant.receitaLiquida)})}
+      ${linha('(−) CMV — custo dos insumos vendidos',-d.cmv,{rec:1,fonte:'automático · ficha técnica'})}
+      ${linha('LUCRO BRUTO',d.lucroBruto,{forte:1,delta:delta(d.lucroBruto,ant.lucroBruto)})}
+      ${CATEGORIAS_DESPESA.filter(c=>d.despesas[c]).map(c=>linha('(−) Despesa — '+c,-d.despesas[c],{rec:1,fonte:c==='Entrega/motoboy'?'contas + taxa dos pedidos':'manual · contas a pagar'})).join('')}
+      ${linha('(−) Perdas, quebras e vencimentos',-d.perdas,{rec:1,fonte:'automático · Baixas e perdas'})}
+      ${linha('(−) Brindes/cortesias',-d.brindes,{rec:1,fonte:'automático · Baixas e perdas'})}
+      ${linha('(−) Consumo próprio/equipe e doações',-d.consumo,{rec:1,fonte:'automático · Baixas e perdas'})}
+      ${linha('RESULTADO OPERACIONAL',d.resultadoOperacional,{forte:1,delta:delta(d.resultadoOperacional,ant.resultadoOperacional)})}
+      ${linha('(+) Outras receitas',d.outrasReceitas,{rec:1,fonte:'manual'})}
+      ${linha('(−) Outras despesas',-d.outrasDespesas,{rec:1,fonte:'manual'})}
+      ${linha('LUCRO LÍQUIDO DO PERÍODO',d.lucroLiquido,{forte:1,delta:delta(d.lucroLiquido,ant.lucroLiquido)})}
+      <p class="small muted" style="margin-top:12px">Memo: ${d.canceladosQtd} pedido(s) cancelado(s) no período (${fmt(d.canceladosValor)}) — fora da receita. Compra de insumo não entra como despesa (o custo entra pelo CMV) e fiado não entra como receita (a venda já entrou pelo pedido): nada é contado duas vezes. Despesas entram pela data de vencimento da conta (competência).</p>
+      <label>Taxa de cartão/gateway (% sobre vendas no cartão)
+        <input type="number" min="0" step="0.1" value="${d.taxaCartaoPct}"
+          onchange="DB.config.taxaCartaoPct=parseFloat(this.value)||0;salvar();render()"></label>
+    </div>
+    <div>
+      <div class="card"><h3>Para onde foi cada real faturado</h3>
+        <div class="chart-box"><canvas id="dre-chart"></canvas></div>
+        <p class="small muted">Comparativo com o período anterior de mesma duração aparece nas linhas principais do demonstrativo.</p>
+      </div>
+      <div class="card" style="margin-top:16px"><h3>Lançar despesa/receita avulsa</h3>
+        <p class="small muted">Lançamento <strong>manual</strong>: entra em Contas a pagar/receber e aparece aqui na categoria escolhida. Vendas, CMV, comissões e baixas são <strong>automáticos do app</strong> — não lance de novo.</p>
+        <label>Tipo
+          <select onchange="dreForm.tipo=this.value;render()">
+            <option value="pagar" ${dreForm.tipo==='pagar'?'selected':''}>Despesa (contas a pagar)</option>
+            <option value="receber" ${dreForm.tipo==='receber'?'selected':''}>Outra receita (contas a receber)</option>
+          </select></label>
+        ${dreForm.tipo==='pagar'?`<label>Categoria
+          <select onchange="dreForm.categoria=this.value">
+            ${[...CATEGORIAS_DESPESA,'Outra despesa'].map(c=>`<option ${dreForm.categoria===c?'selected':''}>${c}</option>`).join('')}
+          </select></label>`:''}
+        <label>Descrição<input value="${esc(dreForm.descricao)}" placeholder="Ex.: aluguel de janeiro"
+          onchange="dreForm.descricao=this.value"></label>
+        <label>Valor (R$)<input type="number" min="0" step="0.01" value="${esc(dreForm.valor)}"
+          onchange="dreForm.valor=this.value"></label>
+        <label>Data (vencimento/competência)<input type="date" value="${dreForm.data}"
+          onchange="dreForm.data=this.value"></label>
+        <button class="btn btn-gold btn-lg" style="margin-top:12px" onclick="lancarDREManual()">Lançar</button>
+      </div>
+    </div>
+  </div>`;
+  if(typeof Chart!=='undefined'&&document.getElementById('dre-chart')){
+    charts.push(new Chart(document.getElementById('dre-chart'),{type:'bar',
+      data:{labels:['Receita líquida','CMV','Despesas','Baixas','Lucro líquido'],
+        datasets:[{data:[d.receitaLiquida,d.cmv,d.totalDespesas,d.totalBaixas,d.lucroLiquido],
+          backgroundColor:['#0b3d2e','#c81e1e','#e0a800','#b3261e','#c9a227'],borderRadius:8}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},
+        tooltip:{callbacks:{label:x=>fmt(x.parsed.y)}}},
+        scales:{y:{ticks:{callback:v=>'R$ '+v},grid:{color:'#eef0ea'}},x:{grid:{display:false}}}}}));
+  }
+}
 
 // ---------- importação em massa: NF-e (XML), planilha (CSV/XLSX), manual ----------
 // Pedido do Renato (30/12/2026): cadastro em massa de estoque e insumos a
@@ -3015,7 +3380,8 @@ function telaFinanceiro(){
   const top=Object.entries(mais).sort((a,b)=>b[1]-a[1]).slice(0,6);
   const custo=vs.reduce((s,p)=>s+custoPedido(p),0);
   app().innerHTML=head('Financeiro e relatórios','Vendas, canais, pagamentos e custo estimado de insumos (demonstração)',
-    `<button class="btn" onclick="exportarVendasCSV()">Exportar vendas CSV</button>
+    `<button class="btn btn-gold" onclick="ir('dre')">DRE — faturamento × gastos × lucro</button>
+     <button class="btn" onclick="exportarVendasCSV()">Exportar vendas CSV</button>
      <button class="btn" onclick="window.print()">Imprimir relatório</button>`)
   +`<div class="grid">
     ${kpiCard(fmt(total),'Vendas no período')}
@@ -3040,6 +3406,7 @@ function telaFinanceiro(){
     <div class="card"><h3>Mais vendidos</h3>
       ${top.map(([id,qt])=>`<div class="linha"><span>${prod(id).nome}</span><strong>${qt} un</strong></div>`).join('')||'<p class="muted">Sem vendas.</p>'}</div>
   </div>
+  ${baixasFinanceiroHTML(total,custo)}
   <p class="small muted" style="margin-top:14px">CMV = custo dos itens vendidos ÷ faturamento. Detalhe por prato e por canal em Custos & CMV. Comissões usam a taxa configurada em Preços por canal (padrão 25% nos apps, editável por canal). Fluxo de caixa e conciliação entram com o backend (ver plano de integrações).</p>`;
   if(typeof Chart!=='undefined'){
     const cores={'Balcão':'#68736c','Cardápio Digital':'#c9a227','WhatsApp':'#128c4a','iFood':'#c81e1e','99Food':'#e0a800','Keeta':'#0d7a43'};
